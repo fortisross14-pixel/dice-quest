@@ -104,7 +104,7 @@ function SheetEditor(props: { sheet: CharacterSheet; onChange: (sheet: Character
         <textarea rows={2} value={sheet.description} maxLength={600} onChange={(event) => set({ description: event.target.value })} />
       </label>
       <label className="field">
-        <span>Why this story is personal</span>
+        <span>What drives them</span>
         <textarea rows={2} value={sheet.hook} maxLength={300} onChange={(event) => set({ hook: event.target.value })} />
       </label>
     </div>
@@ -119,6 +119,8 @@ export function CreationScreen() {
   const [description, setDescription] = useState('')
   const [asking, setAsking] = useState(false)
   const [error, setError] = useState('')
+  const [reason, setReason] = useState('')
+  const creating = useStore((state) => state.creating)
 
   const cleaned = sheet ? { ...sheet, gear: sheet.gear.map((entry) => entry.trim()).filter(Boolean) } : null
   const problems = cleaned ? validateSheet(cleaned) : []
@@ -185,11 +187,23 @@ export function CreationScreen() {
                   {problems.map((problem) => <div key={problem}>{problem}</div>)}
                 </div>
               )}
+              <div className="card stack">
+                <h2>Why are you coming to Saint Corvin?</h2>
+                <textarea
+                  rows={2}
+                  maxLength={240}
+                  aria-label="Why are you coming to Saint Corvin?"
+                  placeholder="Optional. A job that fell through, an inheritance, running from something… Leave it empty and the town decides."
+                  value={reason}
+                  onChange={(event) => setReason(event.target.value)}
+                />
+                <div className="small muted">You arrive knowing nobody. Every new game has a different town: different people, secrets and jobs.</div>
+              </div>
               <div className="row">
-                <button className="primary" style={{ padding: '12px 28px', fontSize: 17 }} disabled={problems.length > 0} onClick={() => cleaned && void newGame(cleaned)}>
-                  Begin
+                <button className="primary" style={{ padding: '12px 28px', fontSize: 17 }} disabled={problems.length > 0 || !!creating} onClick={() => cleaned && void newGame(cleaned, reason)}>
+                  {creating ? 'Writing the town…' : 'Arrive in town'}
                 </button>
-                <span className="muted small">You can adjust anything above first. The rules keep every character fair.</span>
+                <span className="muted small">{creating ?? 'You can adjust anything above first. The rules keep every character fair.'}</span>
               </div>
             </div>
           ) : (

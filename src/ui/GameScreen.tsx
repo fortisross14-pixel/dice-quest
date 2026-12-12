@@ -1,6 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { GRADE_LABELS } from '../engine/checks'
 import { formatClock, partyMembers } from '../engine/state'
+import { DisplayName } from '../engine/people'
+import { SPEED, isPartyTurn, nearestExit } from '../engine/combat'
+import { distance } from '../engine/map'
 import type { CheckPreview, CheckResult, GameState, LogBlock } from '../engine/types'
 import { useShownGame, useStore } from '../store/store'
 import { Folded, Token, signed } from './common'
@@ -252,17 +255,19 @@ function ActionBar(props: { game: GameState; locked: boolean; text: string; setT
           </button>
         ))}
       </div>
+      {game.combat ? <CombatBar game={game} locked={locked} /> : (
       <div className="choices" data-testid="choices">
         {game.choices.map((choice) => (
           <button key={choice.label} disabled={locked} onClick={() => void choose(choice)}>{choice.label}</button>
         ))}
         {game.choices.length === 0 && <span className="muted small">{locked ? '' : started ? 'Type what you do, or click something in the scene.' : ''}</span>}
       </div>
+      )}
       <div className="say">
         <textarea
           ref={inputRef}
           aria-label="What do you do?"
-          placeholder={ai === 'on' ? 'Do or ask anything… "Kick that guy\'s ass!", "Is the bartender lying?" Then press Enter.' : 'Type what you do: "talk to Mara", "look at the jukebox", "go to Tallow Street".'}
+          placeholder={game.combat ? 'In a fight: "throw the chair at him", "tell them to back off"… or use the map.' : ai === 'on' ? 'Do or ask anything… "Kick that guy\'s ass!", "Is the bartender lying?" Then press Enter.' : 'Type what you do: "talk to Mara", "look at the jukebox", "go to Tallow Street".'}
           value={text}
           disabled={!started}
           onChange={(event) => setText(event.target.value)}
@@ -278,6 +283,47 @@ function ActionBar(props: { game: GameState; locked: boolean; text: string; setT
         ) : (
           <button className="primary" disabled={locked || !text.trim()} onClick={send}>Do it</button>
         )}
+      </div>
+    </div>
+  )
+}
+
+// --- Fights ---------------------------------------------------------------------
+
+function CombatBar(props: { game: GameState; locked: boolean }) {
+  const { game, locked } = props
+  const combatAct = useStore((state) => state.combatAct)
+  const combat = game.combat!
+  const me = game.actors[game.playerId]
+  const myTurn = isPartyTurn(game)
+  const exit = me.pos ? nearestExit(game, me.pos) : null
+  const nearDoor = !!exit && !!me.pos && distance(me.pos, exit.point) <= 1
+  return (
+    <div className="combat-bar" data-testid="combat-bar">
+      <div className="head">
+        <b>Fight · round {combat.round}</b>
+        <span className="muted small">
+          {myTurn
+            ? `Your turn · ${SPEED - combat.moved} moves left · action ${combat.acted ? 'used' : 'ready'}`
+            : 'Their turn…'}
+        </span>
+      </div>
+      <div className="order">
+        {combat.order.map((id, index) => {
+          const actor = game.actors[id]
+          const out = actor.hp <= 0 || actor.conditions.includes('downed') || actor.locationId !== game.currentLocationId || (!combat.enemies.includes(id) && !game.party.memberIds.includes(id))
+          return (
+            <span key={id} className={`${index === combat.turn ? 'now' : ''} ${combat.enemies.includes(id) ? 'foe' : ''} ${out ? 'out' : ''}`}>
+              {id === game.playerId ? 'You' : DisplayName(actor)} {actor.hp}/{actor.maxHp}
+            </span>
+          )
+        })}
+      </div>
+      <div className="row">
+        <button disabled={locked || !myTurn || combat.acted} onClick={() => void combatAct({ type: 'hunker' })} title="+2 Defense until your next turn. Ends your turn.">Take cover</button>
+        <button disabled={locked || !myTurn || !nearDoor} onClick={() => void combatAct({ type: 'flee' })} title={nearDoor ? 'Run out of the nearest door' : 'Get next to a door first'}>Run for it</button>
+        <button className="primary" disabled={locked || !myTurn} onClick={() => void combatAct({ type: 'end' })}>End turn</button>
+        <span className="muted small">Click a blue tile to move, an enemy to attack. Or type what you do.</span>
       </div>
     </div>
   )

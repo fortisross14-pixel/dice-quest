@@ -14,11 +14,16 @@ const VERB_PATTERNS: [Verb, RegExp][] = [
   ['shove', /\b(shove|push)\b/],
   ['grapple', /\b(grab|grapple|tackle|restrain|pin)\b/],
   ['sneak', /\b(sneak|creep|tiptoe|slip past)\b/],
-  ['hide', /\b(hide|duck behind|take cover)\b/],
+  ['hide', /\b(hide|duck behind)\b/],
   ['search', /\b(search|rummage|look for|go through|frisk)\b/],
+  ['accept', /\b(accept|i'?m in|count me in|take the (job|gig|offer|work)|deal|sounds good|i'?ll do it)\b/],
+  ['decline', /\b(decline|turn (it|him|her|them)? ?down|no thanks|not interested|pass on|i'?ll pass)\b/],
+  ['work', /\b(do the (job|gig|work)|start (the )?(job|work|shift)|get to work|work the shift)\b/],
+  ['flee', /\b(run away|flee|escape|get out of here|bolt)\b/],
+  ['hunker', /\b(take cover|hunker|duck down|get down)\b/],
   ['give', /\b(give|hand|offer)\b/],
   ['rest', /\b(rest|sleep|nap|lie down)\b/],
-  ['wait', /\b(wait|stay put|hang around)\b/],
+  ['wait', /\b(wait|stay put|hang around|kill time)\b/],
   ['go', /\b(go to|go into|walk to|head to|head for|leave|exit|travel to|run to|go outside|go back)\b/],
   ['take', /\b(take|pick up|pocket)\b/],
   ['use', /\b(use|open|turn on|switch on|play|unlock|read)\b/],
@@ -52,15 +57,25 @@ function nearest(state: GameState, people: Actor[]): Actor | undefined {
 /** The person a line is about: by name, by role word, or "him/her/that guy" for the nearest. */
 export function findPerson(state: GameState, text: string): Actor | undefined {
   const people = presentActors(state)
-  const byName = people.find((person) => mentions(text, person.name))
+  const byName = people.find((person) => person.known !== false && mentions(text, person.name))
   if (byName) return byName
   const lower = text.toLowerCase()
+  const looks = (person: Actor) => words(person.look ?? '').filter((word) => word.length >= 4 && !['with', 'woman', 'young', 'man'].includes(word))
+  const byLook = people
+    .map((person) => ({ person, score: looks(person).filter((word) => new RegExp(`\\b${word}\\b`).test(lower)).length }))
+    .filter((entry) => entry.score > 0)
+    .sort((a, b) => b.score - a.score)[0]?.person
+  if (byLook) return byLook
   const byRole = people.find((person) => words(person.role).some((word) => word.length >= 4 && lower.includes(word)))
   if (byRole) return byRole
   if (/\b(him|her|them|that guy|this guy|the guy|the man|the woman|he|she|someone|somebody)\b/.test(lower)) {
     return nearest(state, people.filter((person) => person.attitude < 0)) ?? nearest(state, people)
   }
   return undefined
+}
+
+function presentOrMet(state: GameState): Actor[] {
+  return Object.values(state.actors).filter((actor) => actor.kind === 'npc' && actor.met)
 }
 
 function findThing(state: GameState, text: string) {
@@ -92,12 +107,17 @@ export function interpretByKeywords(state: GameState, text: string): Intent {
   const speaking = SAY_PATTERN.test(lower) || toned || (person && (lower.endsWith('?') || QUESTION_START.test(lower)))
   if (speaking && person && verb !== 'attack' && verb !== 'steal') {
     const tone = TONE_PATTERNS.find(([, pattern]) => pattern.test(lower))?.[0] ?? 'chat'
-    return { kind: 'say', to: person.id, tone, line: text.trim().slice(0, 200) }
+    const asksName = /\b(your name|who are you|what'?s your name|what do (they|people) call you|introduce)\b/.test(lower) || undefined
+    const about = presentOrMet(state).find((other) => other.id !== person.id && other.known !== false && mentions(text, other.name))
+    return { kind: 'say', to: person.id, tone: asksName ? 'ask' : tone, line: text.trim().slice(0, 200), ...(asksName ? { asksName } : {}), ...(about ? { about: about.id } : {}) }
   }
   if (!verb && (lower.endsWith('?') || QUESTION_START.test(lower))) {
     const about = thing?.description ?? person?.description
     return { kind: 'question', answer: about ?? '' }
   }
+
+  if (/\b(until|till) (night|dark|evening|tonight)\b|\bwait for (night|dark)\b/.test(lower)) return { kind: 'action', verb: 'wait', item: 'night' }
+  if (/\b(until|till) (morning|tomorrow|day)\b|\bsleep\b.*\bnight\b/.test(lower) && verb === 'wait') return { kind: 'action', verb: 'wait', item: 'morning' }
 
   const action = (v: Verb, extra: Partial<SimpleIntent & { kind: 'action' }> = {}): Intent => ({ kind: 'action', verb: v, ...extra })
   switch (verb) {
@@ -114,6 +134,12 @@ export function interpretByKeywords(state: GameState, text: string): Intent {
     }
     case 'give':
       return action('give', { target: person?.id, item: item?.name })
+    case 'accept':
+    case 'decline':
+    case 'work':
+    case 'flee':
+    case 'hunker':
+      return action(verb, { target: person?.id })
     case 'go': {
       const place = findPlace(state, text)
       return place ? action('go', { target: place.id }) : unclear(state)

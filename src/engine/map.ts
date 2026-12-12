@@ -80,6 +80,11 @@ export function buildRows(kind: string, id: string, generated: boolean): string[
   return generated && hash(id) % 2 === 1 ? rows.map((row) => [...row].reverse().join('')) : [...rows]
 }
 
+/** The kind of tile at a point of a location's map. */
+export function tileOf(location: Location, point: Point): Tile {
+  return tileAt(parseMap(location.map.rows), point)
+}
+
 function tileAt(map: ParsedMap, point: Point): Tile {
   return map.tiles[point.y]?.[point.x] ?? 'void'
 }
@@ -97,7 +102,7 @@ export function isWalkable(location: Location, point: Point): boolean {
 
 // --- Laying out a location -----------------------------------------------------
 
-const NEIGHBOURS: Point[] = [
+export const NEIGHBOURS: Point[] = [
   { x: 0, y: -1 }, { x: 1, y: 0 }, { x: 0, y: 1 }, { x: -1, y: 0 },
   { x: 1, y: -1 }, { x: 1, y: 1 }, { x: -1, y: 1 }, { x: -1, y: -1 },
 ]

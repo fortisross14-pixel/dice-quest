@@ -40,10 +40,10 @@ export function previewCheck(state: GameState, spec: CheckSpec): CheckPreview {
     }
   }
 
-  const difficulty = DIFFICULTY[spec.difficulty]
+  const difficulty = spec.target ? { name: spec.target.label, target: spec.target.number } : DIFFICULTY[spec.difficulty]
   return {
     spec,
-    actorName: actor.name,
+    actorName: actor.known === false ? actor.look ?? actor.name : actor.name,
     skillName,
     difficultyName: difficulty.name,
     target: difficulty.target,

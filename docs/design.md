@@ -217,6 +217,10 @@ situation: noise, a lost item, a worse position, a person's attitude (`ACT-5`).
 
 ### 5.3 Combat
 
+As built (`engine/combat.ts`, `play/combat.ts`): attacking someone, or a dangerous job going wrong, opens a fight. Initiative is d20 + Reflex, with whoever started it acting first. On their turn a party member moves up to 6 tiles (click a blue tile) and takes one action: attack (melee needs the next tile; guns need range and line of sight), take cover (+2 Defense until their next turn), run (from next to a door; Athletics if an enemy is adjacent), talk an enemy down (Persuasion or Intimidation, hard), or anything typed (it uses the action). Weapons: fists d4, knife d6, bat d8, pistol 2d6 range 8, shotgun 2d8 range 4; the party's weapon comes from what they carry. Defense is 10 + Reflex, +2 cover against shots past furniture. Enemies move towards the nearest party member and attack, rolling openly in the story. An enemy below half health tests its nerve once and may run or give up. If the party goes down, they wake at home the next morning, hurt and robbed of half their money. People put down get back up the next day.
+
+The rest of this section is the original plan:
+
 - **Grid:** square tiles, 1.5 m each. Orthogonal steps cost 2 movement points, diagonals 3; a character has speed × 2 points. Pathfinding is A*.
 - **Turn:** move (can be split), one action, one quick action. One reaction per round.
 - **Actions:** attack, use ability, use item, dash, hunker (+2 Defense), help, shove, grapple, hide, disengage, **improvise** (free text), **talk** (free text, can end the fight).
@@ -288,6 +292,16 @@ Choosing an action on a person or thing first walks the character to within
 two tiles of it, which is close enough to talk across a bar. Each typed turn the interpreter
 is told who and what the character is standing next to.
 
+
+## 6a. Generated towns (`TWN-*`)
+
+- **The cast.** At the start of a game, one request on the standard model (`interp/worldgen.ts`) asks Claude for a town: background, arrival narration, the reason for coming, and 8 residents. Each resident has a key, name, look, apparent role, standing, personality, wants, secret, home place, day/night schedule, introduction line, fight stats and weapon, an optional job offer, and gossip lines about other residents.
+- **Checked like any AI output.** `engine/cast.ts` validates it with Zod and against the base world: unknown places are replaced, gossip about nobody is dropped, repeated names are removed. A town with no shady or criminal job, or no honest one, is rejected. A rejected or failed town falls back to `content/town.ts`, a seeded generator built from the same archetypes, and the game says so in one line.
+- **Names.** `Actor.known` is false until the player asks (`say` with `asksName`) or someone names them in gossip. `engine/people.ts` gives the name the player sees everywhere: map, menus, story, rolls.
+- **Personas.** `Actor.persona` holds the hidden side. The interpreter sees it, with the rule that people never reveal their own secrets or a name the player doesn't know.
+- **Gossip.** After a conversation, `play/social.ts` checks whether the person knows something about someone the player has already talked to. If so they say their line, the subject's secret becomes known, and a fact is recorded.
+- **Offers.** `GameState.offers` holds each job: giver, kind (legal, shady, criminal), place, day or night, skill and difficulty, reward, success and failure text, and whether failure means a fight. They are pitched from the second conversation on. Accept and decline are verbs, the job is the `work` verb at the right place and time, and `wait` with "night" or "morning" skips ahead. A night job must be done that night or the next; a day job that day or the next.
+- **Schedules.** After each turn, people with day or night habits move between their home place and nowhere; the giver of an accepted job waits at its place when it is time.
 
 ## 7. The interpreter
 
@@ -475,7 +489,8 @@ Pages). Step S switches them to this design before combat is built.
 |---|---|---|
 | 0–2 | Engine core, character creation, one scene, dice, saves, maps, click-to-move, city travel | Built |
 | S | Switch: artifact publish, capability wrappers, intent schema, Claude and keyword interpreters, templated story text for everything steps 0–2 do, saves in `db`, export/import; remove the key screen, cost meter and AI game-master loop | "Kick that guy's ass!" becomes an attack in the published artifact, a question gets a short answer, and a save reloads on another computer; requests per hour of play measured and recorded here |
-| 3 | Combat: grid, turn order, actions, cover, conditions, abilities, enemy AI, morale, improvised actions, defeat scenes | A fight can be won, lost, fled or talked down |
+| T | Generated towns: cast schema and checks, built-in generator, unknown names, personas, gossip, offers, schedules, arrival opening | Built |
+| 3 | Combat: grid, initiative, moving (6 tiles), attack with weapon range and line of sight, cover, taking cover, running away, talking enemies down, enemy turns, nerve, defeat scene | Built. Still to come: abilities, conditions in fights, surfaces |
 | 4 | Companions: party control, approval, interjections, recruiting, home base | A three-companion party plays through scenes and fights |
 | 5 | Facts and recall, journal, quests, faction clocks, heat, generated locations, level-up, shops | A long session stays consistent |
 | 6 | Act 1 content, walkthrough, balance, sound, polish | Act 1 is playable start to finish |

@@ -10,13 +10,23 @@ export const OLDEST_SAVE_VERSION = 1
  * Brings a save from an earlier build up to date. Version 1 had no maps:
  * version 2 gives every place a layout, everyone a position, and adds the
  * district hubs. Version 3 drops the AI game master's conversation and the
- * cost ledger, and adds story flags.
+ * cost ledger, and adds story flags. Version 4 adds generated towns, offers and fights.
  */
 export function migrateState(saved: GameState): GameState {
   if (saved.version >= SAVE_VERSION) return saved
   let state = structuredClone(saved)
   if (state.version < 2) state = toVersion2(state)
-  return toVersion3(state)
+  if (state.version < 3) state = toVersion3(state)
+  return toVersion4(state)
+}
+
+/** Version 4 adds generated towns, job offers and fights. Older games keep their hand-written cast. */
+function toVersion4(state: GameState): GameState {
+  state.town = state.town ?? null
+  state.offers = state.offers ?? {}
+  state.combat = state.combat ?? null
+  state.version = SAVE_VERSION
+  return state
 }
 
 function toVersion3(state: GameState): GameState {
@@ -30,7 +40,7 @@ function toVersion3(state: GameState): GameState {
   if (has('brown envelope') || has('stopped wristwatch')) state.flags.envelope_given = 1
   if (has('stopped wristwatch')) state.flags.envelope_opened = 1
   if (state.facts.some((fact) => /stutter/i.test(fact.text))) state.flags.stutter = 1
-  state.version = SAVE_VERSION
+  state.version = 3
   return state
 }
 

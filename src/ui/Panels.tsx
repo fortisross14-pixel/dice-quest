@@ -3,6 +3,7 @@ import {
   ATTITUDE_LABELS, ATTRIBUTES, ATTRIBUTE_NAMES, KNACKS, SKILLS, SKILL_IDS, TALENTS, proficiencyBonus,
 } from '../engine/rules'
 import { partyMembers } from '../engine/state'
+import { DisplayName } from '../engine/people'
 import type { Actor, GameState } from '../engine/types'
 import { useStore } from '../store/store'
 import { Drawer, Token, signed } from './common'
@@ -129,7 +130,14 @@ export function JournalDrawer(props: { game: GameState; onClose: () => void }) {
           {people.length === 0 && <div className="muted">Nobody yet.</div>}
           {people.map((actor) => (
             <div className="list-row" key={actor.id}>
-              <div className="row"><Token name={actor.name} attitude={actor.attitude} small /><div><b>{actor.name}</b><div className="sub">{actor.role}</div></div></div>
+              <div className="row">
+                <Token name={actor.known === false ? '?' : actor.name} attitude={actor.attitude} small />
+                <div>
+                  <b>{DisplayName(actor)}</b>
+                  <div className="sub">{actor.known === false ? 'You don\'t know their name yet.' : actor.role}</div>
+                  {actor.persona?.secretKnown && <div className="sub">You've heard: {actor.persona.secret}</div>}
+                </div>
+              </div>
               <span className="sub">{ATTITUDE_LABELS[actor.attitude]}</span>
             </div>
           ))}
@@ -147,8 +155,14 @@ export function JournalDrawer(props: { game: GameState; onClose: () => void }) {
       )}
       {tab === 'story' && (
         <>
+          {game.town && (
+            <div className="section">
+              <h3>Why you came</h3>
+              <div className="serif">{game.town.reason}</div>
+            </div>
+          )}
           <div className="list">
-            {game.journal.length === 0 && <div className="muted">The story so far is written up as chapters close.</div>}
+            {game.journal.length === 0 && !game.town && <div className="muted">The story so far is written up as chapters close.</div>}
             {game.journal.map((entry, index) => (
               <div className="list-row" key={index}><div><div className="sub">Day {entry.day}</div><div className="serif">{entry.text}</div></div></div>
             ))}

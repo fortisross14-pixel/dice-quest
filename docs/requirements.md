@@ -185,6 +185,19 @@ first to slip. **Later** = after version 1.
 | AI-6 | Settings show how many AI requests this session has used. | Should |
 | AI-7 | Settings let you choose the tone of the story (lighter or grittier) and the language of answers. | Should |
 
+### 5.12 A different town every game
+
+| ID | Requirement | Priority |
+|---|---|---|
+| TWN-1 | The city's map, districts and places stay the same. The people, their stories and the current tensions are written fresh for every new game by the AI, or by the built-in generator when the AI is off. | Must |
+| TWN-2 | The story starts with the character arriving in town as a stranger, for a reason the player gives or the town invents. | Must |
+| TWN-3 | Nobody's name is known at first: people show by how they look ("a wiry man in a leather jacket") until the player asks their name or someone else names them. | Must |
+| TWN-4 | Every resident has a standing (rich, heir, poor, worker, popular, official, criminal, drifter), a personality, wants and a hidden secret. | Must |
+| TWN-5 | People gossip: someone who knows a person the player has talked to may warn them ("I saw you talking to Marlon, be careful…"), which reveals that person's secret. | Must |
+| TWN-6 | People offer jobs after a conversation or two: at least one friendly-seeming criminal with a night gig, and at least one honest job by day. The player takes or turns down each one. | Must |
+| TWN-7 | A job happens at a set place and time; the player can wait until then. A job not turned up for is missed and remembered. A criminal job gone wrong becomes a fight. | Must |
+| TWN-8 | People keep day or night habits and come and go as time passes. | Should |
+
 ### 5.11 Screen and controls
 
 | ID | Requirement | Priority |
@@ -246,8 +259,9 @@ in the artifact on claude.ai.
 | Step | You can… |
 |---|---|
 | 0–2. Built | Create a character, play a scene with dice and saves, walk the maps and travel the city. |
-| S. Switch | Play all of that in the artifact with no key: typed lines become actions, questions get short answers, saves follow you. AI usage per evening is measured here. |
-| 3. Combat | Fight turn-based battles with cover, abilities and improvised actions. |
+| S. Switch | Play all of that in the artifact with no key: typed lines become actions, questions get short answers, saves follow you. Built. |
+| T. Towns | Arrive as a stranger in a town written fresh each game; learn names, hear gossip, choose between a gig and honest work. Built. |
+| 3. Combat | Fight turn-based battles on the map: initiative, moving, cover, weapons, enemies who run or give up, and a consequence if you lose. Built, without abilities and conditions yet. |
 | 4. Companions | Recruit a party, control it, and watch approval change. |
 | 5. Living world | Rely on the journal, quests, factions, heat, invented locations and level-ups. |
 | 6. Act 1 | Play the first act start to finish, with the walkthrough and balance passes. |

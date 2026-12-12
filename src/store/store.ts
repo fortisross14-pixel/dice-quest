@@ -3,10 +3,14 @@ import { create } from 'zustand'
 import { WORLD } from '../content/world'
 import type { CharacterSheet } from '../engine/character'
 import type { Intent } from '../engine/intent'
-import { approachTile, moveActor } from '../engine/map'
+import { approachTile, findPath, moveActor } from '../engine/map'
 import { createGame } from '../engine/state'
 import type { CheckPreview, CheckResult, Choice, GameState, Point } from '../engine/types'
 import { ClaudeInterpreter, toAiError } from '../interp/claude'
+import { generateTown } from '../interp/worldgen'
+import type { SampleFn } from '../interp/types'
+import type { CombatAction } from '../play/combat'
+import { pushLog } from '../engine/state'
 import { KeywordInterpreter } from '../interp/keyword'
 import { AiError } from '../interp/types'
 import { getDb, getDownloads, getSample, getUser, inArtifact } from '../platform/claude'
@@ -50,6 +54,8 @@ interface Store {
   /** Why the AI is off or paused, in plain words. */
   aiNote: string
   aiRequests: number
+  /** Set while a new game's town is being written. */
+  creating: string | null
   /** Where saves are kept, once known. */
   saveWhere: 'checking' | 'account' | 'browser'
   saveProblem: string
@@ -75,7 +81,8 @@ interface Store {
   startCreation(): void
   canDescribe(): boolean
   describeCharacter(description: string): Promise<CharacterSheet>
-  newGame(sheet: CharacterSheet): Promise<void>
+  newGame(sheet: CharacterSheet, reason: string): Promise<void>
+  combatAct(action: CombatAction): Promise<void>
   begin(): Promise<void>
   act(text: string): Promise<void>
   choose(choice: Choice): Promise<void>
@@ -99,6 +106,7 @@ interface Store {
 // Things that are not state: the platform, the running turn and an open roll.
 const keyword = new KeywordInterpreter()
 let claude: ClaudeInterpreter | null = null
+let sampleFn: SampleFn | null = null
 let saveStore: SaveStore = new BrowserSaveStore()
 let autosave = coalescing(saveStore)
 let pendingInput: TurnInput | null = null
@@ -194,7 +202,7 @@ export const useStore = create<Store>((set, get) => {
 
   function walkPlayer(to: Point): void {
     const { game, busy, error } = get()
-    if (!game || busy || error) return
+    if (!game || busy || error || game.combat) return
     const from = game.actors[game.playerId].pos
     let path: Point[] | null = null
     const next = produce(game, (draft) => {
@@ -225,6 +233,7 @@ export const useStore = create<Store>((set, get) => {
       Promise.race([getUser(), timeout]),
     ])
     if (sample) {
+      sampleFn = sample
       claude = new ClaudeInterpreter(
         sample,
         () => ({ tone: get().settings.tone, language: get().settings.language }),
@@ -255,6 +264,7 @@ export const useStore = create<Store>((set, get) => {
     aiRequests: 0,
     saveWhere: 'checking',
     saveProblem: '',
+    creating: null,
     game: null,
     live: null,
     busy: false,
@@ -309,10 +319,41 @@ export const useStore = create<Store>((set, get) => {
       }
     },
 
-    async newGame(sheet) {
+    async newGame(sheet, reason) {
+      if (get().creating) return
       const seed = crypto.getRandomValues(new Int32Array(1))[0]
-      enter(createGame({ sheet, world: WORLD, seed, campaignId: crypto.randomUUID() }))
+      const useAi = aiStatus() === 'on' && !!sampleFn
+      set({ creating: useAi ? 'Claude is writing the town and its people… this can take up to a minute.' : 'Building the town…' })
+      try {
+        const settings = get().settings
+        const town = await generateTown(useAi ? sampleFn : null, sheet, reason, settings, seed)
+        if (useAi && claude) {
+          claude.requests += 1
+          set({ aiRequests: claude.requests })
+        }
+        let game = createGame({ sheet, world: WORLD, seed, campaignId: crypto.randomUUID(), cast: town.cast })
+        if (town.problem) {
+          game = produce(game, (draft) => {
+            pushLog(draft, { kind: 'system', text: town.problem! })
+          })
+        }
+        enter(game)
+      } finally {
+        set({ creating: null })
+      }
       await startTurn({ kind: 'begin' })
+    },
+
+    async combatAct(action) {
+      const game = get().game
+      if (!game?.combat) return
+      const before = game.actors[game.playerId].pos
+      await startTurn({ kind: 'combat', action })
+      const after = get().game?.actors[game.playerId].pos
+      if (action.type === 'move' && before && after && (before.x !== after.x || before.y !== after.y)) {
+        const path = findPath(game.locations[game.currentLocationId], before, after) ?? [after]
+        set({ walk: { id: ++walkCounter, actorId: game.playerId, path: [before, ...path] } })
+      }
     },
 
     async begin() {

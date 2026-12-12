@@ -43,6 +43,88 @@ export interface Actor {
   /** Their tile on the map of that location. */
   pos: Point | null
   met: boolean
+  /** How the party sees them before learning their name, e.g. "a wiry man in a leather jacket". */
+  look?: string
+  /** False until the party learns this person's name. Missing means known (older saves, party members). */
+  known?: boolean
+  /** Hidden background, set when the town is generated. */
+  persona?: Persona
+  /** Their weapon in a fight. Missing means fists. */
+  weapon?: WeaponId
+}
+
+export const STANDINGS = ['rich', 'heir', 'poor', 'worker', 'popular', 'official', 'criminal', 'drifter'] as const
+export type Standing = (typeof STANDINGS)[number]
+
+export const WEAPON_IDS = ['fists', 'knife', 'bat', 'pistol', 'shotgun'] as const
+export type WeaponId = (typeof WEAPON_IDS)[number]
+
+/** What the town's generator decided about a person. The party learns it bit by bit. */
+export interface Persona {
+  standing: Standing
+  personality: string
+  /** What they hide. Revealed by gossip or by finding out. */
+  secret: string
+  secretKnown: boolean
+  /** Where they usually are, and when. */
+  home: LocationId
+  schedule: 'day' | 'night' | 'any'
+  /** What they say when asked their name. */
+  intro: string
+  /** What they would tell the party about other people the party has talked to. */
+  gossip: { about: ActorId; line: string; told: boolean }[]
+  /** How many times the party has talked to them. */
+  talks: number
+}
+
+/** A job someone offers: a gig, a favour or honest work. */
+export interface Offer {
+  id: string
+  giverId: ActorId
+  kind: 'legal' | 'shady' | 'criminal'
+  /** A few words: "Move a package across town". */
+  summary: string
+  /** What the giver says to offer it. */
+  pitch: string
+  placeId: LocationId
+  when: 'day' | 'night'
+  skill: SkillId
+  difficulty: DifficultyId
+  reward: number
+  successText: string
+  failureText: string
+  /** If it goes wrong, it turns into a fight. */
+  dangerous: boolean
+  status: 'hidden' | 'offered' | 'accepted' | 'declined' | 'done' | 'failed' | 'missed'
+  /** The day it was accepted: it must be done by the end of the next night. */
+  acceptedDay?: number
+}
+
+/** The background written for this game. */
+export interface Town {
+  /** What has been going on lately, a few sentences. */
+  background: string
+  /** The opening narration. */
+  arrival: string
+  /** Why the character came. */
+  reason: string
+}
+
+export interface CombatState {
+  round: number
+  /** Everyone in the fight, in initiative order. */
+  order: ActorId[]
+  /** Index into order of whoever is acting. */
+  turn: number
+  /** Tiles moved and whether the action is used, for whoever is acting. */
+  moved: number
+  acted: boolean
+  /** People on the other side. */
+  enemies: ActorId[]
+  /** Hunkered down until their next turn: +2 Defense. */
+  hunkered: ActorId[]
+  /** Enemies that have already tested their nerve. */
+  shaken: ActorId[]
 }
 
 export interface SceneObject {
@@ -104,6 +186,8 @@ export interface CheckSpec {
   actorId: ActorId
   skill: SkillId | 'knack'
   difficulty: DifficultyId
+  /** A target number that is not on the ladder, such as a Defense. Overrides difficulty. */
+  target?: { number: number; label: string }
   advantage: 'none' | 'advantage' | 'disadvantage'
   targetId: ActorId | null
   helperId: ActorId | null
@@ -172,6 +256,10 @@ export interface GameState {
   choices: Choice[]
   /** Story progress markers set by authored beats. */
   flags: Record<string, number>
+  /** This game's background. Null in games from before towns were generated. */
+  town: Town | null
+  offers: Record<string, Offer>
+  combat: CombatState | null
 }
 
-export const SAVE_VERSION = 3
+export const SAVE_VERSION = 4

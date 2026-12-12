@@ -4,15 +4,19 @@ import { presentActors } from '../engine/state'
 import type { GameState } from '../engine/types'
 import { AiError, type Interpreter } from '../interp/types'
 import { afterTurn } from './beats'
+import { playerAction, recoverOvernight, runEnemies, type CombatAction } from './combat'
+import { afterTime } from './social'
+import { isPartyTurn } from '../engine/combat'
 import { suggestChoices } from './choices'
 import { Cancelled, Play, type PlayUi } from './play'
-import { describeIntent, resolveIntent, travel } from './resolve'
+import { arrive, describeIntent, resolveIntent, travel } from './resolve'
 
 export type TurnInput =
   | { kind: 'begin' }
   | { kind: 'text'; actorId: string; text: string }
   | { kind: 'intent'; actorId: string; intent: Intent; label?: string }
   | { kind: 'travel'; locationId: string }
+  | { kind: 'combat'; action: CombatAction }
 
 export interface TurnContext {
   ui: PlayUi
@@ -58,8 +62,15 @@ export async function runTurn(state: GameState, input: TurnInput, context: TurnC
   })
 
   if (input.kind === 'begin') {
-    for (const line of OPENING) play.narrate(line)
-    if (state.hook) play.system(`Why this is personal: ${state.hook}`)
+    if (state.town) {
+      play.narrate(state.town.arrival)
+      arrive(play, false, true)
+    } else {
+      for (const line of OPENING) play.narrate(line)
+      if (state.hook) play.system(`Why this is personal: ${state.hook}`)
+    }
+  } else if (input.kind === 'combat') {
+    await playerAction(play, input.action)
   } else if (input.kind === 'travel') {
     travel(play, input.locationId)
   } else {
@@ -77,9 +88,15 @@ export async function runTurn(state: GameState, input: TurnInput, context: TurnC
     if (intent.kind === 'unclear') return play.state
   }
 
-  afterTurn(play)
+  // A fight goes on until it is the party's turn again.
+  if (play.state.combat && !isPartyTurn(play.state)) await runEnemies(play)
+  if (!play.state.combat) {
+    afterTurn(play)
+    afterTime(play)
+    play.update((draft) => recoverOvernight(draft))
+  }
   play.update((draft) => {
-    draft.choices = suggestChoices(draft)
+    draft.choices = draft.combat ? [] : suggestChoices(draft)
     for (const person of presentActors(draft)) person.met = true
   })
   return play.state

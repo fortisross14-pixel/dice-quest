@@ -10,7 +10,7 @@ import type { GameState } from './types'
 
 export const VERBS = [
   'attack', 'shove', 'grapple', 'steal', 'sneak', 'hide', 'examine', 'search', 'take', 'use',
-  'give', 'go', 'wait', 'rest', 'improvise',
+  'give', 'go', 'wait', 'rest', 'improvise', 'accept', 'decline', 'work', 'hunker', 'flee',
 ] as const
 export type Verb = (typeof VERBS)[number]
 
@@ -47,6 +47,10 @@ const SayIntent = z.object({
   reply: optionalText(300),
   /** The person's answer if the roll fails. */
   replyFail: optionalText(300),
+  /** The player asked who they are. */
+  asksName: z.boolean().optional(),
+  /** Id of another person the player is asking about. */
+  about: z.string().optional(),
 })
 
 const QuestionIntent = z.object({
@@ -100,7 +104,8 @@ export function checkIntent(state: GameState, intent: Intent): { ok: true; inten
     if (!person || person.locationId !== state.currentLocationId || state.party.memberIds.includes(person.id)) {
       return { ok: false, error: `"${intent.to}" is not a person here.` }
     }
-    return { ok: true, intent: { ...intent, to: person.id } }
+    const about = intent.about ? resolveActor(state, intent.about) : undefined
+    return { ok: true, intent: { ...intent, to: person.id, about: about?.id } }
   }
   if (intent.kind === 'new_place') {
     const district = state.districts.find((entry) => entry.toLowerCase() === intent.district.trim().toLowerCase())

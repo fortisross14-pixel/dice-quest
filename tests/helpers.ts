@@ -1,11 +1,43 @@
+import { randomCast } from '../src/content/town'
 import { PREMADES, WORLD } from '../src/content/world'
+import type { CastSpec } from '../src/engine/cast'
 import { createGame } from '../src/engine/state'
 import type { CheckPreview, CheckResult, GameState } from '../src/engine/types'
 import type { DbApi, DocSnapshot } from '../src/platform/claude'
 import type { PlayUi } from '../src/play/play'
 
+/** The original hand-written cast at the Stopped Clock, everyone known by name. Older tests use it. */
+export function classicCast(): CastSpec {
+  return {
+    background: 'Test town.',
+    arrival: 'You arrive.',
+    reason: 'Testing.',
+    start: 'loc_stopped_clock',
+    people: WORLD.npcs.map((npc) => ({
+      key: npc.id!, name: npc.name, look: `someone called ${npc.name}`, role: npc.role, standing: 'worker' as const,
+      personality: npc.description, wants: npc.wants, secret: 'Nothing.', home: npc.locationId!, schedule: 'any' as const,
+      attitude: npc.attitude, intro: `"${npc.name}."`, description: npc.description, tier: npc.tier, strengths: npc.strengths,
+      trained: npc.trained, weapon: 'fists' as const, offer: null, gossip: [],
+    })),
+  }
+}
+
 export function newGame(premade = 0, seed = 12345): GameState {
-  return createGame({ sheet: PREMADES[premade].sheet, world: WORLD, seed, campaignId: 'test' })
+  const state = createGame({ sheet: PREMADES[premade].sheet, world: WORLD, seed, campaignId: 'test', cast: classicCast() })
+  for (const actor of Object.values(state.actors)) {
+    actor.known = true
+    if (actor.locationId === state.currentLocationId) actor.met = true
+    actor.attitude = WORLD.npcs.find((npc) => npc.id === actor.id)?.attitude ?? actor.attitude
+    if (actor.knack === null) actor.knack = WORLD.npcs.find((npc) => npc.id === actor.id)?.knack ?? null
+  }
+  state.town = null
+  state.clock.minute = 21 * 60 + 40
+  return state
+}
+
+/** A generated town, as a new game starts. */
+export function townGame(seed = 777, premade = 0): GameState {
+  return createGame({ sheet: PREMADES[premade].sheet, world: WORLD, seed, campaignId: 'test', cast: randomCast(seed) })
 }
 
 export interface RecordingUi extends PlayUi {

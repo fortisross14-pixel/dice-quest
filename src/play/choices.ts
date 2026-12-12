@@ -3,6 +3,7 @@
 
 import { distance } from '../engine/map'
 import { presentActors } from '../engine/state'
+import { DisplayName, isNightTime, refName } from '../engine/people'
 import type { Choice, GameState } from '../engine/types'
 
 export function suggestChoices(state: GameState): Choice[] {
@@ -11,6 +12,24 @@ export function suggestChoices(state: GameState): Choice[] {
   const me = state.actors[state.playerId]
   const near = <T extends { pos: { x: number; y: number } | null }>(list: T[]) =>
     [...list].sort((a, b) => (a.pos && me.pos ? distance(a.pos, me.pos) : 99) - (b.pos && me.pos ? distance(b.pos, me.pos) : 99))
+
+  // Jobs first: an answer owed, a job ready, or the wait for one.
+  for (const offer of Object.values(state.offers)) {
+    const giver = state.actors[offer.giverId]
+    if (offer.status === 'offered' && giver.locationId === here.id) {
+      choices.push({ label: 'Take the job', intent: { kind: 'action', verb: 'accept', target: giver.id } })
+      choices.push({ label: 'Turn it down', intent: { kind: 'action', verb: 'decline', target: giver.id } })
+    }
+    if (offer.status !== 'accepted') continue
+    const time = offer.when === 'night' ? isNightTime(state.clock.minute) : !isNightTime(state.clock.minute)
+    if (offer.placeId === here.id && time) {
+      choices.push({ label: `Do the job: ${offer.summary.toLowerCase()}`, intent: { kind: 'action', verb: 'work', target: giver.id } })
+    } else if (offer.placeId === here.id) {
+      choices.push({ label: offer.when === 'night' ? 'Wait until dark' : 'Wait until morning', intent: { kind: 'action', verb: 'wait', item: offer.when === 'night' ? 'night' : 'morning' } })
+    } else if (here.exits.includes(offer.placeId) || state.locations[offer.placeId].hub || state.locations[offer.placeId].visited) {
+      choices.push({ label: `Go to ${state.locations[offer.placeId].name} for ${refName(giver)}`, intent: { kind: 'action', verb: 'go', target: offer.placeId } })
+    }
+  }
 
   // Story first.
   if (state.currentLocationId === 'loc_stopped_clock' && !state.flags.envelope_given && state.actors.npc_mara_voss?.locationId === here.id) {
@@ -26,7 +45,11 @@ export function suggestChoices(state: GameState): Choice[] {
   for (const person of near(presentActors(state)).filter((actor) => actor.attitude > -2)) {
     if (choices.length >= 2) break
     if (choices.some((choice) => choice.intent.kind === 'say' && choice.intent.to === person.id)) continue
-    choices.push({ label: `Talk to ${person.name}`, intent: { kind: 'say', to: person.id, tone: 'chat', line: '' } })
+    if (person.known === false) {
+      choices.push({ label: `Ask ${refName(person)} their name`, intent: { kind: 'say', to: person.id, tone: 'ask', line: 'What\'s your name?', asksName: true } })
+    } else {
+      choices.push({ label: `Talk to ${DisplayName(person)}`, intent: { kind: 'say', to: person.id, tone: 'chat', line: '' } })
+    }
   }
   const unseen = near(here.objects).find((object) => !state.flags[`seen_${object.id}`])
   if (unseen && choices.length < 3) {

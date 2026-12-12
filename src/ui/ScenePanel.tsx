@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ATTITUDE_LABELS } from '../engine/rules'
+import { DisplayName, refName } from '../engine/people'
+import { hitChance } from '../engine/combat'
 import type { Actor, GameState, SceneObject } from '../engine/types'
 import { useStore } from '../store/store'
 import { travelMinutes } from './CityMap'
@@ -50,6 +52,7 @@ function ContextMenu(props: { menu: MenuState; onClose: () => void }) {
 export function ScenePanel(props: { game: GameState; locked: boolean; onSay: (prefix: string) => void }) {
   const { game, locked, onSay } = props
   const doIntent = useStore((state) => state.doIntent)
+  const combatAct = useStore((state) => state.combatAct)
   const travelTo = useStore((state) => state.travelTo)
   const approach = useStore((state) => state.approach)
   const openModal = useStore((state) => state.openModal)
@@ -64,17 +67,30 @@ export function ScenePanel(props: { game: GameState; locked: boolean; onSay: (pr
 
   /** Walk over first, then do it. */
   const near = (target: { pos: Actor['pos'] }, run: () => void) => () => {
-    if (target.pos) approach(target.pos)
+    if (target.pos && !game.combat) approach(target.pos)
     run()
   }
 
   function onPerson(at: ScreenPoint, actor: Actor) {
-    open(at, actor.name, `${actor.role} · ${ATTITUDE_LABELS[actor.attitude]}`, [
-      { label: 'Talk', run: near(actor, () => void doIntent({ kind: 'say', to: actor.id, tone: 'chat', line: '' }, `Talk to ${actor.name}`)) },
-      { label: 'Examine', run: () => void doIntent({ kind: 'action', verb: 'examine', target: actor.id }, `Look at ${actor.name}`) },
-      { label: 'Steal from', run: near(actor, () => void doIntent({ kind: 'action', verb: 'steal', target: actor.id }, `Steal from ${actor.name}`)) },
-      { label: 'Attack', run: near(actor, () => void doIntent({ kind: 'action', verb: 'attack', target: actor.id }, `Attack ${actor.name}`)) },
-      { label: 'Something else…', run: near(actor, () => onSay(`To ${actor.name}: `)) },
+    const title = DisplayName(actor)
+    const sub = `${actor.known === false ? 'Name unknown' : actor.role} · ${ATTITUDE_LABELS[actor.attitude]}`
+    if (game.combat) {
+      const chance = hitChance(game, game.actors[game.playerId], actor)
+      open(at, title, `${sub} · health ${actor.hp}/${actor.maxHp}`, [
+        { label: `Attack · ${chance}% to hit`, run: () => void combatAct({ type: 'attack', target: actor.id }) },
+        { label: 'Talk them down…', run: () => onSay(`To ${refName(actor)}: `) },
+        { label: 'Examine', run: () => void doIntent({ kind: 'action', verb: 'examine', target: actor.id }, `Look at ${refName(actor)}`) },
+      ])
+      return
+    }
+    const name = refName(actor)
+    open(at, title, sub, [
+      ...(actor.known === false ? [{ label: 'Ask their name', run: near(actor, () => void doIntent({ kind: 'say', to: actor.id, tone: 'ask', line: 'What\'s your name?', asksName: true }, `Ask ${name} their name`)) }] : []),
+      { label: 'Talk', run: near(actor, () => void doIntent({ kind: 'say', to: actor.id, tone: 'chat', line: '' }, `Talk to ${name}`)) },
+      { label: 'Examine', run: () => void doIntent({ kind: 'action', verb: 'examine', target: actor.id }, `Look at ${name}`) },
+      { label: 'Steal from', run: near(actor, () => void doIntent({ kind: 'action', verb: 'steal', target: actor.id }, `Steal from ${name}`)) },
+      { label: 'Attack', run: near(actor, () => void doIntent({ kind: 'action', verb: 'attack', target: actor.id }, `Attack ${name}`)) },
+      { label: 'Something else…', run: near(actor, () => onSay(`To ${name}: `)) },
     ])
   }
 
@@ -89,6 +105,10 @@ export function ScenePanel(props: { game: GameState; locked: boolean; onSay: (pr
   }
 
   function onExit(at: ScreenPoint, exitIds: string[]) {
+    if (game.combat) {
+      open(at, 'Way out', 'Get next to the door, then run.', [{ label: 'Run for it', run: () => void combatAct({ type: 'flee' }) }])
+      return
+    }
     const places = exitIds.map((id) => game.locations[id])
     const items: MenuItem[] = places.map((place) => ({
       label: `${places.length > 1 ? `Go to ${place.name}` : 'Go there'} · ${formatDuration(travelMinutes(game, place.id))}`,

@@ -136,6 +136,13 @@ label.field > span { display: block; font-size: 12px; color: var(--muted); margi
 .stage .t-hit { fill: transparent; }
 .stage .t-hit.walk { cursor: pointer; }
 .stage .t-hit.walk:hover { fill: rgba(224, 168, 74, .1); }
+.stage .t-hit.reach { fill: rgba(127, 176, 224, .13); }
+.stage .t-hit.reach:hover { fill: rgba(127, 176, 224, .32); }
+.stage .tok.enemy circle { stroke: var(--bad); stroke-width: .12; }
+.stage .tok.acting circle { stroke-width: .16; filter: drop-shadow(0 0 .12px #fff); }
+.stage .tok.downed { opacity: .45; }
+.stage .hpbar { fill: var(--bad); }
+.stage .hpbar.mine { fill: var(--good); }
 .stage .path { pointer-events: none; }
 .stage .path circle { fill: var(--accent); opacity: .7; }
 .stage .path circle.end { fill: none; stroke: var(--accent); stroke-width: .05; stroke-dasharray: .14 .1; opacity: .9; }
@@ -302,3 +309,13 @@ label.field > span { display: block; font-size: 12px; color: var(--muted); margi
 .skill-list .trained { color: var(--accent); }
 .tabs { display: flex; gap: 6px; }
 .tabs button.on { border-color: var(--accent); color: var(--accent); }
+
+/* ---------- Fights ---------- */
+.combat-bar { display: flex; flex-direction: column; gap: 8px; padding: 10px 14px; }
+.combat-bar .head { display: flex; align-items: baseline; gap: 12px; }
+.combat-bar .head b { font: 600 17px var(--serif); color: var(--bad); }
+.combat-bar .order { display: flex; flex-wrap: wrap; gap: 6px; }
+.combat-bar .order span { font-size: 12.5px; padding: 2px 8px; border-radius: 999px; background: var(--panel-2); color: var(--muted); }
+.combat-bar .order span.now { color: var(--text); outline: 1px solid var(--accent); }
+.combat-bar .order span.foe { color: var(--bad); }
+.combat-bar .order span.out { text-decoration: line-through; opacity: .5; }

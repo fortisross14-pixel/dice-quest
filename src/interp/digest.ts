@@ -21,7 +21,7 @@ Reply with only the JSON object, no other text. Use exactly one of these shapes:
 1. An action:
 {"kind":"action","verb":VERB,"target":ID,"item":ITEM,"skill":SKILL,"difficulty":DIFFICULTY,"impact":IMPACT,"summary":"...","flavour":"..."}
 - verb, one of: ${VERBS.join(', ')}.
-  attack = any violence against a person (kick, punch, "kick his ass"; for guns use skill "firearms"). steal = take something from a person. take = pick up a thing in the room. examine = look at someone or something. search = look carefully for something hidden. use = use or open an item or a thing (also "open the envelope"). give = hand an item to a person. go = move to another place (target is a place id). rest = rest ("item":"long" for a night's sleep). wait = let time pass. improvise = anything else that needs skill: climbing, hacking, picking a lock, distracting someone, throwing something.
+  attack = any violence against a person (kick, punch, "kick his ass"; for guns use skill "firearms"). steal = take something from a person. take = pick up a thing in the room. examine = look at someone or something. search = look carefully for something hidden. use = use or open an item or a thing (also "open the envelope"). give = hand an item to a person. go = move to another place (target is a place id). rest = rest ("item":"long" for a night's sleep). wait = let time pass. improvise = anything else that needs skill: climbing, hacking, picking a lock, distracting someone, throwing something. accept / decline = say yes or no to a job someone has just offered (target: who offered it). work = do a job the player has taken on, when at its place and time. hunker = take cover in a fight. flee = run away from a fight.
 - target: the id in square brackets of the person, thing or place. Leave it out if there is none.
 - item: the name of an inventory item it uses, if any.
 - skill: only for improvise, use and attack with a weapon; one of: ${SKILL_IDS.join(', ')}, or "knack" for the character's uncanny ability.
@@ -36,7 +36,10 @@ Reply with only the JSON object, no other text. Use exactly one of these shapes:
 - line: what the character says, in a few words.
 - reply: the person's answer in their own voice, 1 or 2 sentences, in quotes, true to their role, attitude and wants. For persuade, lie and threaten this is the answer if it WORKS.
 - replyFail: only for persuade, lie and threaten: the answer if it does NOT work.
+- asksName: true if the player asks who they are or their name. Then leave reply out: the game has their introduction.
+- about: the id of another person the player asks about, if any. The game may add gossip it knows.
 - People only know what is plausible for them, never the secrets of the setting. They can refuse, dodge or lie.
+- Never put a person's name in a reply unless the player already knows it (see PEOPLE HERE). Never reveal a person's secret in their own reply; they hide it. A secret can colour how they act.
 
 3. A question the player asks the game (not a person), such as "what time is it?", "who is the man in the scarf?", "what do I know about T.W.?":
 {"kind":"question","answer":"..."}
@@ -79,6 +82,7 @@ export function buildDigest(state: GameState, actorId: string, style: StyleSetti
     lines.push(`- [${member.id}] ${member.name}${member.id === actorId ? ' (acting)' : ''}, ${member.role}. Health ${member.hp}/${member.maxHp}. Trained: ${trained}.${knack}`)
   }
   if (state.hook) lines.push(`Personal hook: ${state.hook}`)
+  if (state.town) lines.push(`New in town: ${state.town.reason} Lately: ${state.town.background}`)
   const items = state.party.inventory.map((item) => item.name)
   lines.push(`Carrying: ${items.join(', ') || 'nothing of note'}. Money: $${state.party.money}.`)
   const near = standingNear(state, actor.id)
@@ -88,8 +92,18 @@ export function buildDigest(state: GameState, actorId: string, style: StyleSetti
   const present = presentActors(state)
   if (present.length === 0) lines.push('- nobody else')
   for (const person of present) {
-    lines.push(`- [${person.id}] ${person.name}, ${person.role}; ${ATTITUDE_LABELS[person.attitude]} towards the party${person.hp < person.maxHp ? '; hurt' : ''}. ${person.description} Wants: ${person.wants}`)
+    const known = person.known !== false
+    const who = known ? `${person.name}, ${person.role}` : `${person.look} (the player does not know their name yet; it is ${person.name}; they appear to be a ${person.role})`
+    const persona = person.persona
+    const hidden = persona ? ` Personality: ${persona.personality} Secret, never revealed by them: ${persona.secret}` : ''
+    lines.push(`- [${person.id}] ${who}; ${ATTITUDE_LABELS[person.attitude]} towards the party${person.hp < person.maxHp ? '; hurt' : ''}${state.combat?.enemies.includes(person.id) ? '; FIGHTING the party' : ''}. ${person.description} Wants: ${person.wants}${hidden}`)
   }
+  const offered = Object.values(state.offers).filter((offer) => offer.status === 'offered' || offer.status === 'accepted')
+  if (offered.length) {
+    lines.push('', 'JOBS:')
+    for (const offer of offered) lines.push(`- ${offer.status === 'offered' ? 'Offered, waiting for an answer' : 'Accepted'}: "${offer.summary}" from [${offer.giverId}], at [${offer.placeId}] ${offer.when === 'night' ? 'after dark' : 'by day'}.`)
+  }
+  if (state.combat) lines.push('', 'A FIGHT IS ON. Violence is "attack"; running is "flee"; taking cover is "hunker"; talking someone down is "say" with tone "persuade" or "threaten".')
   if (here.objects.length) {
     lines.push('', 'THINGS HERE:')
     for (const object of here.objects) lines.push(`- [${object.id}] ${object.name}. ${object.description}`)

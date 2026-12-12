@@ -274,7 +274,7 @@ export const PREMADES: Premade[] = [
       knack: 'mend',
       talents: ['field_medic'],
       gear: ['Trauma kit', 'Phone', 'Hospital lanyard', 'Flashlight'],
-      hook: 'Tomas Wren was your patient the night the clocks stopped. Last week he called you from a number that no longer exists.',
+      hook: 'You left your last city after a night shift that went badly wrong. You want a quiet start and a clean name.',
     },
   },
   {
@@ -289,7 +289,7 @@ export const PREMADES: Premade[] = [
       knack: null,
       talents: ['silver_tongue', 'street_smart', 'steady_hands'],
       gear: ['Burner phone', 'Marked cards', 'Fake press pass', 'Lockpicks'],
-      hook: 'You owe the Tallymen four thousand dollars, and Uncle Roth has said a favour could clear it.',
+      hook: 'You owe four thousand dollars to people back home, and you need a stake fast. Legal would be nice.',
     },
   },
   {
@@ -304,7 +304,7 @@ export const PREMADES: Premade[] = [
       knack: 'static',
       talents: ['sharp_eyes'],
       gear: ['Motorbike keys', 'Courier bag', 'Phone', 'Pepper spray', 'Empty badge wallet'],
-      hook: 'The message that sent you to the Stopped Clock was signed with your old badge number.',
+      hook: 'You quit the force after filing a report nobody would sign. You still notice everything, and you can\'t leave things alone.',
     },
   },
 ]

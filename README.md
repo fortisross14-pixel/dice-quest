@@ -1,7 +1,8 @@
 # Dice Quest
 
 A single-player role-playing game set in a modern city with a supernatural
-twist. Type anything you want to try: a small AI interprets it into a game
+twist. You arrive as a stranger in a town whose people, secrets and jobs are
+written fresh every game. Type anything you want to try: a small AI interprets it into a game
 action or answers your question in a line, and code runs the rules, the dice,
 the fights and the story. Played on a laptop.
 
@@ -20,8 +21,9 @@ typed lines are read by keywords and saves stay in that browser.
 | 1 | Character creation, one scene with free text, dice, saving | Built |
 | 2 | 2D maps, click-to-move, city travel | Built |
 | S | Switch to a Claude artifact: AI interprets, code narrates, no key | Built |
-| 3 | Turn-based combat | Next |
-| 4 | Companions | Planned |
+| T | A new town every game: arrive as a stranger, learn names, gossip, gigs and honest work | Built |
+| 3 | Turn-based combat | Built |
+| 4 | Companions | Next |
 | 5 | Journal depth, factions, heat, level-ups | Planned |
 | 6 | Act 1 content and polish | Planned |
 

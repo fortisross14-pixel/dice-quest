@@ -1,40 +1,39 @@
 import { expect, test, type Page } from '@playwright/test'
 
 // Plays the game in a browser. The first test has no AI at all (as on GitHub
-// Pages); the second runs inside a stand-in for the Claude artifact runtime,
+// Pages); the others run inside a stand-in for the Claude artifact runtime,
 // with a fake Claude, a fake database and a fake signed-in user.
 
 async function start(page: Page) {
   await page.getByRole('button', { name: 'New game' }).click()
   await page.getByRole('button', { name: /Dani Okafor/ }).click()
-  await page.getByRole('button', { name: 'Begin', exact: true }).click()
-  await expect(page.getByTestId('story-log')).toContainText('Rain ticks on the windows')
+  await page.getByLabel(/Why are you coming/).fill('A cousin promised me work.')
+  await page.getByRole('button', { name: 'Arrive in town' }).click()
+  await expect(page.getByTestId('story-log')).toContainText('Tallow Street')
 }
 
-async function rollIfAsked(page: Page) {
-  const roll = page.getByRole('button', { name: 'Roll the die' })
-  await roll.click()
+async function roll(page: Page) {
+  await page.getByRole('button', { name: 'Roll the die' }).click()
   await expect(page.getByTestId('pending-roll')).toHaveCount(0, { timeout: 5000 })
 }
 
-test('without the AI: keywords, the envelope roll, and buttons', async ({ page }) => {
+test('without the AI: a stranger in town learns a name, and keywords work', async ({ page }) => {
   await page.goto('./')
   await expect(page.getByText(/read by keywords/)).toBeVisible()
   await start(page)
   await expect(page.getByRole('button', { name: 'AI off' })).toBeVisible()
+  await expect(page.getByTestId('story-log')).toContainText('A cousin promised me work.')
 
-  // A suggested action is already understood: no AI needed. It asks for a roll.
-  await page.getByTestId('choices').getByRole('button', { name: 'Ask Mara what was left for you' }).click()
-  await expect(page.getByTestId('pending-roll')).toContainText('Empathy')
-  await rollIfAsked(page)
-  await expect(page.getByTestId('story-log')).toContainText(/You're who it's for|come back when you can say who sent you/)
+  // Nobody's name is known yet; asking is a suggested action.
+  const ask = page.getByTestId('choices').getByRole('button', { name: /^Ask .* their name$/ }).first()
+  await ask.click()
+  await expect(page.getByTestId('story-log')).toContainText('You now know them as')
 
-  // Typed lines are read by keywords.
   const box = page.getByLabel('What do you do?')
-  await box.fill('look at the jukebox')
+  await box.fill('look at the parked van')
   await box.press('Enter')
-  await expect(page.getByTestId('story-log')).toContainText('Examine · Jukebox')
-  await expect(page.getByTestId('story-log')).toContainText('Half the buttons stick')
+  await expect(page.getByTestId('story-log')).toContainText('Examine · Parked van')
+  await expect(page.getByTestId('story-log')).toContainText('grey panel van')
 })
 
 const FAKE_RUNTIME = () => {
@@ -56,48 +55,53 @@ const FAKE_RUNTIME = () => {
     json: async (input: string | { content: string }[]) => {
       const text = typeof input === 'string' ? input : input.map((turn) => turn.content).join('\n')
       prompts.push(text)
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      // The town: reply with something unusable, so the built-in town is used.
+      if (text.includes('starting situation for one playthrough')) return { people: [] }
       const line = /<player_line[^>]*>\n([\s\S]*?)\n<\/player_line>/.exec(text)?.[1] ?? ''
-      await new Promise((resolve) => setTimeout(resolve, 150))
-      if (/kick/i.test(line)) return { kind: 'action', verb: 'attack', target: 'npc_desmond_pike', summary: 'Kick his ass' }
-      if (/time/i.test(line)) return { kind: 'question', answer: 'The clock over the till says 3:07, but your phone says twenty to ten.' }
-      return { kind: 'unclear', options: [{ label: 'Talk to Mara', intent: { kind: 'say', to: 'npc_mara_voss', tone: 'chat', line: 'hi', reply: '"Evening."' } }] }
+      const someone = /- \[(npc_[a-z0-9_]+)\]/.exec(text.split('PEOPLE HERE:')[1] ?? '')?.[1]
+      if (/kick/i.test(line) && someone) return { kind: 'action', verb: 'attack', target: someone, summary: 'Kick their ass' }
+      if (/time/i.test(line)) return { kind: 'question', answer: 'Your phone says half past four.' }
+      return { kind: 'refuse', reason: 'Try something else.' }
     },
   })
-  const capabilities: Record<string, unknown> = {
-    sample,
-    db: { doc, collection },
-    user: { id: async () => 'u_e2e' },
-    downloads: null,
-  }
-  ;(window as unknown as { claude: unknown; __prompts: string[] }).claude = { use: async (name: string) => capabilities[name] ?? null }
+  const capabilities: Record<string, unknown> = { sample, db: { doc, collection }, user: { id: async () => 'u_e2e' }, downloads: null }
+  ;(window as unknown as { claude: unknown }).claude = { use: async (name: string) => capabilities[name] ?? null }
   ;(window as unknown as { __prompts: string[] }).__prompts = prompts
 }
 
-test('as a Claude artifact: Claude reads the line, the rules play it', async ({ page }) => {
+test('as a Claude artifact: a question, then "Kick their ass!" starts a turn-based fight', async ({ page }) => {
   await page.addInitScript(FAKE_RUNTIME)
   await page.goto('./')
   await expect(page.getByText(/Claude reads it, on your Claude plan/)).toBeVisible()
   await start(page)
   await expect(page.getByRole('button', { name: 'AI on' })).toBeVisible()
+  // Claude's town did not fit, so the built-in one was used, and the game says so.
+  await expect(page.getByTestId('story-log')).toContainText('built-in town')
 
   const box = page.getByLabel('What do you do?')
-  await box.fill('Kick that guy\'s ass!')
-  await box.press('Enter')
-  await expect(page.getByTestId('story-log')).toContainText('Attack · Desmond Pike')
-  await expect(page.getByTestId('pending-roll')).toContainText('Brawl')
-  await rollIfAsked(page)
-  await expect(page.getByRole('button', { name: 'Desmond Pike' })).toBeVisible()
-
   await box.fill('what time is it?')
   await box.press('Enter')
-  await expect(page.getByTestId('story-log')).toContainText('your phone says twenty to ten')
+  await expect(page.getByTestId('story-log')).toContainText('half past four')
 
-  // One small request per typed line, with the scene in it and no secrets.
+  await box.fill('Kick their ass!')
+  await box.press('Enter')
+  await expect(page.getByTestId('story-log')).toContainText('Fight! Initiative')
+  await expect(page.getByTestId('combat-bar')).toBeVisible()
+
+  // Play the fight out with the buttons until it ends one way or another.
+  for (let turn = 0; turn < 30; turn++) {
+    if (await page.getByTestId('combat-bar').count() === 0) break
+    if (await page.getByTestId('pending-roll').count()) await roll(page)
+    const end = page.getByRole('button', { name: 'End turn' })
+    if (await end.isEnabled()) await end.click()
+    await page.waitForTimeout(150)
+  }
+  await expect(page.getByTestId('combat-bar')).toHaveCount(0)
+
   const prompts = await page.evaluate(() => (window as unknown as { __prompts: string[] }).__prompts)
-  expect(prompts).toHaveLength(2)
-  expect(prompts[0]).toContain('[npc_desmond_pike] Desmond Pike')
+  expect(prompts.filter((prompt) => prompt.includes('<player_line'))).toHaveLength(2)
 
-  // Saves go to the Claude account.
   await page.getByRole('button', { name: 'Saves' }).click()
   await expect(page.getByText('to your Claude account')).toBeVisible()
   await expect(page.getByText('Autosave')).toBeVisible()

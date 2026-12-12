@@ -1,3 +1,4 @@
+import { applyCast, castToNpcs, type CastSpec } from './cast'
 import { actorFromSheet, derivedMaxHp, derivedMaxStrain, type CharacterSheet } from './character'
 import { arriveParty, layoutLocation, placeActor } from './map'
 import { ATTRIBUTES, CREATION, clamp, type AttributeId, type KnackId, type SkillId } from './rules'
@@ -124,39 +125,40 @@ export function createGame(options: {
   world: WorldContent
   seed: number
   campaignId: string
+  /** This game's town: its people, background and opening. */
+  cast: CastSpec
 }): GameState {
-  const { sheet, world } = options
+  const { sheet, world, cast } = options
+  const start = cast.start in Object.fromEntries(world.locations.map((spec) => [spec.id, true])) ? cast.start : world.startLocationId
   const player = actorFromSheet(sheet, 'pc')
-  player.locationId = world.startLocationId
+  player.locationId = start
 
   const actors: Record<string, Actor> = { [player.id]: player }
   const spots: { id: string; spot?: number }[] = []
-  for (const spec of world.npcs) {
+  const { specs, ids } = castToNpcs(cast)
+  for (const spec of specs) {
     const id = spec.id ?? uniqueId('npc', spec.name, (candidate) => candidate in actors)
     actors[id] = buildNpc(spec, id)
     spots.push({ id, spot: spec.spot })
   }
   const locations: Record<string, Location> = {}
   for (const spec of world.locations) locations[spec.id] = buildLocation(spec, false)
-  locations[world.startLocationId].visited = true
+  locations[start].visited = true
 
   const inventory: Item[] = []
   for (const name of sheet.gear) addItem(inventory, name, '', 1)
-  for (const actor of Object.values(actors)) {
-    if (actor.locationId === world.startLocationId) actor.met = true
-  }
 
   const state: GameState = {
     version: SAVE_VERSION,
     campaignId: options.campaignId,
     rng: { seed: options.seed | 0 },
-    clock: { day: 1, minute: 21 * 60 + 40 },
+    clock: { day: 1, minute: 16 * 60 + 30 },
     playerId: player.id,
     party: { memberIds: [player.id], money: CREATION.startingMoney, inventory, lastLongRestDay: 0 },
     actors,
     locations,
     districts: [...world.districts],
-    currentLocationId: world.startLocationId,
+    currentLocationId: start,
     quests: {},
     facts: [],
     journal: [],
@@ -165,7 +167,11 @@ export function createGame(options: {
     nextLogId: 1,
     choices: [],
     flags: {},
+    town: null,
+    offers: {},
+    combat: null,
   }
+  applyCast(state, cast, ids)
   for (const { id, spot } of spots) {
     const actor = state.actors[id]
     if (actor.locationId) placeActor(state, actor, actor.locationId, spot)

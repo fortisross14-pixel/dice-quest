@@ -5,6 +5,7 @@ import { KeywordInterpreter } from '../src/interp/keyword'
 import { AiError, type Interpreter } from '../src/interp/types'
 import { Cancelled } from '../src/play/play'
 import { InterpretFailed, runTurn, type TurnInput } from '../src/play/turn'
+import { approachTile } from '../src/engine/map'
 import { newGame, recordingUi } from './helpers'
 
 function context(ui = recordingUi(), interpreter: Interpreter | null = null) {
@@ -24,6 +25,14 @@ const say = (to: string, tone: 'chat' | 'ask' | 'persuade' | 'lie' | 'threaten' 
   kind: 'intent', actorId: 'pc', intent: { kind: 'say', to, tone, line: 'hello' },
 })
 const action = (intent: Omit<Intent & { kind: 'action' }, 'kind'>): TurnInput => ({ kind: 'intent', actorId: 'pc', intent: { kind: 'action', ...intent } })
+
+/** Stands the player right next to Desmond Pike. */
+function besidePike(state: GameState): GameState {
+  const pike = state.actors.npc_desmond_pike.pos!
+  const tile = approachTile(state, 'pc', pike, 1)!
+  state.actors.pc.pos = tile
+  return state
+}
 
 function texts(state: GameState): string {
   return state.log.map((block) => ('text' in block ? block.text : block.kind === 'roll' ? `[roll ${block.result.grade}]` : '')).join('\n')
@@ -61,15 +70,18 @@ describe('turns', () => {
 
   it('turns "Kick that guy\'s ass!" into a fight with a roll and consequences', async () => {
     const ui = recordingUi()
-    const before = newGame()
+    const before = besidePike(newGame())
     const state = await runTurn(before, { kind: 'text', actorId: 'pc', text: 'Kick that guy\'s ass!' }, context(ui).ctx)
     expect(ui.rolls).toHaveLength(1)
     expect(ui.rolls[0].skillName).toBe('Brawl')
     expect(state.log.some((block) => block.kind === 'intent' && block.text.startsWith('Attack · Desmond Pike'))).toBe(true)
     expect(state.actors.npc_desmond_pike.attitude).toBe(-2)
-    const hurt = ui.rolls[0].success ? state.actors.npc_desmond_pike.hp < before.actors.npc_desmond_pike.hp : state.actors.pc.hp < before.actors.pc.hp
-    expect(hurt).toBe(true)
-    expect(state.actors.npc_mara_voss.attitude).toBe(0)
+    expect(state.combat).not.toBeNull()
+    expect(state.combat!.order[state.combat!.turn]).toBe('pc')
+    expect(state.combat!.acted).toBe(true)
+    if (ui.rolls[0].success) expect(state.actors.npc_desmond_pike.hp).toBeLessThan(before.actors.npc_desmond_pike.hp)
+    else expect(state.actors.npc_desmond_pike.hp).toBe(before.actors.npc_desmond_pike.hp)
+    expect(state.choices).toEqual([])
   })
 
   it('answers questions without changing the world', async () => {

@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState, type KeyboardEvent, type MouseEvent } fro
 import { canStop, findPath, isWalkable, key, parseMap, samePoint, type Tile } from '../engine/map'
 import { OUTDOOR_KINDS } from '../engine/prefabs'
 import { partyMembers, presentActors } from '../engine/state'
+import { DisplayName, displayName } from '../engine/people'
+import { SPEED, isPartyTurn, reachable } from '../engine/combat'
 import type { Actor, GameState, Point, SceneObject } from '../engine/types'
 import { useStore } from '../store/store'
 import { initials } from './common'
@@ -147,6 +149,7 @@ function press(run: (at: ScreenPoint) => void) {
 export function Stage(props: StageProps) {
   const { game, locked } = props
   const moveTo = useStore((state) => state.moveTo)
+  const combatAct = useStore((state) => state.combatAct)
   const walk = useStore((state) => state.walk)
   const [hover, setHover] = useState<Point | null>(null)
   const [step, setStep] = useState<{ id: number; index: number } | null>(null)
@@ -206,8 +209,17 @@ export function Stage(props: StageProps) {
     return tile === 'fixture' && shownTile({ x: point.x - 1, y: point.y }) === 'road' && shownTile({ x: point.x + 1, y: point.y }) === 'road'
   }
 
-  const canWalkTo = (point: Point) => !locked && !!player.pos && canStop(game, here, point, player.id)
-  const preview = hover && canWalkTo(hover) && !samePoint(hover, player.pos) ? findPath(here, player.pos!, hover) : null
+  const combat = game.combat
+  const myTurn = !!combat && isPartyTurn(game) && !locked
+  const reach = useMemo(
+    () => (myTurn && combat ? reachable(game, player.id, SPEED - combat.moved) : new Map<string, { point: Point; cost: number; path: Point[] }>()),
+    [myTurn, combat, game, player.id],
+  )
+  const canWalkTo = (point: Point) => combat ? reach.has(key(point)) : !locked && !!player.pos && canStop(game, here, point, player.id)
+  const preview = hover && canWalkTo(hover) && !samePoint(hover, player.pos)
+    ? (combat ? reach.get(key(hover))?.path ?? null : findPath(here, player.pos!, hover))
+    : null
+  const acting = combat ? combat.order[combat.turn] : null
 
   // Exits that share a door are offered together.
   const doors = new Map<string, { point: Point; ids: string[] }>()
@@ -266,11 +278,11 @@ export function Stage(props: StageProps) {
           return (
             <rect
               key={key(point)}
-              className={`t-hit${canWalkTo(point) ? ' walk' : ''}`}
+              className={`t-hit${canWalkTo(point) ? ' walk' : ''}${combat && reach.has(key(point)) ? ' reach' : ''}`}
               data-tile={key(point)}
               x={x} y={y} width={1} height={1}
               onMouseEnter={() => setHover(point)}
-              onClick={() => canWalkTo(point) && moveTo(point)}
+              onClick={() => canWalkTo(point) && (combat ? void combatAct({ type: 'move', to: point }) : moveTo(point))}
             />
           )
         }))}
@@ -363,19 +375,20 @@ export function Stage(props: StageProps) {
           return (
             <g
               key={actor.id}
-              className={`tok att-${actor.attitude}${locked ? ' locked' : ''}`}
+              className={`tok att-${actor.attitude}${locked ? ' locked' : ''}${combat?.enemies.includes(actor.id) ? ' enemy' : ''}${acting === actor.id ? ' acting' : ''}${actor.conditions.includes('downed') ? ' downed' : ''}`}
               style={{ transform: `translate(${pos.x + 0.5}px, ${pos.y + 0.5}px)` }}
               role="button"
               tabIndex={locked ? -1 : 0}
-              aria-label={actor.name}
+              aria-label={DisplayName(actor)}
               aria-disabled={locked}
               data-pos={key(actor.pos!)}
               {...open}
             >
-              <title>{`${actor.name}, ${actor.role}`}</title>
+              <title>{actor.known === false ? DisplayName(actor) : `${actor.name}, ${actor.role}`}{combat?.order.includes(actor.id) ? ` · health ${actor.hp}/${actor.maxHp}` : ''}</title>
               <circle r={0.4} />
-              <text className="glyph" y={0.11} fontSize={0.32} textAnchor="middle">{initials(actor.name)}</text>
-              <text className="map-label" y={0.74} fontSize={0.3} textAnchor="middle">{shorten(actor.name, 16)}</text>
+              <text className="glyph" y={0.11} fontSize={0.32} textAnchor="middle">{actor.known === false ? '?' : initials(actor.name)}</text>
+              <text className="map-label" y={0.74} fontSize={0.3} textAnchor="middle">{shorten(actor.known === false ? displayName(actor).replace(/^(a|an) /i, '') : actor.name, 18)}</text>
+              {combat?.order.includes(actor.id) && <rect className="hpbar" x={-0.4} y={-0.62} width={0.8 * Math.max(0, actor.hp) / actor.maxHp} height={0.09} />}
             </g>
           )
         })}
@@ -384,7 +397,7 @@ export function Stage(props: StageProps) {
           return (
             <g
               key={member.id}
-              className="tok party"
+              className={`tok party${acting === member.id ? ' acting' : ''}`}
               style={{ transform: `translate(${pos.x + 0.5}px, ${pos.y + 0.5}px)` }}
               role="button"
               tabIndex={0}
@@ -397,6 +410,7 @@ export function Stage(props: StageProps) {
               <circle className="halo" r={0.47} />
               <circle r={0.4} />
               <text className="glyph" y={0.11} fontSize={0.32} textAnchor="middle">{initials(member.name)}</text>
+              {combat && <rect className="hpbar mine" x={-0.4} y={-0.62} width={0.8 * Math.max(0, member.hp) / member.maxHp} height={0.09} />}
             </g>
           )
         })}
