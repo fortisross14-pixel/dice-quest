@@ -1,7 +1,7 @@
 // Reads a typed line with simple word matching, no AI. Used when the AI is off
 // or unavailable, as the "best guess" when it fails, and in tests.
 
-import type { Intent, SimpleIntent, Tone, Verb } from '../engine/intent'
+import type { Intent, RequestKind, SimpleIntent, Tone, Verb } from '../engine/intent'
 import { distance } from '../engine/map'
 import { presentActors } from '../engine/state'
 import type { Actor, GameState } from '../engine/types'
@@ -32,6 +32,22 @@ const VERB_PATTERNS: [Verb, RegExp][] = [
   ['take', /\b(take|pick up|pocket)\b/],
   ['use', /\b(use|open|turn on|switch on|play|unlock|read)\b/],
   ['examine', /\b(look|examine|inspect|study|watch|observe|check|eye)\b/],
+]
+
+const REQUEST_PATTERNS: [RequestKind, RegExp][] = [
+  ['kiss', /\bkiss\b/],
+  ['date', /\b(ask (\w+ )?out|go out with me|on a date|dinner with me|a date)\b/],
+  ['flirt', /\b(flirt|wink at|you look (good|beautiful|great|nice|lovely)|compliment)\b/],
+  ['invest', /\b(invest|put (money|\$?\d+) (in|into)|buy (a )?share|partner with you)\b/],
+  ['campaign', /\b(join (the|your) campaign|help (your|the) campaign|campaign for (you|him|her|them))\b/],
+  ['vote', /\b(vote for|your vote|support \w+ in the election)\b/],
+  ['invite', /\b(invite me|get me (an )?invit|an invitation|plus.?one)\b/],
+  ['info', /\b(what did you see|what happened (that night|to)|who did it|who attacked|tell me about the (attack|crime))\b/],
+  ['money', /\b(lend me|borrow|spare (some )?(money|cash|change)|give me (some )?(money|cash|\$?\d+)|ask (for|you for) (money|cash|\$?\d+)|for (\$\d+|money|cash))\b/],
+  ['job', /\b(any work|got work|need (a|any) (job|hand)|hiring|give me a job|job for me|can i work|looking for work)\b/],
+  ['hangout', /\b(hang out|grab a (drink|coffee|bite)|spend (some )?time|go for a (walk|drink)|want to come (with me|along) to)\b/],
+  ['favor', /\b(favou?r|help me|could you help|can you help|do me a)\b/],
+  ['join', /\b(join (me|us|my party)|come with me|team up|tag along)\b/],
 ]
 
 const SAY_PATTERN = /\b(say|tell|ask|talk|chat|speak|greet|chat up|shout|whisper|yell|call out|what do you do|where do you live|anything going on|what'?s new)\b|^["“']|["”]$/
@@ -109,6 +125,18 @@ export function interpretByKeywords(state: GameState, text: string): Intent {
   const thing = findThing(state, text)
   const item = findItem(state, text)
   const verb = VERB_PATTERNS.find(([, pattern]) => pattern.test(lower))?.[0]
+
+  // Asking someone for something: a roll of skill plus how they feel about you.
+  const request = REQUEST_PATTERNS.find(([, pattern]) => pattern.test(lower))?.[0]
+  const asked = request ? person ?? (/\b(you|your)\b/.test(lower) ? nearest(state, presentActors(state)) : undefined) : undefined
+  if (request && asked) {
+    const person = asked
+    const amount = Number(/\$?\b(\d{1,4})\b/.exec(lower)?.[1]) || undefined
+    const tone = /\b(or else|threaten)\b/.test(lower) ? 'threaten' : /\b(pretend|lie|claim)\b/.test(lower) ? 'lie' : 'ask'
+    return { kind: 'say', to: person.id, tone, line: text.trim().slice(0, 200), request, ...(amount ? { amount } : {}) }
+  }
+  if (/\b(accuse|it was you|you did it|arrest (him|her|them))\b/.test(lower) && person) return { kind: 'action', verb: 'accuse', target: person.id }
+  if (/\b(attend|go (in|inside) to the wedding|join the (wedding|party|celebration)|watch the vote)\b/.test(lower)) return { kind: 'action', verb: 'attend' }
 
   // Talking: quotes, a speech verb, or a question aimed at someone here.
   const toned = TONE_PATTERNS.slice(0, 3).some(([, pattern]) => pattern.test(lower))

@@ -15,6 +15,9 @@ import { DisplayName, displayName, refName, relOf } from '../engine/people'
 import { SLOTS, minutesUntil, nextSlot } from '../engine/calendar'
 import { isCompanion, joinParty, leaveParty, recruitBlocker } from '../engine/party'
 import { DISMISS_LINE, JOIN_LINES, REFUSE_LINES } from '../content/companions'
+import { handleRequest } from './requests'
+import { accuse, attend } from './storylines'
+import { workShift } from './work'
 import { arrest, buy, factionShift, jot, maybePoliceStop, runFromPolice, talkToPolice } from './world'
 import { raiseHeat } from '../engine/world'
 import { isPartyTurn } from '../engine/combat'
@@ -63,7 +66,15 @@ export function describeIntent(state: GameState, intent: Intent): string {
       return [verb, name(intent.target), intent.item].filter(Boolean).join(' · ')
     }
     case 'say': {
-      const tone = intent.asksName ? 'Ask the name of' : { chat: 'Talk to', ask: 'Ask', persuade: 'Persuade', lie: 'Lie to', threaten: 'Threaten' }[intent.tone]
+      if (intent.request) {
+        const what = {
+          money: `for $${intent.amount ?? 20}`, job: 'for work', favor: 'for a favour', join: 'to join you', hangout: 'to spend time together',
+          date: 'out on a date', flirt: '(flirt)', kiss: '(kiss)', invite: 'for an invitation', vote: 'for their vote',
+          campaign: 'to join the campaign', info: 'what they know', invest: `to take your money ($${intent.amount ?? 100})`,
+        }[intent.request]
+        return intent.request === 'flirt' ? `Flirt with · ${name(intent.to)}` : intent.request === 'kiss' ? `Kiss · ${name(intent.to)}` : `Ask ${name(intent.to)} · ${what}`
+      }
+      const tone = intent.asksName ? 'Ask the name of' : { chat: 'Talk to', ask: 'Ask', persuade: 'Persuade', lie: 'Lie to', threaten: 'Threaten', flirt: 'Flirt with' }[intent.tone]
       return `${tone} · ${name(intent.to)}${intent.about ? ` · about ${name(intent.about)}` : ''}`
     }
     case 'question': return 'Question'
@@ -201,6 +212,13 @@ async function talk(play: Play, actorId: string, intent: SayIntent): Promise<voi
   const enemy = !!combat?.enemies.includes(person.id)
   const topic = intent.topic ?? (intent.asksName ? 'name' : undefined)
 
+  if (intent.request || intent.tone === 'flirt') {
+    await handleRequest(play, actorId, person, {
+      kind: intent.request ?? 'flirt', amount: intent.amount, detail: intent.detail, tone: intent.tone, reply: intent.reply, replyFail: intent.replyFail,
+    })
+    afterTalk(play, person.id, { topic, about: intent.about, hostile: intent.tone === 'threaten' })
+    return
+  }
   if (!skill) {
     // Asking a stranger's name: their own introduction is the answer.
     const introOnly = topic === 'name' && person.known === false && !!person.persona
@@ -300,7 +318,14 @@ async function act(play: Play, actorId: string, intent: ActionIntent): Promise<v
       if (!offer || offer.status !== 'offered') return play.system('Nobody here has offered you anything to accept.')
       return intent.verb === 'accept' ? acceptOffer(play, offer) : declineOffer(play, offer)
     }
+    case 'attend':
+      return attend(play, actorId)
+    case 'accuse': {
+      if (!person) return play.system('Accuse whom? They need to be here.')
+      return accuse(play, person.id)
+    }
     case 'work': {
+      if (!(person && offerOf(state, person.id)?.status === 'accepted') && (await workShift(play, actorId))) return
       const offer = (person && offerOf(state, person.id)) || Object.values(state.offers).find((entry) => entry.status === 'accepted' && entry.placeId === state.currentLocationId)
       if (!offer || offer.status !== 'accepted') return play.system('You have no job to do here.')
       if (state.currentLocationId !== offer.placeId) return play.system(`That job is at ${state.locations[offer.placeId].name}.`)
@@ -506,7 +531,7 @@ async function steal(play: Play, actorId: string, intent: ActionIntent, person: 
 }
 
 /** Asks someone to join the party. */
-async function recruit(play: Play, actorId: string, personId: string): Promise<void> {
+export async function recruit(play: Play, actorId: string, personId: string): Promise<void> {
   const person = play.state.actors[personId]
   const blocker = recruitBlocker(play.state, person)
   if (blocker) {

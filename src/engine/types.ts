@@ -141,6 +141,8 @@ export interface JobOpening {
   slot: 'morning' | 'afternoon' | 'evening' | 'night'
   pay: number
   skill: SkillId
+  /** The employer has mentioned it to the party. */
+  offered?: boolean
 }
 
 export const STANDINGS = ['rich', 'heir', 'poor', 'worker', 'popular', 'official', 'criminal', 'drifter'] as const
@@ -241,6 +243,8 @@ export interface Employment {
   worked: number[]
   missed: number[]
   hiredDay: number
+  /** Minutes since day 1 when hired: shifts that began before this do not count. */
+  hiredAt: number
 }
 
 export interface CombatState {

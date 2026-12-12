@@ -10,11 +10,15 @@ import type { GameState } from './types'
 
 export const VERBS = [
   'attack', 'shove', 'grapple', 'steal', 'sneak', 'hide', 'examine', 'search', 'take', 'use',
-  'give', 'go', 'wait', 'rest', 'improvise', 'accept', 'decline', 'work', 'hunker', 'flee', 'recruit', 'dismiss', 'buy', 'comply',
+  'give', 'go', 'wait', 'rest', 'improvise', 'accept', 'decline', 'work', 'hunker', 'flee', 'recruit', 'dismiss', 'buy', 'comply', 'attend', 'accuse',
 ] as const
 export type Verb = (typeof VERBS)[number]
 
-export const TONES = ['chat', 'ask', 'persuade', 'lie', 'threaten'] as const
+export const TONES = ['chat', 'ask', 'persuade', 'lie', 'threaten', 'flirt'] as const
+
+/** Things the player can ask someone for. Each is a roll: skill plus how the person feels about them. */
+export const REQUEST_KINDS = ['money', 'job', 'favor', 'join', 'hangout', 'date', 'flirt', 'kiss', 'invite', 'vote', 'campaign', 'info', 'invest'] as const
+export type RequestKind = (typeof REQUEST_KINDS)[number]
 export type Tone = (typeof TONES)[number]
 
 const text = (max: number) => z.string().trim().max(max * 2).transform((value) => value.slice(0, max))
@@ -49,6 +53,12 @@ const SayIntent = z.object({
   replyFail: optionalText(300),
   /** The player asked who they are. */
   asksName: z.boolean().optional(),
+  /** Something the player is asking them for. */
+  request: z.enum(REQUEST_KINDS).optional(),
+  /** For money and investments: how much. */
+  amount: z.coerce.number().optional(),
+  /** For favours and time together: what exactly, in a few words. */
+  detail: optionalText(120),
   /** What the player is asking about, if anything in particular. */
   topic: z.enum(['name', 'job', 'home', 'news', 'self']).optional(),
   /** Id of another person the player is asking about. */

@@ -6,6 +6,8 @@ import { presentActors } from '../engine/state'
 import { DisplayName, refName } from '../engine/people'
 import { formatWhen } from '../engine/calendar'
 import { offerReady, offerWhen } from './social'
+import { now, sameSlot } from '../engine/calendar'
+import { jobFrom, nextShift, shiftNow } from '../engine/work'
 import { recruitBlocker } from '../engine/party'
 import type { Choice, GameState } from '../engine/types'
 
@@ -44,6 +46,51 @@ export function suggestChoices(state: GameState): Choice[] {
     }
   }
 
+  // Steady work: a job offered, a shift due now, the next shift.
+  for (const person of presentActors(state)) {
+    const hiring = person.persona?.hiring
+    if (hiring?.offered && !jobFrom(state, person.id)) {
+      choices.push({ label: `Take the job: ${hiring.title.toLowerCase()}`, intent: { kind: 'say', to: person.id, tone: 'ask', line: 'I\'ll take the job.', request: 'job' } })
+    }
+  }
+  const shift = shiftNow(state)
+  if (shift) choices.push({ label: `Work your shift: ${shift.title.toLowerCase()}`, intent: { kind: 'action', verb: 'work' } })
+  else {
+    const next = nextShift(state)
+    if (next && next.job.placeId !== here.id && next.when.day === now(state).day) {
+      choices.push({ label: `Go to ${state.locations[next.job.placeId].name} for your ${next.when.slot} shift`, intent: { kind: 'action', verb: 'go', target: next.job.placeId } })
+    }
+  }
+
+  // Storylines the party knows about.
+  for (const story of Object.values(state.storylines ?? {})) {
+    if (!story.known || story.status !== 'active') continue
+    const here = (id?: string) => (id ? state.actors[id]?.locationId === state.currentLocationId : false)
+    if (story.placeId === state.currentLocationId && sameSlot(now(state), story)) {
+      choices.push({ label: story.kind === 'wedding' ? 'Go in to the wedding' : 'Watch the vote', intent: { kind: 'action', verb: 'attend' } })
+    }
+    if (story.kind === 'wedding' && !story.progress.invited) {
+      const couple = [story.roles.partnerA, story.roles.partnerB].find(here)
+      if (couple) choices.push({ label: `Ask ${refName(state.actors[couple])} for an invitation`, intent: { kind: 'say', to: couple, tone: 'ask', line: 'Any chance of an invitation?', request: 'invite' } })
+    }
+    if (story.kind === 'election') {
+      if (!story.progress.side) {
+        const candidate = [story.roles.candidateA, story.roles.candidateB].find(here)
+        if (candidate) choices.push({ label: `Join ${refName(state.actors[candidate])}'s campaign`, intent: { kind: 'say', to: candidate, tone: 'ask', line: 'I want to help your campaign.', request: 'campaign' } })
+      } else {
+        const voter = presentActors(state).find((actor) => `v_${actor.id}` in story.progress && story.progress[`v_${actor.id}`] !== story.progress.side)
+        if (voter) choices.push({ label: `Ask ${refName(voter)} for their vote`, intent: { kind: 'say', to: voter.id, tone: 'persuade', line: 'Who are you voting for?', request: 'vote' } })
+      }
+    }
+    if (story.kind === 'crime') {
+      const witness = Object.entries(story.roles).find(([role, id]) => (role.startsWith('witness') || role === 'victim') && here(id) && !story.progress[`clue_${id}`])?.[1]
+      if (witness) choices.push({ label: `Ask ${refName(state.actors[witness])} what they saw`, intent: { kind: 'say', to: witness, tone: 'ask', line: 'What did you see that night?', request: 'info' } })
+    }
+    if (story.kind === 'business' && here(story.roles.owner)) {
+      choices.push({ label: `Invest $100 in ${refName(state.actors[story.roles.owner])}'s venture`, intent: { kind: 'say', to: story.roles.owner, tone: 'ask', line: 'Count me in for a hundred.', request: 'invest', amount: 100 } })
+    }
+  }
+
   // Story first.
   if (state.currentLocationId === 'loc_stopped_clock' && !state.flags.envelope_given && state.actors.npc_mara_voss?.locationId === here.id) {
     choices.push({
@@ -70,6 +117,10 @@ export function suggestChoices(state: GameState): Choice[] {
   if (joiner && choices.length < 3) {
     choices.push({ label: `Ask ${DisplayName(joiner)} to join you`, intent: { kind: 'action', verb: 'recruit', target: joiner.id } })
   }
+  const talker = presentActors(state).find((actor) => actor.known !== false && Object.values(state.storylines ?? {}).some((story) => !story.known && story.status === 'active' && story.knownBy.includes(actor.id)))
+  if (talker && choices.length < 4) {
+    choices.push({ label: `Ask ${refName(talker)} what's going on in town`, intent: { kind: 'say', to: talker.id, tone: 'ask', line: 'Anything going on around here?', topic: 'news' } })
+  }
   const unseen = near(here.objects).find((object) => !state.flags[`seen_${object.id}`])
   if (unseen && choices.length < 3) {
     choices.push({ label: `Look at the ${unseen.name.toLowerCase()}`, intent: { kind: 'action', verb: 'examine', target: unseen.id } })
@@ -78,5 +129,5 @@ export function suggestChoices(state: GameState): Choice[] {
   if (exit && choices.length < 4) {
     choices.push({ label: `Go to ${exit.name}`, intent: { kind: 'action', verb: 'go', target: exit.id } })
   }
-  return choices.slice(0, 4)
+  return choices.slice(0, 5)
 }

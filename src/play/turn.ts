@@ -7,6 +7,9 @@ import { afterTurn } from './beats'
 import { playerAction, recoverOvernight, runEnemies, type CombatAction } from './combat'
 import { afterTime, companionsReact } from './social'
 import { dailyTick, heatFromEvents, jot } from './world'
+import { gather, resolveStorylines } from './storylines'
+import { checkShifts, reviews } from './work'
+import { jealousy } from './romance'
 import { isPartyTurn } from '../engine/combat'
 import { suggestChoices } from './choices'
 import { Cancelled, Play, type PlayUi } from './play'
@@ -97,7 +100,15 @@ export async function runTurn(state: GameState, input: TurnInput, context: TurnC
   if (!play.state.combat) {
     afterTurn(play)
     afterTime(play)
+    gather(play)
+    checkShifts(play)
+    resolveStorylines(play)
+    const dayBefore = play.state.flags.tick_day ?? 1
     dailyTick(play)
+    if ((play.state.flags.tick_day ?? 1) > dayBefore) {
+      reviews(play)
+      jealousy(play)
+    }
     play.update((draft) => recoverOvernight(draft))
   }
   play.update((draft) => {

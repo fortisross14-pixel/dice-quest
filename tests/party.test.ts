@@ -30,7 +30,7 @@ describe('recruiting', () => {
     expect(recruitBlocker(state, stranger)).not.toBeNull()
     const id = friend(state, 'worker')
     expect(recruitBlocker(state, state.actors[id])).toBeNull()
-    expect(interpretByKeywords(state, `${state.actors[id].name.split(' ')[0]}, come with me`)).toMatchObject({ kind: 'action', verb: 'recruit', target: id })
+    expect(interpretByKeywords(state, `${state.actors[id].name.split(' ')[0]}, come with me`)).toMatchObject({ kind: 'say', request: 'join', to: id })
   })
 
   it('asking rolls Persuasion; a yes puts them in the party and they travel with you', async () => {

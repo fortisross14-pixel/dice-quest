@@ -120,3 +120,47 @@ export function PeoplePage(props: { game: GameState }) {
     </div>
   )
 }
+
+/** The journal's storylines page: what the party has heard is going on in town. */
+export function StorylinesPage(props: { game: GameState }) {
+  const { game } = props
+  const stories = Object.values(game.storylines ?? {}).filter((story) => story.known)
+  const active = stories.filter((story) => story.status === 'active')
+  const over = stories.filter((story) => story.status === 'over')
+  const unknown = Object.values(game.storylines ?? {}).filter((story) => !story.known && story.status === 'active').length
+  const progressText = (story: (typeof stories)[number]) => {
+    if (story.kind === 'wedding') return story.progress.calledOff ? 'It may not happen.' : story.progress.invited ? 'You are invited.' : 'You are not invited.'
+    if (story.kind === 'election') {
+      const side = story.progress.side
+      if (!side) return 'You are not on either side.'
+      const candidate = game.actors[side > 0 ? story.roles.candidateA : story.roles.candidateB]
+      const ours = Object.entries(story.progress).filter(([key, value]) => key.startsWith('v_') && value === side).length
+      return `You are campaigning for ${candidate.name}. ${ours} voters on your side.`
+    }
+    if (story.kind === 'crime') {
+      const found = Object.keys(story.progress).filter((key) => key.startsWith('clue_')).length
+      return `${found} witness${found === 1 ? '' : 'es'} talked to you. ${found >= 2 ? 'Enough to accuse someone.' : 'You need two to accuse anyone.'}`
+    }
+    return story.progress.invested ? `You put in $${story.progress.invested}.` : 'You have not put any money in.'
+  }
+  return (
+    <div className="stack">
+      {active.length === 0 && <div className="muted">You haven't heard about anything going on yet. Ask people what's happening in town.</div>}
+      {active.map((story) => (
+        <div key={story.id} className="story-card">
+          <div className="story-head"><b>{story.title}</b><span>{shortWhen(story)} · {game.locations[story.placeId]?.name}</span></div>
+          <p>{story.summary}</p>
+          <div className="small accent">{progressText(story)}</div>
+          <div className="timeline">{story.notes.map((entry, index) => <div key={index}><span className="day">Day {entry.day}</span>{entry.text}</div>)}</div>
+        </div>
+      ))}
+      {unknown > 0 && <div className="small muted">There is more going on in town that you haven't heard about. People talk, if they trust you.</div>}
+      {over.length > 0 && (
+        <div className="section">
+          <h3>Over</h3>
+          {over.map((story) => <div key={story.id} className="list-row"><div><b>{story.title}</b><div className="sub">{story.outcome}</div></div></div>)}
+        </div>
+      )}
+    </div>
+  )
+}

@@ -3,7 +3,7 @@ import {
   ATTRIBUTES, ATTRIBUTE_NAMES, KNACKS, SKILLS, SKILL_IDS, TALENTS, TALENT_IDS, proficiencyBonus,
 } from '../engine/rules'
 import { partyMembers } from '../engine/state'
-import { PeoplePage } from './People'
+import { PeoplePage, StorylinesPage } from './People'
 import { FACTIONS } from '../content/factions'
 import { FACTION_IDS } from '../engine/types'
 import { heatLabel, nextLevelXp } from '../engine/world'
@@ -160,14 +160,14 @@ export function InventoryDrawer(props: { game: GameState; onClose: () => void })
   )
 }
 
-type JournalTab = 'quests' | 'people' | 'places' | 'world' | 'story'
+type JournalTab = 'storylines' | 'quests' | 'people' | 'places' | 'world' | 'story'
 
 export function JournalDrawer(props: { game: GameState; onClose: () => void }) {
   const { game } = props
   const [tab, setTab] = useState<JournalTab>('quests')
   const quests = Object.values(game.quests)
   const places = Object.values(game.locations).filter((location) => location.visited)
-  const labels: Record<JournalTab, string> = { quests: 'Quests', people: 'People', places: 'Places', world: 'The city', story: 'Story so far' }
+  const labels: Record<JournalTab, string> = { storylines: 'Storylines', quests: 'Quests', people: 'People', places: 'Places', world: 'The city', story: 'Story so far' }
   return (
     <Drawer title="Journal" onClose={props.onClose}>
       <div className="tabs">
@@ -187,6 +187,7 @@ export function JournalDrawer(props: { game: GameState; onClose: () => void }) {
         </div>
       )}
       {tab === 'people' && <PeoplePage game={game} />}
+      {tab === 'storylines' && <StorylinesPage game={game} />}
       {tab === 'world' && (
         <div className="stack">
           <div className="section">

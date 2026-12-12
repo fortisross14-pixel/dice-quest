@@ -14,6 +14,8 @@ import { bringTrouble, startFight } from './combat'
 import type { Play } from './play'
 import { spec } from './resolve'
 import { factionShift, giveXp, jot } from './world'
+import { tellNews } from './storylines'
+import { pitchJob } from './work'
 
 export type Topic = 'name' | 'job' | 'home' | 'news' | 'self'
 
@@ -107,8 +109,8 @@ export function afterTalk(play: Play, personId: string, options: { topic?: Topic
   }
 
   if (!options.hostile && person.attitude >= -1) {
-    const told = gossip(play, personId, options.about)
-    if (!told) pitch(play, personId)
+    const told = options.topic === 'news' ? tellNews(play, personId, true) : gossip(play, personId, options.about) || tellNews(play, personId, false)
+    if (!told && !pitchJob(play, play.state.actors[personId])) pitch(play, personId)
   }
 
   play.update((draft) => {

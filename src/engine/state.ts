@@ -1,5 +1,6 @@
 import { applyCast, castToNpcs, type CastSpec } from './cast'
 import { freshFactions } from './world'
+import { seedStorylines } from './storylines'
 import { actorFromSheet, derivedMaxHp, derivedMaxStrain, type CharacterSheet } from './character'
 import { arriveParty, layoutLocation, placeActor } from './map'
 import { ATTRIBUTES, CREATION, clamp, type AttributeId, type KnackId, type SkillId } from './rules'
@@ -179,6 +180,7 @@ export function createGame(options: {
     storylines: {},
   }
   applyCast(state, cast, ids)
+  seedStorylines(state)
   for (const { id, spot } of spots) {
     const actor = state.actors[id]
     if (actor.locationId) placeActor(state, actor, actor.locationId, spot)
