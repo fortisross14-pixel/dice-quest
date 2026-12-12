@@ -15,6 +15,7 @@ export interface Snapshot {
   xp: number
   district: string
   log: number
+  needs: Record<string, number> | null
 }
 
 export function snapshot(state: GameState): Snapshot {
@@ -32,6 +33,7 @@ export function snapshot(state: GameState): Snapshot {
     xp: state.actors[state.playerId].xp ?? 0,
     district,
     log: state.nextLogId,
+    needs: state.actors[state.playerId].needs ? { ...state.actors[state.playerId].needs } : null,
   }
 }
 
@@ -79,6 +81,17 @@ export function effectsBetween(before: Snapshot, state: GameState): EffectItem[]
   }
   if (after.district === before.district && after.heat !== before.heat) {
     effects.push({ icon: 'flame', tone: after.heat > before.heat ? 'bad' : 'good', text: `Heat ${after.heat > before.heat ? '+' : '−'}${Math.abs(after.heat - before.heat)}` })
+  }
+  // Needs: what went up (they fall slowly on their own, and warn when low).
+  if (before.needs && after.needs) {
+    const icons = { food: 'food', energy: 'bolt', social: 'chat', fun: 'spark' } as const
+    const names = { food: 'Food', energy: 'Energy', social: 'Social', fun: 'Fun' } as const
+    for (const need of ['food', 'energy', 'social', 'fun'] as const) {
+      const change = Math.round(after.needs[need] - before.needs[need])
+      if (change >= 5) effects.push({ icon: icons[need], tone: 'good', text: `${names[need]} +${change}` })
+      // A big drop is an effect of what you did (a chore of a book, a hard workout); slow decay is not.
+      if (change <= -10) effects.push({ icon: icons[need], tone: 'bad', text: `${names[need]} −${-change}` })
+    }
   }
   if (after.xp > before.xp) effects.push({ icon: 'star', tone: 'good', text: `+${after.xp - before.xp} XP` })
   return effects

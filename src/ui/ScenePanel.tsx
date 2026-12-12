@@ -4,6 +4,7 @@ import { Icon } from './icons'
 import { ATTITUDE_LABELS } from '../engine/rules'
 import { DisplayName, refName } from '../engine/people'
 import { sellersHere, shopHere } from '../play/world'
+import { activitiesHere } from '../play/activities'
 import { currentFighter, hitChance } from '../engine/combat'
 import type { Actor, GameState, SceneObject } from '../engine/types'
 import { useStore } from '../store/store'
@@ -51,6 +52,15 @@ function ContextMenu(props: { menu: MenuState; onClose: () => void }) {
   )
 }
 
+/** Objects that lead to things to do. */
+const OBJECT_ACTIVITIES: [RegExp, string[]][] = [
+  [/\bbed\b/i, ['sleep', 'nap']], [/kitchen|stove/i, ['cook']], [/sofa|tv\b/i, ['tv', 'read_home']],
+  [/weights|treadmill/i, ['workout', 'trainer', 'yoga', 'parkour']], [/boxing ring|heavy bag/i, ['spar', 'boxing_class']],
+  [/bookshel|book/i, ['study']], [/lecture|enrol/i, ['course']], [/screen|ticket desk/i, ['film']],
+  [/dartboard|jukebox|pool table|quiz|bar counter/i, ['drink', 'regulars', 'card_tricks']], [/stage/i, ['dance', 'acting']],
+  [/car on a ramp|tool wall/i, ['garage_help', 'driving_lesson']], [/front desk|wanted/i, ['range']], [/tea urn|notice board/i, ['volunteer', 'debate']],
+]
+
 /** What a stand or a shopkeeper sells: a sheet with prices, bought with one tap. */
 function ShopSheet(props: { title: string; items: ShopItem[]; money: number; locked: boolean; onBuy: (name: string) => void; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -93,6 +103,7 @@ export function ScenePanel(props: { game: GameState; locked: boolean; onSay: (pr
   const approach = useStore((state) => state.approach)
   const openModal = useStore((state) => state.openModal)
   const openPerson = useStore((state) => state.openPerson)
+  const setTodoOpen = useStore((state) => state.setTodoOpen)
   const [menu, setMenu] = useState<MenuState | null>(null)
   const [shopOpen, setShopOpen] = useState<string | null>(null)
   const sellers = sellersHere(game)
@@ -140,8 +151,11 @@ export function ScenePanel(props: { game: GameState; locked: boolean; onSay: (pr
 
   function onThing(at: ScreenPoint, object: SceneObject) {
     const name = object.name.toLowerCase()
+    // Things to do with this object (a bed, the weights, the shelves): straight to the list.
+    const uses = !game.combat && OBJECT_ACTIVITIES.some(([pattern, ids]) => pattern.test(object.name) && activitiesHere(game).some((entry) => ids.includes(entry.activity.id)))
     const stand = sellers.standId === object.id && shop.length > 0 && !game.combat
     open(at, object.name, object.description, [
+      ...(uses ? [{ label: 'Things to do here…', run: near(object, () => setTodoOpen(true)) }] : []),
       ...(stand ? [
         { label: 'Buy…', run: near(object, () => setShopOpen(object.name)) },
         { label: 'Steal something (risky)', run: near(object, () => void doIntent({ kind: 'action', verb: 'steal', target: object.id }, `Steal from the ${name}`)) },

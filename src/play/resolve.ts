@@ -1,6 +1,7 @@
 // Plays out an intent: picks the check, rolls it, applies the consequences
 // and writes the story lines. Nothing here calls the AI.
 
+import { doActivity } from './activities'
 import { ACTION_LINES, ATTACK_AFTERMATH, GREETINGS, NOTHING_TO_SEE, TONE_RESULTS, UNKNOWN_ANSWER, type Outcome } from '../content/lines'
 import { NPC_LINES } from '../content/people'
 import { resolveTarget, type ActionIntent, type Intent, type SayIntent, type SimpleIntent } from '../engine/intent'
@@ -139,7 +140,12 @@ export function arrive(play: Play, first: boolean, peopleOnly = false): void {
   const here = play.state.locations[play.state.currentLocationId]
   if (!peopleOnly) play.narrate(first ? here.description : `Back at ${here.name}.`)
   const people = presentActors(play.state)
-  if (people.length) play.narrate(`Here: ${people.map((person) => (person.known === false ? displayName(person) : `${person.name}, ${person.role}`)).join('; ')}.`)
+  // A busy street: name the people you know and a few faces, then a count.
+  if (people.length) {
+    const shown = [...people].sort((a, b) => Number(b.known !== false) - Number(a.known !== false)).slice(0, 3)
+    const more = people.length - shown.length
+    play.narrate(`Here: ${shown.map((person) => (person.known === false ? displayName(person) : `${person.name}, ${person.role}`)).join('; ')}${more > 0 ? `; and ${more} other ${more === 1 ? 'person' : 'people'}` : ''}.`)
+  }
 }
 
 export function travel(play: Play, locationId: string): boolean {
@@ -337,6 +343,8 @@ async function act(play: Play, actorId: string, intent: ActionIntent): Promise<v
       return play.system('There is no fight to take cover from.')
     case 'buy':
       return buy(play, intent.item ?? intent.summary)
+    case 'activity':
+      return doActivity(play, intent.item ?? '', intent.skill && intent.skill !== 'knack' ? intent.skill : undefined)
     case 'comply':
       return play.system('Nobody is asking you to.')
     case 'recruit': {

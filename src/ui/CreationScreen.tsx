@@ -1,3 +1,4 @@
+import { temperamentFor, type ReadingTaste, type SocialNeed } from '../engine/needs'
 import { useState } from 'react'
 import { PREMADES } from '../content/world'
 import { blankSheet, sheetLimits, validateSheet, type CharacterSheet } from '../engine/character'
@@ -108,6 +109,24 @@ function SheetEditor(props: { sheet: CharacterSheet; onChange: (sheet: Character
           onBlur={() => set({ gear: sheet.gear.map((entry) => entry.trim()).filter(Boolean) })}
         />
       </label>
+      <div className="row wrap temperament">
+        <label className="field grow">
+          <span>Company</span>
+          <select value={(sheet.temperament ?? temperamentFor(sheet)).social} onChange={(event) => set({ temperament: { ...(sheet.temperament ?? temperamentFor(sheet)), social: event.target.value as SocialNeed } })}>
+            <option value="loner">A loner: rarely misses company</option>
+            <option value="balanced">Balanced</option>
+            <option value="social">A social butterfly: needs people often</option>
+          </select>
+        </label>
+        <label className="field grow">
+          <span>Books</span>
+          <select value={(sheet.temperament ?? temperamentFor(sheet)).reading} onChange={(event) => set({ temperament: { ...(sheet.temperament ?? temperamentFor(sheet)), reading: event.target.value as ReadingTaste } })}>
+            <option value="loves">Loves reading: it's fun</option>
+            <option value="neutral">Can take or leave a book</option>
+            <option value="dislikes">Finds reading a chore</option>
+          </select>
+        </label>
+      </div>
       <label className="field">
         <span>About them</span>
         <textarea rows={2} value={sheet.description} maxLength={600} onChange={(event) => set({ description: event.target.value })} />

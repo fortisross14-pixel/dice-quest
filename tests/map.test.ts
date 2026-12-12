@@ -165,7 +165,8 @@ describe('people on the map', () => {
     const state = newGame()
     expect(knownPlaces(state).map((place) => place.id)).toContain('loc_gate_nine')
     const next = produce(state, (draft) => {
-      expect(applyTool(draft, 'travel', { location: 'loc_home' }).ok).toBe(false)
+      const unknown = Object.values(draft.locations).find((place) => place.building?.street === 'loc_brine_road')!
+      expect(applyTool(draft, 'travel', { location: unknown.id }).ok).toBe(false)
       expect(applyTool(draft, 'travel', { location: 'loc_gate_nine' }).ok).toBe(true)
       arriveParty(draft, null)
     })

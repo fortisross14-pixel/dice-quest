@@ -1,3 +1,5 @@
+import { addSkillPoints } from '../engine/needs'
+import { SKILLS } from '../engine/rules'
 import { produce } from 'immer'
 import { previewCheck, resolveCheck } from '../engine/checks'
 import { pushChips, pushLog } from '../engine/state'
@@ -111,6 +113,15 @@ export class Play {
     if (!kept && !result) throw new Cancelled()
     const final = roll()
     this.log({ kind: 'roll', result: final })
+    // Learning by doing: every roll teaches the player a little, a success more.
+    if (spec.actorId === this.state.playerId && spec.skill !== 'knack') {
+      let step: 'trained' | 'expert' | null = null
+      const skill = spec.skill
+      this.update((draft) => {
+        step = addSkillPoints(draft.actors[draft.playerId], skill, final.success ? 4 : 2)
+      })
+      if (step) this.log({ kind: 'chips', chips: [{ tone: 'good', text: step === 'trained' ? `Practice pays: now trained in ${SKILLS[skill].name}` : `Expert in ${SKILLS[skill].name}!` }] })
+    }
     return final
   }
 }

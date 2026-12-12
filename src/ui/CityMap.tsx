@@ -31,7 +31,7 @@ export function CityMap(props: { game: GameState; locked: boolean; onTravel: (lo
 
   const inDistrict = places
     .filter((place) => place.district === selected)
-    .sort((a, b) => Number(!!b.grid) - Number(!!a.grid) || a.name.localeCompare(b.name))
+    .sort((a, b) => Number(b.id === 'loc_home') - Number(a.id === 'loc_home') || Number(!!b.grid) - Number(!!a.grid) || a.name.localeCompare(b.name))
   const summary = DISTRICTS.find((district) => district.name === selected)?.summary ?? ''
 
   return (
@@ -89,15 +89,20 @@ export function CityMap(props: { game: GameState; locked: boolean; onTravel: (lo
                     const known = places.some((entry) => entry.id === id)
                     const type = BUILDING_TYPES.find((entry) => entry.id === place.building!.type)
                     const north = index < 4
+                    const home = id === 'loc_home'
+                    const lx = cx + LOT_OFFSETS[index % 4] - 7
+                    const ly = north ? cy - 30 : cy + 10
                     return (
-                      <rect
-                        key={id}
-                        className={`lot${known ? ' known' : ''}${id === here.id ? ' here' : ''}`}
-                        x={cx + LOT_OFFSETS[index % 4] - 7} y={north ? cy - 30 : cy + 10} width={14} height={20} rx={2}
-                        style={known ? { fill: `#${(type?.colour ?? 0x8a8a8a).toString(16).padStart(6, '0')}` } : undefined}
-                      >
-                        <title>{known ? `${place.name} (${type?.sign ?? place.kind})` : 'A building you have not been into'}</title>
-                      </rect>
+                      <g key={id}>
+                        <rect
+                          className={`lot${known ? ' known' : ''}${id === here.id ? ' here' : ''}${home ? ' home' : ''}`}
+                          x={lx} y={ly} width={14} height={20} rx={2}
+                          style={known && !home ? { fill: `#${(type?.colour ?? 0x8a8a8a).toString(16).padStart(6, '0')}` } : undefined}
+                        >
+                          <title>{home ? 'Your place' : known ? `${place.name} (${type?.sign ?? place.kind})` : 'A building you have not been into'}</title>
+                        </rect>
+                        {home && <text className="home-mark" x={lx + 7} y={ly + 15} textAnchor="middle">⌂</text>}
+                      </g>
                     )
                   })}
                   <circle className="junction" cx={cx} cy={cy} r={5} />
@@ -106,6 +111,11 @@ export function CityMap(props: { game: GameState; locked: boolean; onTravel: (lo
               )
             })}
             <text className="sea-label" x="320" y="420" textAnchor="middle">Corvin Sound</text>
+            <g className="legend" transform="translate(470 420)">
+              <rect className="lot home" x={0} y={-12} width={11} height={15} rx={2} />
+              <text className="home-mark" x={5.5} y={0} textAnchor="middle" fontSize={10}>⌂</text>
+              <text className="legend-text" x={18} y={0}>Your place</text>
+            </g>
           </svg>
 
           <div className="citymap-side">
@@ -119,7 +129,7 @@ export function CityMap(props: { game: GameState; locked: boolean; onTravel: (lo
                 return (
                   <div key={place.id} className="place">
                     <div className="grow">
-                      <div className="name">{place.name}</div>
+                      <div className="name">{place.id === 'loc_home' ? <>⌂ {place.name}</> : place.name}</div>
                       <div className="small muted kind">{place.grid ? 'Street' : `${BUILDING_TYPES.find((type) => type.id === place.building?.type)?.sign ?? place.kind.replace('_', ' ')}${place.building ? ` · ${game.locations[place.building.street]?.name ?? ''}` : ''}${place.visited ? '' : ' · not visited yet'}`}</div>
                     </div>
                     {isHere

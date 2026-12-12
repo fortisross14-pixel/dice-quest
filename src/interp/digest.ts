@@ -9,6 +9,7 @@ import { LOCATION_KINDS } from '../engine/tools'
 import { formatClock, knownPlaces, partyMembers, presentActors } from '../engine/state'
 import type { GameState } from '../engine/types'
 import { shopHere } from '../play/world'
+import { activitiesHere } from '../play/activities'
 
 export interface StyleSettings {
   tone: 'gritty' | 'lighter'
@@ -22,7 +23,7 @@ Reply with only the JSON object, no other text. Use exactly one of these shapes:
 1. An action:
 {"kind":"action","verb":VERB,"target":ID,"item":ITEM,"skill":SKILL,"difficulty":DIFFICULTY,"impact":IMPACT,"summary":"...","flavour":"..."}
 - verb, one of: ${VERBS.join(', ')}.
-  attack = any violence against a person (kick, punch, "kick his ass"; for guns use skill "firearms"). steal = take something from a person. take = pick up a thing in the room. examine = look at someone or something. search = look carefully for something hidden. use = use or open an item or a thing (also "open the envelope"). give = hand an item to a person. go = move to another place (target is a place id). rest = rest ("item":"long" for a night's sleep). wait = let time pass. improvise = anything else that needs skill: climbing, hacking, picking a lock, fixing something broken (skill "mechanics" or "tech"), distracting someone, throwing something. attend = go into an event happening here now (a wedding, the vote). accuse = name someone as the culprit of a crime (target: them). accept / decline = say yes or no to a job someone has just offered (target: who offered it). work = do a job the player has taken on, when at its place and time. hunker = take cover in a fight. flee = run away from a fight. recruit = ask someone here to join the party. dismiss = send a companion away (target: the companion). buy = buy something sold here (item: its name). comply = go along with the police during a stop.
+  attack = any violence against a person (kick, punch, "kick his ass"; for guns use skill "firearms"). steal = take something from a person. take = pick up a thing in the room. examine = look at someone or something. search = look carefully for something hidden. use = use or open an item or a thing (also "open the envelope"). give = hand an item to a person. go = move to another place (target is a place id). rest = rest ("item":"long" for a night's sleep). wait = let time pass. improvise = anything else that needs skill: climbing, hacking, picking a lock, fixing something broken (skill "mechanics" or "tech"), distracting someone, throwing something. attend = go into an event happening here now (a wedding, the vote). accuse = name someone as the culprit of a crime (target: them). accept / decline = say yes or no to a job someone has just offered (target: who offered it). work = do a job the player has taken on, when at its place and time. hunker = take cover in a fight. flee = run away from a fight. recruit = ask someone here to join the party. dismiss = send a companion away (target: the companion). buy = buy something sold here (item: its name). comply = go along with the police during a stop. activity = do one of the THINGS TO DO HERE (item: its id; skill: the skill to work on, if the player names one): sleeping, cooking, a film, a drink, a workout, studying, a course, a lesson.
 - target: the id in square brackets of the person, thing or place. Leave it out if there is none.
 - item: the name of an inventory item it uses, if any.
 - skill: only for improvise, use and attack with a weapon; one of: ${SKILL_IDS.join(', ')}, or "knack" for the character's uncanny ability.
@@ -35,7 +36,7 @@ Reply with only the JSON object, no other text. Use exactly one of these shapes:
 {"kind":"say","to":ID,"tone":TONE,"line":"...","reply":"...","replyFail":"..."}
 - tone, one of: ${TONES.join(', ')}. chat = small talk or greeting. ask = asking for information or a favour. persuade = trying to convince. lie = deceiving. threaten = intimidating. compliment = being kind, praising, thanking or flattering them. insult = being rude, mocking or insulting them. Read the tone from how the player says it, not only the words.
 - line: what the character says, in a few words.
-- reply: the person's answer in their own voice, 1 or 2 sentences, in quotes, true to their role, attitude and wants. For persuade, lie and threaten this is the answer if it WORKS.
+- reply: the person's answer in their own voice, 1 or 2 short sentences, in quotes, true to their role, personality, attitude and wants. Always write it for chat, ask, compliment and insult (a compliment from someone they dislike falls flat; an insult stings). Only words: never say what changes, the game works out every effect. For persuade, lie and threaten this is the answer if it WORKS.
 - replyFail: only for persuade, lie and threaten: the answer if it does NOT work.
 - asksName: true if the player asks who they are or their name. Then leave reply out: the game has their introduction.
 - request: set when the player asks them FOR something; the game rolls the player's skill against how the person feels about them. One of: "money" (with "amount"), "job" (work, steady or a gig), "favor" (with "detail"), "join" (join the party), "hangout" (do something together, with "detail"), "date" (ask out), "flirt", "kiss", "invite" (to an event), "vote" (in the election), "campaign" (join a candidate's campaign), "info" (what they saw or know about something, or where someone or something lost might be), "invest" (money into a venture or a bet, with "amount"), "mediate" (calm them down in a quarrel), "donate" (give money towards what they are raising, with "amount"). Use tone "lie" or "threaten" if the player lies or threatens to get it. For flirt and kiss, set tone "flirt". reply and replyFail are their answers if it works or not.
@@ -123,6 +124,8 @@ export function buildDigest(state: GameState, actorId: string, style: StyleSetti
   if (standing.length) lines.push(`Factions' view of the party: ${standing.map(([id, entry]) => `${id} ${entry.standing > 0 ? '+' : ''}${entry.standing}`).join(', ')}.`)
   const forSale = shopHere(state)
   if (forSale.length) lines.push(`FOR SALE HERE: ${forSale.map((item) => `${item.name} $${item.price}`).join(', ')}.`)
+  const todo = activitiesHere(state)
+  if (todo.length) lines.push(`THINGS TO DO HERE: ${todo.map(({ activity, blocked }) => `${activity.id} (${activity.label}${activity.cost ? `, $${activity.cost}` : ''}${activity.skills ? `; skills: ${activity.skills.join('/')}` : ''}${blocked ? '; not now' : ''})`).join(', ')}.`)
   if (state.encounter) lines.push('', 'POLICE STOP: two officers are holding the party. Talking is "say" to an officer (persuade or lie), going along is "comply", running is "flee", violence is "attack".')
   if (state.combat) lines.push('', 'A FIGHT IS ON. Violence is "attack"; running is "flee"; taking cover is "hunker"; talking someone down is "say" with tone "persuade" or "threaten".')
   if (here.objects.length) {

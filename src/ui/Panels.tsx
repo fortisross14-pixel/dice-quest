@@ -1,3 +1,4 @@
+import { LOW_NEED, NEED_IDS, NEED_LOW, NEED_NAMES, READING_NAMES, SOCIAL_NAMES, skillProgress } from '../engine/needs'
 import { useEffect, useRef, useState } from 'react'
 import {
   ATTRIBUTES, ATTRIBUTE_NAMES, KNACKS, SKILLS, SKILL_IDS, TALENTS, TALENT_IDS, proficiencyBonus,
@@ -92,6 +93,25 @@ export function SheetDrawer(props: { game: GameState; onClose: () => void }) {
           ))}
         </div>
       </div>
+      {!companion && member.needs && (
+        <div className="section">
+          <h3>Needs</h3>
+          <div className="list">
+            {NEED_IDS.map((need) => (
+              <div className="list-row need-row" key={need}>
+                <span>{NEED_NAMES[need]}{member.needs![need] < LOW_NEED ? <em className="bad-text"> · {NEED_LOW[need]} (−1 on rolls)</em> : ''}</span>
+                <span className="meter-track wide"><i style={{ width: `${member.needs![need]}%` }} /></span>
+                <b>{Math.round(member.needs![need])}</b>
+              </div>
+            ))}
+          </div>
+          {member.temperament && (
+            <div className="small muted" style={{ marginTop: 8 }}>
+              {SOCIAL_NAMES[member.temperament.social]}: {member.temperament.social === 'loner' ? 'company is rarely missed' : member.temperament.social === 'social' ? 'needs to talk to people often' : 'needs company now and then'}. {READING_NAMES[member.temperament.reading]}.
+            </div>
+          )}
+        </div>
+      )}
       <div className="section">
         <h3>Condition</h3>
         <div className="list">
@@ -103,11 +123,16 @@ export function SheetDrawer(props: { game: GameState; onClose: () => void }) {
       <div className="section">
         <h3>Skills · trained skills add {signed(proficiencyBonus(member.level))}</h3>
         <div className="skill-list">
-          {SKILL_IDS.map((id) => (
-            <div key={id} className={member.trained.includes(id) ? 'trained' : ''}>
-              <span>{SKILLS[id].name}</span><b>{signed(skillBonus(member, id))}</b>
-            </div>
-          ))}
+          {SKILL_IDS.map((id) => {
+            const progress = skillProgress(member, id)
+            return (
+              <div key={id} className={member.trained.includes(id) ? 'trained' : ''} title={progress.rank === 'expert' ? 'Expert' : `${progress.points}/${progress.next} towards ${progress.rank === 'untrained' ? 'trained' : 'expert'}`}>
+                <span>{SKILLS[id].name}{progress.rank === 'expert' ? ' ★' : ''}</span>
+                {!companion && progress.rank !== 'expert' && <span className="skill-progress"><i style={{ width: `${Math.min(100, (100 * (progress.points - (progress.rank === 'trained' ? 100 : 0))) / (progress.next - (progress.rank === 'trained' ? 100 : 0)))}%` }} /></span>}
+                <b>{signed(skillBonus(member, id) + (member.expert?.includes(id) ? 2 : 0))}</b>
+              </div>
+            )
+          })}
         </div>
       </div>
       <div className="section">

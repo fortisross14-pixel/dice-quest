@@ -1,4 +1,5 @@
 import { buildCity, settleTown } from './city'
+import { decayNeeds } from './needs'
 import { townsfolk } from '../content/townsfolk'
 import { applyCast, castToNpcs, type CastSpec } from './cast'
 import { freshFactions } from './world'
@@ -186,6 +187,9 @@ export function createGame(options: {
     jobs: {},
     storylines: {},
   }
+  // The player's needs and temperament start here.
+  decayNeeds(state)
+  if (sheet.temperament) state.actors[player.id].temperament = { ...sheet.temperament }
   buildCity(state)
   applyCast(state, town, ids)
   settleTown(state)
@@ -211,6 +215,8 @@ export function knownPlaces(state: GameState): Location[] {
     if (persona.homeId && persona.known?.residence) learned.add(persona.homeId)
     if (persona.workId && persona.known?.job) learned.add(persona.workId)
   }
+  // Your own place is always on the map.
+  learned.add('loc_home')
   return Object.values(state.locations).filter((location) => location.hub || location.visited || location.known || learned.has(location.id))
 }
 

@@ -1,6 +1,7 @@
 // The town's people: getting to know them, what they say about each other,
 // the gigs some of them offer and when, and people coming and going.
 
+import { changeNeeds } from '../engine/needs'
 import { nextFloat } from '../engine/rng'
 import { DISLIKES, LEAVE_LINE, LIKES } from '../content/companions'
 import { formatWhen, isPast, nextSlot, now, sameSlot, type When } from '../engine/calendar'
@@ -77,6 +78,11 @@ export function afterTalk(play: Play, personId: string, options: { topic?: Topic
   const here = play.state.locations[play.state.currentLocationId].name
 
   if (persona.talks === 0) history(play, personId, `First met at ${here}.`)
+  if (!options.hostile) {
+    play.update((draft) => {
+      changeNeeds(draft.actors[draft.playerId], { social: relOf(person).personal >= 55 ? 12 : 8 })
+    })
+  }
   if (!options.hostile && persona.talks < 6) relShift(play, personId, 'personal', 3, true)
 
   if (options.topic === 'name' && person.known === false) {
@@ -282,8 +288,13 @@ export function afterTime(play: Play): void {
       if (giver.locationId !== offer.placeId && !giver.conditions.includes('downed')) placeActor(draft, giver, offer.placeId)
     }
   })
-  for (const id of moves.arrived) play.narrate(`${DisplayName(play.state.actors[id])} turns up.`)
-  for (const id of moves.left) play.narrate(`${DisplayName(play.state.actors[id])} heads off.`)
+  // A few comings and goings by name; a crowd as a number.
+  const told = (ids: string[], one: string, many: string) => {
+    if (ids.length > 2) play.narrate(many.replace('{n}', String(ids.length)))
+    else for (const id of ids) play.narrate(`${DisplayName(play.state.actors[id])} ${one}.`)
+  }
+  told(moves.arrived, 'turns up', '{n} people come in.')
+  told(moves.left, 'heads off', '{n} people head off.')
 
   // A job whose slot has passed is missed.
   for (const offer of Object.values(play.state.offers)) {

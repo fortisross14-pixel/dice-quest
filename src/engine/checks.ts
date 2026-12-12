@@ -1,3 +1,4 @@
+import { needPenalties } from './needs'
 import {
   ATTITUDE_SKILLS, ATTRIBUTE_NAMES, DIFFICULTY, KNACKS, SKILLS, TALENTS,
   clamp, proficiencyBonus,
@@ -25,6 +26,7 @@ export function previewCheck(state: GameState, spec: CheckSpec): CheckPreview {
     if (actor.trained.includes(spec.skill)) {
       parts.push({ label: 'Trained', value: proficiencyBonus(actor.level) })
     }
+    if (actor.expert?.includes(spec.skill)) parts.push({ label: 'Expert', value: 2 })
     for (const talentId of actor.talents) {
       const bonus = TALENTS[talentId].skillBonus?.[spec.skill]
       if (bonus) parts.push({ label: TALENTS[talentId].name, value: bonus })
@@ -40,6 +42,7 @@ export function previewCheck(state: GameState, spec: CheckSpec): CheckPreview {
     }
   }
 
+  parts.push(...needPenalties(actor, spec.skill))
   const difficulty = spec.target ? { name: spec.target.label, target: spec.target.number } : DIFFICULTY[spec.difficulty]
   return {
     spec,

@@ -60,6 +60,14 @@ export interface Actor {
   gender?: Gender
   /** The player's experience, and choices owed from levelling up. */
   xp?: number
+  /** The player's needs, 0 to 100 (engine/needs.ts). */
+  needs?: import('./needs').Needs
+  /** The player's temperament: how much company they need, and how they feel about books. */
+  temperament?: import('./needs').Temperament
+  /** Points towards each skill: 100 trained, 250 expert. */
+  skillPoints?: Partial<Record<SkillId, number>>
+  /** Skills past expert: +2 more on top of trained. */
+  expert?: SkillId[]
   pendingTalents?: number
   pendingSkills?: number
 }
@@ -385,7 +393,7 @@ export type LogBlock =
 
 /** One change shown after a turn: an icon name (ui/icons.tsx), a tone and a short text. */
 export interface EffectItem {
-  icon: 'coin' | 'bag' | 'heart' | 'person' | 'flame' | 'star'
+  icon: 'coin' | 'bag' | 'heart' | 'person' | 'flame' | 'star' | 'food' | 'bolt' | 'chat' | 'spark'
   tone: ChipTone
   text: string
   /** The person it is about: their name opens their page. */

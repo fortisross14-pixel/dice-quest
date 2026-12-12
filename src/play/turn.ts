@@ -1,3 +1,4 @@
+import { decayNeeds, type NeedId } from '../engine/needs'
 import { effectsBetween, snapshot } from './effects'
 import { OPENING } from '../content/setting'
 import type { Intent } from '../engine/intent'
@@ -60,6 +61,13 @@ async function interpret(state: GameState, actorId: string, text: string, contex
 }
 
 /** Plays one turn and returns the new state. Throws Cancelled or InterpretFailed with nothing changed. */
+const NEED_WARNINGS: Record<NeedId, string> = {
+  food: 'You\'re getting hungry. Eat out, or cook something at home.',
+  energy: 'You\'re running on empty. You need sleep.',
+  social: 'You\'ve barely spoken to anyone. You feel it.',
+  fun: 'Everything is starting to feel like a chore. Do something you enjoy.',
+}
+
 export async function runTurn(state: GameState, input: TurnInput, context: TurnContext): Promise<GameState> {
   const play = new Play(state, context.ui)
   play.update((draft) => {
@@ -113,6 +121,11 @@ export async function runTurn(state: GameState, input: TurnInput, context: TurnC
     }
     play.update((draft) => recoverOvernight(draft))
   }
+  let low: NeedId[] = []
+  play.update((draft) => {
+    low = decayNeeds(draft)
+  })
+  for (const need of low) play.system(NEED_WARNINGS[need])
   const effects = effectsBetween(before, play.state)
   if (effects.length) play.log({ kind: 'effects', effects })
   play.update((draft) => {

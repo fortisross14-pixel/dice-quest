@@ -55,7 +55,8 @@ describe('tool handlers', () => {
 
   it('only travels to reachable places, and charges time', () => {
     const state = newGame()
-    expect(applyTool(state, 'travel', { location: 'loc_home' }).ok).toBe(false)
+    const unknown = Object.values(state.locations).find((place) => place.building?.street === 'loc_brine_road')!
+    expect(applyTool(state, 'travel', { location: unknown.id }).ok).toBe(false)
     expect(applyTool(state, 'travel', { location: 'loc_nowhere' }).ok).toBe(false)
     const minute = state.clock.minute
     expect(applyTool(state, 'travel', { location: 'loc_tallow_street' }).ok).toBe(true)

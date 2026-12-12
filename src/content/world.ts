@@ -59,6 +59,8 @@ export const WORLD: WorldContent = {
       exits: ['loc_tallow_street'],
       objects: [
         { name: 'Bed', description: 'Good enough for a full night\'s rest.' },
+        { name: 'Kitchenette', description: 'Two rings, a kettle and a fridge that hums. Cook here with groceries.' },
+        { name: 'Sofa and TV', description: 'A sofa with a dip in the middle, and a television with four channels.' },
         { name: 'Window', description: 'Looks down on Tallow Street and the front of the Stopped Clock.' },
       ],
     },

@@ -84,6 +84,9 @@ interface Store {
   /** The person whose page is open, and where it was opened from. */
   personView: { id: string; from: PersonFrom } | null
   openPerson(id: string, from: PersonFrom): void
+  /** The things-to-do sheet. */
+  todoOpen: boolean
+  setTodoOpen(open: boolean): void
   /** Back from a person's page: to the people list, or to the game. */
   closePerson(): void
   updateSettings(patch: Partial<Settings>): void
@@ -307,6 +310,8 @@ export const useStore = create<Store>((set, get) => {
     go: (screen) => set({ screen }),
     openModal: (modal) => set({ modal }),
     openPerson: (id, from) => set({ modal: 'person', personView: { id, from } }),
+    todoOpen: false,
+    setTodoOpen: (open) => set({ todoOpen: open }),
     closePerson: () => set((state) => ({ modal: state.personView?.from === 'list' ? 'people' : null, personView: null })),
 
     updateSettings(patch) {

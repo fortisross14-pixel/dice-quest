@@ -6,6 +6,8 @@ export interface ShopItem {
   description: string
   /** Eaten or drunk at once, restoring this much health. */
   heal?: number
+  /** Kept, not eaten: how many you get. */
+  quantity?: number
 }
 
 export interface Shop {
@@ -74,6 +76,7 @@ export const TYPE_SHOPS: Record<string, Shop> = {
   grocer: {
     name: 'Corner shop', stand: /till|fridge/i,
     items: [
+      { name: 'Groceries', price: 14, quantity: 3, description: 'Three meals\' worth, corner-shop prices.' },
       { name: 'Sandwich', price: 5, description: 'Cheese and pickle, squashed.', heal: 2 },
       { name: 'Umbrella', price: 12, description: 'Black, cheap, will last a week.' },
       { name: 'Torch', price: 10, description: 'Batteries included, mostly.' },
@@ -92,6 +95,29 @@ export const TYPE_SHOPS: Record<string, Shop> = {
       { name: 'Pint of beer', price: 5, description: 'Cold, flat, welcome.', heal: 1 },
       { name: 'Whisky', price: 6, description: 'Takes the edge off.', heal: 1 },
     ],
+  },
+  supermarket: {
+    name: 'Supermarket', stand: /checkout|fresh food/i,
+    items: [
+      { name: 'Groceries', price: 12, quantity: 3, description: 'Three meals\' worth. Cook them at home: cheaper than eating out.' },
+      { name: 'Sandwich', price: 4, description: 'Meal deal, minus the deal.', heal: 2 },
+      { name: 'Umbrella', price: 10, description: 'Black, cheap, will last a week.' },
+    ],
+  },
+  bookshop: {
+    name: 'Bookshop', stand: /till|book table/i,
+    items: [{ name: 'Paperback', price: 8, quantity: 1, description: 'Something to read at home: fun if you like reading, and you learn a little.' }],
+  },
+  pub: {
+    name: 'Pub', stand: /quiz board|pool table/i,
+    items: [
+      { name: 'Pint of beer', price: 5, description: 'Cold, flat, welcome.', heal: 1 },
+      { name: 'Chips', price: 4, description: 'Salt, vinegar, paper cone.', heal: 2 },
+    ],
+  },
+  store: {
+    name: 'Store', stand: /sales counter/i,
+    items: [{ name: 'Paperback', price: 9, quantity: 1, description: 'From the book corner on the second floor.' }, { name: 'Torch', price: 10, description: 'Batteries included, mostly.' }],
   },
   club: {
     name: 'Club bar', stand: /bar counter/i,

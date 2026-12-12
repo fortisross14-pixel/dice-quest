@@ -499,3 +499,41 @@ button.effect:hover:not(:disabled) { border-color: var(--accent); }
 /* The phone's close-up map: two-finger gestures belong to the game, not the page. */
 .stage-box.close-up { touch-action: none; }
 .map-recentre { position: absolute; top: 56px; right: 8px; z-index: 2; width: 40px; height: 40px; padding: 0; display: grid; place-items: center; border-radius: 12px; }
+
+/* Home on the city map. */
+.citymap .lot.home { fill: var(--accent); stroke: #fff4d0; stroke-width: 2; }
+.citymap .home-mark { font: 700 13px var(--body); fill: var(--accent-ink); pointer-events: none; }
+.citymap .legend-text { font: 600 12px var(--display); letter-spacing: .04em; fill: #d4d9ee; }
+
+/* Needs. */
+.needs { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 8px; margin-top: 6px; width: 140px; }
+.need { display: flex; align-items: center; gap: 4px; color: var(--muted); }
+.need .icon { color: #8fd0ff; }
+.need-track { flex: 1; height: 5px; border-radius: 3px; background: #070b18; overflow: hidden; }
+.need-track i { display: block; height: 100%; background: linear-gradient(90deg, #3ac4a0, #7fe8b8); }
+.need.mid .need-track i { background: linear-gradient(90deg, #f0a020, #ffd060); }
+.need.low .need-track i { background: linear-gradient(90deg, #ff4f4f, #ff8a5c); }
+.need.low .icon { color: var(--bad); }
+.topbar .need-pill .icon { color: #ffd060; }
+.topbar .need-pill.low { border-color: rgba(255, 107, 94, .6); }
+.topbar .need-pill.low .icon, .topbar .need-pill.low span { color: var(--bad); }
+.topbar .need-pill span { font: 700 14px var(--display); letter-spacing: .04em; }
+
+/* Things to do. */
+.choices .todo-button { background: linear-gradient(180deg, #3a3016, #2a230f); border-color: rgba(255, 191, 71, .55); color: var(--accent); display: inline-flex; align-items: center; gap: 6px; }
+.choices .todo-button::before { content: none; }
+.activity-sheet .meta { color: #c7cde4; font-weight: 600; margin-top: 2px; }
+.activity-sheet .why { color: var(--bad); }
+.activity-sheet .blocked b { color: var(--muted); }
+.skill-picks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.skill-picks button { padding: 5px 10px; font-size: 13px; border-radius: 999px; }
+.skill-picks small { color: var(--muted); font-weight: 500; }
+
+.need-row { gap: 10px; }
+.need-row > span:first-child { min-width: 90px; }
+.meter-track.wide { flex: 1; height: 8px; border-radius: 4px; background: #070b18; overflow: hidden; }
+.meter-track.wide i { display: block; height: 100%; background: linear-gradient(90deg, #3ac4a0, #7fe8b8); }
+.bad-text { color: var(--bad); font-style: normal; font-weight: 600; }
+.skill-list div { align-items: center; gap: 8px; }
+.skill-progress { flex: 1; height: 4px; border-radius: 2px; background: #070b18; overflow: hidden; max-width: 70px; margin-left: auto; }
+.skill-progress i { display: block; height: 100%; background: var(--accent); }

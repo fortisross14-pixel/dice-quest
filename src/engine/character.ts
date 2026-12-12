@@ -17,6 +17,8 @@ export interface CharacterSheet {
   talents: TalentId[]
   gear: string[]
   hook: string
+  /** How much company they need, and how they feel about books. Chosen at creation. */
+  temperament?: import('./needs').Temperament
 }
 
 export function sheetLimits(knack: KnackId | null): { trained: number; talents: number } {

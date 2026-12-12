@@ -1,6 +1,8 @@
 // Reads a typed line with simple word matching, no AI. Used when the AI is off
 // or unavailable, as the "best guess" when it fails, and in tests.
 
+import { SKILLS } from '../engine/rules'
+import { activitiesHere } from '../play/activities'
 import type { Intent, RequestKind, SimpleIntent, Tone, Verb } from '../engine/intent'
 import { distance } from '../engine/map'
 import { presentActors } from '../engine/state'
@@ -138,6 +140,12 @@ export function interpretByKeywords(state: GameState, text: string): Intent {
     const amount = Number(/\$?\b(\d{1,4})\b/.exec(lower)?.[1]) || undefined
     const tone = /\b(or else|threaten)\b/.test(lower) ? 'threaten' : /\b(pretend|lie|claim)\b/.test(lower) ? 'lie' : 'ask'
     return { kind: 'say', to: person.id, tone, line: text.trim().slice(0, 200), request, ...(amount ? { amount } : {}) }
+  }
+  // Things to do here: sleep, cook, a film, a workout, a course. The skill, if named.
+  const doable = activitiesHere(state).find(({ activity }) => activity.words.test(lower))
+  if (doable && !person) {
+    const skill = (doable.activity.skills ?? []).find((id) => lower.includes(SKILLS[id].name.toLowerCase()) || lower.includes(id.replace('_', ' ')))
+    return { kind: 'action', verb: 'activity', item: doable.activity.id, ...(skill ? { skill } : {}) }
   }
   if (/\b(accuse|it was you|you did it|arrest (him|her|them))\b/.test(lower) && person) return { kind: 'action', verb: 'accuse', target: person.id }
   if (/\b(attend|go (in|inside) to the wedding|join the (wedding|party|celebration)|watch the vote)\b/.test(lower)) return { kind: 'action', verb: 'attend' }

@@ -15,6 +15,10 @@ import { Icon, type IconName } from './icons'
 import { CityMap } from './CityMap'
 import { InventoryDrawer, JournalDrawer, SavesDrawer, SettingsDrawer, SheetDrawer } from './Panels'
 import { ScenePanel } from './ScenePanel'
+import { ActivitySheet } from './Activities'
+import { activitiesHere } from '../play/activities'
+import { LOW_NEED, NEED_IDS, NEED_LOW, NEED_NAMES, type NeedId, type Needs } from '../engine/needs'
+import { SKILLS } from '../engine/rules'
 import { PeopleDrawer, PersonDrawer } from './People'
 
 /** True on a phone-sized screen (the layout switch in theme.css). */
@@ -29,6 +33,27 @@ function useNarrow(): boolean {
     return () => list.removeEventListener('change', update)
   }, [])
   return narrow
+}
+
+// --- Needs ------------------------------------------------------------------------
+
+const NEED_ICONS: Record<NeedId, IconName> = { food: 'food', energy: 'bolt', social: 'chat', fun: 'spark' }
+
+/** Four small bars: food, energy, social, fun. Low ones turn red and say so. */
+function NeedsBars(props: { needs: Needs }) {
+  return (
+    <div className="needs" aria-label="Needs">
+      {NEED_IDS.map((need) => {
+        const value = Math.round(props.needs[need])
+        return (
+          <div key={need} className={`need${value < LOW_NEED ? ' low' : value < 40 ? ' mid' : ''}`} title={`${NEED_NAMES[need]} ${value}/100${value < LOW_NEED ? ` · ${NEED_LOW[need]}` : ''}`} aria-label={`${NEED_NAMES[need]} ${value} of 100`}>
+            <Icon name={NEED_ICONS[need]} size={13} />
+            <span className="need-track"><i style={{ width: `${value}%` }} /></span>
+          </div>
+        )
+      })}
+    </div>
+  )
 }
 
 // --- Top bar -------------------------------------------------------------------
@@ -63,6 +88,17 @@ function TopBar(props: { game: GameState }) {
       <button className="pill hp only-narrow" onClick={() => openModal('sheet')} title="Health" aria-label={`Health ${player.hp} of ${player.maxHp}`}>
         <Icon name="heart" size={16} /><b>{player.hp}</b><span>/{player.maxHp}</span>
       </button>
+      {(() => {
+        const needs = player.needs
+        if (!needs) return null
+        const lowest = NEED_IDS.reduce((a, b) => (needs[a] <= needs[b] ? a : b))
+        if (needs[lowest] >= 40) return null
+        return (
+          <button className={`pill need-pill${needs[lowest] < LOW_NEED ? ' low' : ''}`} onClick={() => openModal('sheet')} title={`${NEED_NAMES[lowest]} ${Math.round(needs[lowest])}/100`} aria-label={`${NEED_LOW[lowest]}: ${NEED_NAMES[lowest]} ${Math.round(needs[lowest])} of 100`}>
+            <Icon name={NEED_ICONS[lowest]} size={16} /><span>{NEED_LOW[lowest]}</span>
+          </button>
+        )
+      })()}
       {heat > 0 && (
         <div className={`stat heat${heat >= HEAT_WARY ? ' bad' : ''}`} title="How much the police and gangs are looking for you in this district. It cools a point a day.">
           <Icon name="flame" size={16} /><span className="hide-narrow">Heat</span> <b>{heat}</b>/10<span className="hide-narrow"> · {heatLabel(heat)}</span>
@@ -358,6 +394,10 @@ function ActionBar(props: { game: GameState; locked: boolean; text: string; setT
   const openModal = useStore((state) => state.openModal)
   const started = game.log.length > 0
   const narrow = useNarrow()
+  const doIntent = useStore((state) => state.doIntent)
+  const todoOpen = useStore((state) => state.todoOpen)
+  const setTodoOpen = useStore((state) => state.setTodoOpen)
+  const todo = game.combat ? [] : activitiesHere(game)
 
   function send() {
     if (locked || !text.trim()) return
@@ -384,17 +424,32 @@ function ActionBar(props: { game: GameState; locked: boolean; text: string; setT
                   <div className="bar-label"><span>Strain</span><span>{member.strain}/{member.maxStrain}</span></div>
                 </>
               )}
+              {member.needs && <NeedsBars needs={member.needs} />}
             </div>
           </button>
         ))}
       </div>
       {game.combat ? <CombatBar game={game} locked={locked} /> : (
       <div className="choices" data-testid="choices">
+        {todo.length > 0 && (
+          <button className="todo-button" disabled={locked} onClick={() => setTodoOpen(true)}><Icon name="spark" size={15} /> Things to do here ({todo.length})</button>
+        )}
         {game.choices.map((choice) => (
           <button key={choice.label} disabled={locked} onClick={() => void choose(choice)}>{choice.label}</button>
         ))}
         {game.choices.length === 0 && <span className="muted small">{locked ? '' : started ? 'Type what you do, or click something in the scene.' : ''}</span>}
       </div>
+      )}
+      {todoOpen && (
+        <ActivitySheet
+          game={game}
+          locked={locked}
+          onClose={() => setTodoOpen(false)}
+          onDo={(activity, skill) => {
+            setTodoOpen(false)
+            void doIntent({ kind: 'action', verb: 'activity', item: activity.id, ...(skill ? { skill } : {}) }, skill ? `${activity.label}: ${SKILLS[skill].name}` : activity.label)
+          }}
+        />
       )}
       <div className="say">
         {talkingTo && (

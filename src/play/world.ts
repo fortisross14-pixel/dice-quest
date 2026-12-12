@@ -1,6 +1,8 @@
 // The world turning around the party: heat, police stops and arrests, the
 // factions' plans, experience and levels, shops, and the day-by-day journal.
 
+import { foodOf } from '../content/activities'
+import { changeNeeds } from '../engine/needs'
 import { FACTIONS, FACTION_PLAN_LENGTH } from '../content/factions'
 import { SHOPS, TYPE_SHOPS, UNDER_THE_COUNTER, type Shop, type ShopItem } from '../content/shops'
 import { placeActor, arriveParty } from '../engine/map'
@@ -259,19 +261,21 @@ export function buy(play: Play, itemName: string | undefined): void {
   if (!item) return play.system(`For sale here: ${items.map((entry) => `${entry.name} $${entry.price}`).join(', ')}.`)
   if (play.state.party.money < item.price) return play.system(`${item.name} costs $${item.price}. You have $${play.state.party.money}.`)
   play.tool('change_money', { direction: 'lose', amount: item.price, reason: item.name })
-  if (item.heal) {
+  const eaten = foodOf(item)
+  if (item.heal || Object.keys(eaten).length) {
     play.update((draft) => {
       for (const id of draft.party.memberIds) {
         const member = draft.actors[id]
-        member.hp = Math.min(member.maxHp, member.hp + item.heal!)
+        member.hp = Math.min(member.maxHp, member.hp + (item.heal ?? 0))
       }
+      changeNeeds(draft.actors[draft.playerId], eaten)
     })
-    play.narrate(`You have the ${item.name.toLowerCase()}. ${item.description} (+${item.heal} health)`)
+    play.narrate(`You have the ${item.name.toLowerCase()}. ${item.description}`)
     return
   }
   const dealer = UNDER_THE_COUNTER.includes(item) ? presentActors(play.state).find((actor) => actor.persona?.standing === 'criminal' && actor.attitude >= 1) : undefined
   if (dealer) play.speech(DisplayName(dealer), '"You didn\'t get this from me."')
-  play.tool('give_item', { name: item.name, description: item.description, quantity: 1 })
+  play.tool('give_item', { name: item.name, description: item.description, quantity: item.quantity ?? 1 })
 }
 
 // --- The friend who isn't --------------------------------------------------------------
