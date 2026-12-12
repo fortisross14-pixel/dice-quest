@@ -94,7 +94,8 @@ test('as a Claude artifact: a question, then "Kick their ass!" starts a turn-bas
     if (await page.getByTestId('combat-bar').count() === 0) break
     if (await page.getByTestId('pending-roll').count()) await roll(page)
     const end = page.getByRole('button', { name: 'End turn' })
-    if (await end.isEnabled()) await end.click()
+    // The fight can end between the check and the click.
+    if (await end.isEnabled().catch(() => false)) await end.click({ timeout: 2000 }).catch(() => {})
     await page.waitForTimeout(150)
   }
   await expect(page.getByTestId('combat-bar')).toHaveCount(0)
