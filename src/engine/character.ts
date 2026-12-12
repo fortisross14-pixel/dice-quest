@@ -162,6 +162,7 @@ export function actorFromSheet(sheet: CharacterSheet, id: string): Actor {
     conditions: [],
     attitude: 0,
     locationId: null,
+    pos: null,
     met: true,
   }
 }

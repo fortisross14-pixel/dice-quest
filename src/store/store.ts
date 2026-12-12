@@ -1,4 +1,7 @@
+import { produce } from 'immer'
 import { create } from 'zustand'
+import { approachTile, moveActor } from '../engine/map'
+import type { Point } from '../engine/types'
 import { START_HINT } from '../content/setting'
 import { WORLD } from '../content/world'
 import type { CharacterSheet } from '../engine/character'
@@ -12,7 +15,14 @@ import { autosave, deleteSave, exportSave, importSave, listSaves, loadSave, save
 import { loadApiKey, loadSettings, storeApiKey, storeSettings, type Settings } from './settings'
 
 export type Screen = 'title' | 'key' | 'create' | 'game'
-export type Modal = null | 'sheet' | 'inventory' | 'journal' | 'settings' | 'saves'
+export type Modal = null | 'sheet' | 'inventory' | 'journal' | 'settings' | 'saves' | 'map'
+
+/** A walk being shown on the map: the tiles a token passes through, start to finish. */
+export interface Walk {
+  id: number
+  actorId: string
+  path: Point[]
+}
 
 export interface PendingRoll {
   preview: CheckPreview
@@ -46,7 +56,12 @@ interface Store {
   /** Text put back into the input box after a cancelled turn. */
   restoredText: string
   saves: SaveInfo[]
+  walk: Walk | null
 
+  /** Walk the player's character to a tile. Free: no game-master turn. */
+  moveTo(point: Point): void
+  /** Walk the player's character next to something at this tile. */
+  approach(target: Point): void
   go(screen: Screen): void
   openModal(modal: Modal): void
   updateSettings(patch: Partial<Settings>): void
@@ -78,6 +93,7 @@ let runner: TurnRunner | null = null
 let pendingInput: TurnInput | null = null
 let rollCallbacks: { roll: () => CheckResult; done: () => void } | null = null
 let backendCache: { key: string; backend: GmBackend } | null = null
+let walkCounter = 0
 
 export const useStore = create<Store>((set, get) => {
   function backendFor(demo: boolean): GmBackend {
@@ -146,9 +162,34 @@ export const useStore = create<Store>((set, get) => {
     await execute()
   }
 
+  function walkPlayer(to: Point): void {
+    const { game, busy, error } = get()
+    if (!game || busy || error || runner) return
+    const from = game.actors[game.playerId].pos
+    let path: Point[] | null = null
+    const next = produce(game, (draft) => {
+      path = moveActor(draft, draft.playerId, to)
+    })
+    const steps = path as Point[] | null
+    if (!from || !steps || steps.length === 0) return
+    set({ game: next, walk: { id: ++walkCounter, actorId: game.playerId, path: [from, ...steps] } })
+    void autosave(next).catch(() => {})
+  }
+
   return {
     screen: 'title',
     modal: null,
+    walk: null,
+
+    moveTo: walkPlayer,
+
+    approach(target) {
+      const game = get().game
+      if (!game) return
+      const tile = approachTile(game, game.playerId, target)
+      if (tile) walkPlayer(tile)
+    },
+
     settings: loadSettings(),
     apiKey: loadApiKey(),
     demo: false,
@@ -201,7 +242,7 @@ export const useStore = create<Store>((set, get) => {
       const seed = crypto.getRandomValues(new Int32Array(1))[0]
       const game = createGame({ sheet, world: WORLD, seed, campaignId: crypto.randomUUID(), demo: get().demo })
       runner = null
-      set({ game, live: null, error: null, screen: 'game', modal: null, restoredText: '' })
+      set({ game, live: null, error: null, screen: 'game', modal: null, restoredText: '', walk: null })
       await startTurn({ kind: 'begin', hint: START_HINT })
     },
 
@@ -276,7 +317,7 @@ export const useStore = create<Store>((set, get) => {
       if (!game) return
       runner = null
       pendingInput = null
-      set({ game, live: null, error: null, demo: game.demo, screen: 'game', modal: null, restoredText: '' })
+      set({ game, live: null, error: null, demo: game.demo, screen: 'game', modal: null, restoredText: '', walk: null })
     },
 
     async remove(id) {

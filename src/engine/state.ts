@@ -1,4 +1,5 @@
 import { actorFromSheet, derivedMaxHp, derivedMaxStrain, type CharacterSheet } from './character'
+import { arriveParty, layoutLocation, placeActor } from './map'
 import { ATTRIBUTES, CREATION, clamp, type AttributeId, type KnackId, type SkillId } from './rules'
 import {
   SAVE_VERSION,
@@ -19,6 +20,8 @@ export interface NpcSpec {
   knack: KnackId | null
   attitude: number
   locationId: string | null
+  /** Which standing spot of the map to use: 0 is spot "a". */
+  spot?: number
 }
 
 export interface LocationSpec {
@@ -29,6 +32,7 @@ export interface LocationSpec {
   description: string
   exits: string[]
   objects: { name: string; description: string }[]
+  hub?: boolean
 }
 
 /** The authored starting world, supplied by src/content. */
@@ -87,12 +91,13 @@ export function buildNpc(spec: NpcSpec, id: string): Actor {
     conditions: [],
     attitude: clamp(spec.attitude, -2, 2),
     locationId: spec.locationId,
+    pos: null,
     met: false,
   }
 }
 
 export function buildLocation(spec: LocationSpec, generated: boolean): Location {
-  return {
+  const location: Location = {
     id: spec.id,
     name: spec.name,
     district: spec.district,
@@ -103,10 +108,15 @@ export function buildLocation(spec: LocationSpec, generated: boolean): Location 
       id: `${spec.id.replace(/^loc_/, 'obj_')}_${slug(object.name)}_${index}`,
       name: object.name,
       description: object.description,
+      pos: null,
     })),
     visited: false,
     generated,
+    hub: spec.hub ?? false,
+    map: { rows: [], exits: {} },
   }
+  layoutLocation(location)
+  return location
 }
 
 export function createGame(options: {
@@ -121,9 +131,11 @@ export function createGame(options: {
   player.locationId = world.startLocationId
 
   const actors: Record<string, Actor> = { [player.id]: player }
+  const spots: { id: string; spot?: number }[] = []
   for (const spec of world.npcs) {
     const id = spec.id ?? uniqueId('npc', spec.name, (candidate) => candidate in actors)
     actors[id] = buildNpc(spec, id)
+    spots.push({ id, spot: spec.spot })
   }
   const locations: Record<string, Location> = {}
   for (const spec of world.locations) locations[spec.id] = buildLocation(spec, false)
@@ -135,7 +147,7 @@ export function createGame(options: {
     if (actor.locationId === world.startLocationId) actor.met = true
   }
 
-  return {
+  const state: GameState = {
     version: SAVE_VERSION,
     campaignId: options.campaignId,
     demo: options.demo,
@@ -157,6 +169,17 @@ export function createGame(options: {
     chapter: { number: 1, campaignBlock: '', messages: [], pendingToolResults: [], lastInputTokens: 0 },
     spend: { inputTokens: 0, cacheWriteTokens: 0, cacheReadTokens: 0, outputTokens: 0, usd: 0, turns: 0 },
   }
+  for (const { id, spot } of spots) {
+    const actor = state.actors[id]
+    if (actor.locationId) placeActor(state, actor, actor.locationId, spot)
+  }
+  arriveParty(state, null)
+  return state
+}
+
+/** Places the party can travel to from anywhere: district hubs and places already visited. */
+export function knownPlaces(state: GameState): Location[] {
+  return Object.values(state.locations).filter((location) => location.hub || location.visited)
 }
 
 // --- Lookups -----------------------------------------------------------------

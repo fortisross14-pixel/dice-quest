@@ -1,0 +1,406 @@
+import { useEffect, useMemo, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { canStop, findPath, isWalkable, key, parseMap, samePoint, type Tile } from '../engine/map'
+import { OUTDOOR_KINDS } from '../engine/prefabs'
+import { partyMembers, presentActors } from '../engine/state'
+import type { Actor, GameState, Point, SceneObject } from '../engine/types'
+import { useStore } from '../store/store'
+import { initials } from './common'
+
+const STEP_MS = 85
+
+const WARM_KINDS = new Set(['bar', 'apartment', 'shop'])
+
+function themeOf(kind: string): string {
+  if (OUTDOOR_KINDS.has(kind)) return 'outdoor'
+  return WARM_KINDS.has(kind) ? 'warm' : 'cool'
+}
+
+export function isNight(minute: number): boolean {
+  return minute >= 20 * 60 || minute < 6 * 60
+}
+
+function shorten(text: string, max: number): string {
+  return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text
+}
+
+interface Bounds {
+  minX: number
+  minY: number
+  maxX: number
+  maxY: number
+}
+
+/** A map label: readable on any tile, and kept inside the drawing. */
+function Label(props: { x: number; y: number; text: string; bounds: Bounds; className?: string; size?: number }) {
+  const size = props.size ?? 0.3
+  const half = (props.text.length * size * 0.56) / 2
+  const x = Math.min(Math.max(props.x, props.bounds.minX + half), props.bounds.maxX - half)
+  return (
+    <text className={`map-label ${props.className ?? ''}`} x={x} y={props.y} fontSize={size} textAnchor="middle">
+      {props.text}
+    </text>
+  )
+}
+
+interface TileProps {
+  tile: Tile
+  x: number
+  y: number
+  outdoor: boolean
+  park: boolean
+  /** Round tables instead of crates. */
+  round: boolean
+  /** A fixture standing in the road. */
+  onRoad: boolean
+  /** For a wall: there is open ground just south of it, so its face shows. */
+  face: boolean
+  /** For a road: draw a kerb on the top or bottom edge, or the centre line below. */
+  kerbTop: boolean
+  kerbBottom: boolean
+  centre: boolean
+}
+
+function TileShape(props: TileProps) {
+  const { tile, x, y } = props
+  const ground = <rect className="t-floor" x={x} y={y} width={1} height={1} />
+  switch (tile) {
+    case 'void':
+      return null
+    case 'wall':
+      return (
+        <>
+          <rect className="t-wall" x={x} y={y} width={1.01} height={1.01} />
+          {props.face && <rect className="t-wall-face" x={x} y={y + 0.62} width={1.01} height={0.39} />}
+        </>
+      )
+    case 'road':
+      return (
+        <>
+          <rect className="t-road" x={x} y={y} width={1.01} height={1.01} />
+          {props.kerbTop && <rect className="t-kerb" x={x} y={y} width={1.01} height={0.07} />}
+          {props.kerbBottom && <rect className="t-kerb" x={x} y={y + 0.93} width={1.01} height={0.07} />}
+          {props.centre && <rect className="t-lane" x={x + 0.2} y={y + 0.97} width={0.6} height={0.06} />}
+        </>
+      )
+    case 'grass':
+      return <rect className="t-grass" x={x} y={y} width={1.01} height={1.01} />
+    case 'water':
+      return <rect className="t-water" x={x} y={y} width={1.01} height={1.01} />
+    case 'counter':
+      return <>{ground}<rect className="t-counter" x={x} y={y + 0.2} width={1.01} height={0.6} /></>
+    case 'block':
+      return props.round
+        ? <>{ground}<circle className="t-block" cx={x + 0.5} cy={y + 0.5} r={0.4} /></>
+        : <>{ground}<rect className="t-block" x={x + 0.07} y={y + 0.07} width={0.86} height={0.86} rx={0.12} /></>
+    case 'pillar':
+      return (
+        <>
+          {props.park ? <rect className="t-grass" x={x} y={y} width={1.01} height={1.01} /> : ground}
+          <circle className={props.outdoor ? 't-tree' : 't-pillar'} cx={x + 0.5} cy={y + 0.5} r={0.36} />
+        </>
+      )
+    case 'fixture':
+      if (props.onRoad) return <rect className="t-road" x={x} y={y} width={1.01} height={1.01} />
+      return <>{props.park ? <rect className="t-grass" x={x} y={y} width={1.01} height={1.01} /> : ground}</>
+    default:
+      return ground
+  }
+}
+
+/** Where on the screen something was pressed, for placing its menu. */
+export interface ScreenPoint {
+  x: number
+  y: number
+}
+
+export interface StageProps {
+  game: GameState
+  locked: boolean
+  onPerson(at: ScreenPoint, actor: Actor): void
+  onThing(at: ScreenPoint, object: SceneObject): void
+  onExit(at: ScreenPoint, exitIds: string[]): void
+  onSelf(): void
+}
+
+/** Mouse and keyboard handlers for something on the map that opens a menu. */
+function press(run: (at: ScreenPoint) => void) {
+  return {
+    onClick(event: MouseEvent) {
+      event.stopPropagation()
+      run({ x: event.clientX, y: event.clientY })
+    },
+    onContextMenu(event: MouseEvent) {
+      event.preventDefault()
+      event.stopPropagation()
+      run({ x: event.clientX, y: event.clientY })
+    },
+    onKeyDown(event: KeyboardEvent) {
+      if (event.key !== 'Enter' && event.key !== ' ') return
+      event.preventDefault()
+      const box = event.currentTarget.getBoundingClientRect()
+      run({ x: box.right, y: box.top })
+    },
+  }
+}
+
+/** The top-down map of the current location: tiles, things, doors and people. */
+export function Stage(props: StageProps) {
+  const { game, locked } = props
+  const moveTo = useStore((state) => state.moveTo)
+  const walk = useStore((state) => state.walk)
+  const [hover, setHover] = useState<Point | null>(null)
+  const [step, setStep] = useState<{ id: number; index: number } | null>(null)
+
+  const here = game.locations[game.currentLocationId]
+  const map = parseMap(here.map.rows)
+  const theme = themeOf(here.kind)
+  const outdoor = theme === 'outdoor'
+  const park = here.kind === 'park'
+  const player = game.actors[game.playerId]
+
+  // Play a walk one tile at a time.
+  useEffect(() => {
+    if (!walk) return
+    setStep({ id: walk.id, index: 0 })
+    let index = 0
+    const timer = setInterval(() => {
+      index += 1
+      if (index >= walk.path.length - 1) {
+        clearInterval(timer)
+        setStep(null)
+      } else {
+        setStep({ id: walk.id, index })
+      }
+    }, STEP_MS)
+    return () => clearInterval(timer)
+  }, [walk])
+
+  const bounds = useMemo<Bounds>(() => {
+    const box = { minX: map.width, minY: map.height, maxX: 0, maxY: 0 }
+    map.tiles.forEach((row, y) => row.forEach((tile, x) => {
+      if (tile === 'void') return
+      box.minX = Math.min(box.minX, x)
+      box.minY = Math.min(box.minY, y)
+      box.maxX = Math.max(box.maxX, x + 1)
+      box.maxY = Math.max(box.maxY, y + 1)
+    }))
+    return { minX: box.minX - 0.9, minY: box.minY - 0.9, maxX: box.maxX + 0.9, maxY: box.maxY + 0.9 }
+  }, [map])
+
+  const shownPos = (actor: Actor): Point | null => {
+    if (walk && step && step.id === walk.id && walk.actorId === actor.id) return walk.path[step.index] ?? actor.pos
+    return actor.pos
+  }
+
+  /** What a tile looks like: a door in use is open ground, an unused one is wall. */
+  const shownTile = (point: Point): Tile => {
+    const tile = map.tiles[point.y]?.[point.x] ?? 'void'
+    if (tile !== 'door') return tile
+    return isWalkable(here, point) ? 'floor' : park ? 'grass' : 'wall'
+  }
+
+  /** Road, or something standing in the road such as a parked van. */
+  const roadLike = (point: Point): boolean => {
+    const tile = shownTile(point)
+    if (tile === 'road') return true
+    return tile === 'fixture' && shownTile({ x: point.x - 1, y: point.y }) === 'road' && shownTile({ x: point.x + 1, y: point.y }) === 'road'
+  }
+
+  const canWalkTo = (point: Point) => !locked && !!player.pos && canStop(game, here, point, player.id)
+  const preview = hover && canWalkTo(hover) && !samePoint(hover, player.pos) ? findPath(here, player.pos!, hover) : null
+
+  // Exits that share a door are offered together.
+  const doors = new Map<string, { point: Point; ids: string[] }>()
+  for (const id of here.exits) {
+    const point = here.map.exits[id]
+    if (!point || !game.locations[id]) continue
+    const entry = doors.get(key(point)) ?? { point, ids: [] }
+    entry.ids.push(id)
+    doors.set(key(point), entry)
+  }
+
+  const people = presentActors(game).filter((actor) => actor.pos)
+  const party = partyMembers(game).filter((member) => member.pos)
+
+  return (
+    <svg
+      className={`stage ${theme}`}
+      viewBox={`${bounds.minX} ${bounds.minY} ${bounds.maxX - bounds.minX} ${bounds.maxY - bounds.minY}`}
+      onMouseLeave={() => setHover(null)}
+      data-testid="stage"
+      data-location={here.id}
+      role="group"
+      aria-label={`Map of ${here.name}`}
+    >
+      <g className={outdoor && isNight(game.clock.minute) ? 'tiles night' : 'tiles'}>
+        {map.tiles.map((row, y) => row.map((_, x) => {
+          const point = { x, y }
+          const tile = shownTile(point)
+          const below = shownTile({ x, y: y + 1 })
+          const above = shownTile({ x, y: y - 1 })
+          let roadsAbove = 0
+          let roadsBelow = 0
+          if (tile === 'road') {
+            for (let up = y; roadLike({ x, y: up }); up--) roadsAbove += 1
+            for (let down = y + 1; roadLike({ x, y: down }); down++) roadsBelow += 1
+          }
+          return (
+            <TileShape
+              key={key(point)} tile={tile} x={x} y={y} outdoor={outdoor} park={park}
+              round={here.kind === 'bar'}
+              onRoad={tile !== 'road' && roadLike(point)}
+              face={tile === 'wall' && below !== 'wall' && below !== 'void'}
+              kerbTop={tile === 'road' && above !== 'road' && above !== 'void'}
+              kerbBottom={tile === 'road' && below !== 'road' && below !== 'void'}
+              centre={tile === 'road' && roadsAbove === roadsBelow}
+            />
+          )
+        }))}
+      </g>
+
+      {/* Walkable tiles take the clicks that move the player. */}
+      <g>
+        {map.tiles.map((row, y) => row.map((_, x) => {
+          const point = { x, y }
+          if (!isWalkable(here, point)) return null
+          return (
+            <rect
+              key={key(point)}
+              className={`t-hit${canWalkTo(point) ? ' walk' : ''}`}
+              data-tile={key(point)}
+              x={x} y={y} width={1} height={1}
+              onMouseEnter={() => setHover(point)}
+              onClick={() => canWalkTo(point) && moveTo(point)}
+            />
+          )
+        }))}
+      </g>
+
+      {preview && (
+        <g className="path">
+          {preview.slice(0, -1).map((point) => <circle key={key(point)} cx={point.x + 0.5} cy={point.y + 0.5} r={0.08} />)}
+          <circle className="end" cx={hover!.x + 0.5} cy={hover!.y + 0.5} r={0.34} />
+        </g>
+      )}
+
+      {/* Unused fixtures are plain furniture; used ones are the things you can click. */}
+      <g>
+        {map.fixtures.map((point) => {
+          if (here.objects.some((object) => samePoint(object.pos, point))) return null
+          return <rect key={key(point)} className="t-block dull" x={point.x + 0.1} y={point.y + 0.1} width={0.8} height={0.8} rx={0.12} />
+        })}
+        {here.objects.map((object) => {
+          if (!object.pos) return null
+          const { x, y } = object.pos
+          const fixed = map.tiles[y]?.[x] === 'fixture'
+          const open = press((at) => props.onThing(at, object))
+          return (
+            <g
+              key={object.id}
+              className={`thing-mark${locked ? ' locked' : ''}`}
+              role="button"
+              tabIndex={locked ? -1 : 0}
+              aria-label={object.name}
+              aria-disabled={locked}
+              {...open}
+            >
+              <title>{object.description || object.name}</title>
+              {fixed
+                ? <rect x={x + 0.08} y={y + 0.08} width={0.84} height={0.84} rx={0.14} />
+                : <rect x={x + 0.26} y={y + 0.26} width={0.48} height={0.48} rx={0.08} transform={`rotate(45 ${x + 0.5} ${y + 0.5})`} />}
+              <text className="glyph" x={x + 0.5} y={y + 0.62} fontSize={0.36} textAnchor="middle">{object.name[0]?.toUpperCase()}</text>
+              <Label x={x + 0.5} y={y + 1.26} text={shorten(object.name, 20)} bounds={bounds} />
+            </g>
+          )
+        })}
+      </g>
+
+      <g>
+        {[...doors.values()].map(({ point, ids }) => {
+          const inward = [{ x: 0, y: 1 }, { x: 0, y: -1 }, { x: 1, y: 0 }, { x: -1, y: 0 }]
+            .find((dir) => {
+              const next = { x: point.x + dir.x, y: point.y + dir.y }
+              return isWalkable(here, next) && map.tiles[next.y]?.[next.x] !== 'door'
+            }) ?? { x: 0, y: 1 }
+          const out = { x: -inward.x, y: -inward.y }
+          const cx = point.x + 0.5
+          const cy = point.y + 0.5
+          const angle = out.y === -1 ? 0 : out.x === 1 ? 90 : out.y === 1 ? 180 : 270
+          const first = game.locations[ids[0]].name
+          const name = ids.length > 1 ? `${shorten(first, 16)} +${ids.length - 1}` : shorten(first, 24)
+          const open = press((at) => props.onExit(at, ids))
+          return (
+            <g
+              key={key(point)}
+              className={`door-mark${locked ? ' locked' : ''}`}
+              role="button"
+              tabIndex={locked ? -1 : 0}
+              aria-label={`Way out: ${ids.map((id) => game.locations[id].name).join(', ')}`}
+              aria-disabled={locked}
+              {...open}
+            >
+              <rect x={point.x + 0.04} y={point.y + 0.04} width={0.92} height={0.92} rx={0.1} />
+              <path d="M0 -0.26 L0.22 0.1 L-0.22 0.1 Z" transform={`translate(${cx} ${cy}) rotate(${angle})`} />
+              {out.x === 0
+                ? <Label x={cx} y={cy + out.y * 0.78 + 0.1} text={name} bounds={bounds} className="door" />
+                : (
+                  <text
+                    className="map-label door" fontSize={0.3} textAnchor="middle"
+                    transform={`translate(${cx + out.x * 0.72} ${cy}) rotate(${out.x === 1 ? 90 : -90})`}
+                  >
+                    {name}
+                  </text>
+                )}
+            </g>
+          )
+        })}
+      </g>
+
+      <g>
+        {people.map((actor) => {
+          const pos = shownPos(actor)!
+          const open = press((at) => props.onPerson(at, actor))
+          return (
+            <g
+              key={actor.id}
+              className={`tok att-${actor.attitude}${locked ? ' locked' : ''}`}
+              style={{ transform: `translate(${pos.x + 0.5}px, ${pos.y + 0.5}px)` }}
+              role="button"
+              tabIndex={locked ? -1 : 0}
+              aria-label={actor.name}
+              aria-disabled={locked}
+              data-pos={key(actor.pos!)}
+              {...open}
+            >
+              <title>{`${actor.name}, ${actor.role}`}</title>
+              <circle r={0.4} />
+              <text className="glyph" y={0.11} fontSize={0.32} textAnchor="middle">{initials(actor.name)}</text>
+              <text className="map-label" y={0.74} fontSize={0.3} textAnchor="middle">{shorten(actor.name, 16)}</text>
+            </g>
+          )
+        })}
+        {party.map((member) => {
+          const pos = shownPos(member)!
+          return (
+            <g
+              key={member.id}
+              className="tok party"
+              style={{ transform: `translate(${pos.x + 0.5}px, ${pos.y + 0.5}px)` }}
+              role="button"
+              tabIndex={0}
+              aria-label={`${member.name} (you)`}
+              data-testid="player-token"
+              data-pos={key(member.pos!)}
+              {...press(() => props.onSelf())}
+            >
+              <title>{`${member.name} (you)`}</title>
+              <circle className="halo" r={0.47} />
+              <circle r={0.4} />
+              <text className="glyph" y={0.11} fontSize={0.32} textAnchor="middle">{initials(member.name)}</text>
+            </g>
+          )
+        })}
+      </g>
+    </svg>
+  )
+}

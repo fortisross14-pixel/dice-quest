@@ -15,14 +15,11 @@ dice and the facts honest. Played in the browser on a laptop.
 |---|---|---|
 | 0 | Published page, key entry, a reply from the game master | Built |
 | 1 | Character creation, one scene with free text, dice, saving, cost meter | Built |
-| 2 | 2D maps, click-to-move, city travel | Next |
-| 3 | Turn-based combat | Planned |
+| 2 | 2D maps, click-to-move, city travel | Built |
+| 3 | Turn-based combat | Next |
 | 4 | Companions | Planned |
 | 5 | Journal depth, factions, heat, level-ups | Planned |
 | 6 | Act 1 content and polish | Planned |
-
-Until step 2, the left side of the screen lists the people, things and exits of
-the current place instead of drawing a map.
 
 ## Documents
 
@@ -41,6 +38,6 @@ npm run build
 
 Every push to `main` runs the tests and publishes to GitHub Pages.
 
-Layout: `src/engine` (rules, no dependencies on the rest), `src/gm` (game
+Layout: `src/engine` (rules, maps and movement; no dependencies on the rest), `src/gm` (game
 master: prompt, tools, turn loop, Claude client, scripted demo), `src/content`
 (setting and world data), `src/store` (state and saves), `src/ui` (screens).

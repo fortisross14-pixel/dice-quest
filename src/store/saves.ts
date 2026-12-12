@@ -2,6 +2,7 @@ import Dexie, { type Table } from 'dexie'
 import { z } from 'zod'
 import { formatClock } from '../engine/state'
 import { SAVE_VERSION, type GameState } from '../engine/types'
+import { OLDEST_SAVE_VERSION, migrateState } from './migrate'
 
 export interface SaveRecord {
   id: string
@@ -51,7 +52,8 @@ export async function listSaves(): Promise<SaveInfo[]> {
 }
 
 export async function loadSave(id: string): Promise<GameState | undefined> {
-  return (await db.saves.get(id))?.state
+  const state = (await db.saves.get(id))?.state
+  return state && migrateState(state)
 }
 
 export async function deleteSave(id: string): Promise<void> {
@@ -61,7 +63,7 @@ export async function deleteSave(id: string): Promise<void> {
 // --- Export and import ---------------------------------------------------------
 
 const ImportedState = z.looseObject({
-  version: z.literal(SAVE_VERSION),
+  version: z.number().min(OLDEST_SAVE_VERSION).max(SAVE_VERSION),
   campaignId: z.string(),
   demo: z.boolean(),
   rng: z.object({ seed: z.number() }),
@@ -102,5 +104,5 @@ export function importSave(text: string): GameState {
   if (!state.actors[state.playerId] || !state.locations[state.currentLocationId]) {
     throw new Error('This save file is damaged.')
   }
-  return state
+  return migrateState(state)
 }

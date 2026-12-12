@@ -87,7 +87,7 @@ const DEMO_END = 'That is the end of the demo. Add a Claude API key from the tit
  * A short fixed scene at the Stopped Clock. It ignores what the player types
  * and walks through the same beats every time: a scene, a check, a consequence.
  */
-export const demoScript: Script = ({ replies, lastUser }) => {
+export const demoScript: Script = ({ replies, lastUser, request }) => {
   if (lastUser.includes('<player_description>')) {
     return {
       tools: [{
@@ -130,13 +130,33 @@ export const demoScript: Script = ({ replies, lastUser }) => {
         }
   }
 
-  if (replies === 0) {
+  if (lastUser.includes('has just arrived at')) {
+    const name = /has just arrived at (.+?)\. Describe/.exec(lastUser)?.[1] ?? 'the place'
+    return {
+      text: `You take a look around ${name}. In the demo the story stays at the Stopped Clock; with a key, the game master brings every place to life.`,
+      tools: [{ name: 'offer_choices', input: { choices: [] } }],
+    }
+  }
+  if (lastUser.includes('<player_action') && !lastUser.includes('Location: [loc_stopped_clock]')) {
+    return {
+      text: 'Nothing here needs you tonight. Whatever was left for you is still waiting behind the bar at the Stopped Clock.',
+      tools: [{ name: 'offer_choices', input: { choices: [] } }],
+    }
+  }
+
+  // The demo's own beats only count what the player does inside the bar.
+  const beat = request.messages.filter((message) => {
+    const text = message.role === 'user' ? userText(message.content) : ''
+    return text.includes('<player_action') && text.includes('Location: [loc_stopped_clock]')
+  }).length
+
+  if (replies === 0 || lastUser.includes('Open the game.')) {
     return {
       text: 'Rain ticks on the windows of the Stopped Clock. Mara Voss is polishing a glass under a brass ship\'s clock frozen at 3:07; she looks up, and something about you makes her glance at the till. Down the bar an old man nurses a rum. Near the door, a man in a football scarf watches you over a beer he hasn\'t touched.',
       tools: [{ name: 'offer_choices', input: { choices: ['Ask Mara what was left for you', 'Sit beside the old man', 'Study the man in the scarf'] } }],
     }
   }
-  if (replies === 1) {
+  if (beat === 1) {
     return {
       text: 'Mara sets the glass down. "Depends who\'s asking." She is deciding whether you are the one she was told to expect.',
       tools: [{
@@ -148,7 +168,7 @@ export const demoScript: Script = ({ replies, lastUser }) => {
       }],
     }
   }
-  if (replies === 3) {
+  if (beat === 2) {
     return {
       text: 'For a heartbeat the room hangs: the rain stops mid-air against the glass, the jukebox holds one note, nobody breathes. Then everything lurches on. Old Anselm is staring straight at you. "There," he says quietly. "You felt that one too."',
       tools: [

@@ -9,6 +9,7 @@ import {
   ATTITUDE_LABELS, ATTRIBUTES, CONDITION_IDS, DIFFICULTY_IDS, KNACK_IDS, SKILL_IDS, TALENT_IDS,
   clamp,
 } from './rules'
+import { arriveParty, ensureExit, placeActor, placeObject } from './map'
 import { rollDice } from './rng'
 import {
   addItem, advanceClock, buildLocation, buildNpc, formatDuration, markPresentMet, partyMembers,
@@ -17,7 +18,7 @@ import {
 import type { CheckSpec, Chip, GameState } from './types'
 
 export const LOCATION_KINDS = [
-  'bar', 'apartment', 'alley', 'street', 'office', 'warehouse', 'shop',
+  'bar', 'apartment', 'alley', 'street', 'square', 'office', 'warehouse', 'shop',
   'subway', 'car_park', 'clinic', 'rooftop', 'park', 'other',
 ] as const
 
@@ -119,7 +120,8 @@ export const TOOLS = {
       if (!name) return fail('A name is required.')
       const existing = Object.values(state.actors).find((actor) => actor.name.toLowerCase() === name.toLowerCase())
       if (existing) {
-        existing.locationId = state.currentLocationId
+        if (existing.locationId !== state.currentLocationId || !existing.pos) placeActor(state, existing, state.currentLocationId)
+        existing.met = true
         return ok(`${existing.name} already exists as [${existing.id}] and is now here.`)
       }
       const id = uniqueId('npc', name, (candidate) => candidate in state.actors)
@@ -139,6 +141,7 @@ export const TOOLS = {
         id,
       )
       state.actors[id].met = true
+      placeActor(state, state.actors[id], state.currentLocationId)
       return ok(`Created [${id}] ${name}.`)
     },
   }),
@@ -162,6 +165,8 @@ export const TOOLS = {
         if (existing.id !== here.id && !here.exits.includes(existing.id)) {
           here.exits.push(existing.id)
           existing.exits.push(here.id)
+          ensureExit(here, existing.id)
+          ensureExit(existing, here.id)
         }
         return ok(`${existing.name} already exists as [${existing.id}].`)
       }
@@ -184,6 +189,7 @@ export const TOOLS = {
         true,
       )
       here.exits.push(id)
+      ensureExit(here, id)
       return ok(`Created [${id}] ${name}, connected to ${here.name}.`, [{ tone: 'neutral', text: `New place: ${name}` }])
     },
   }),
@@ -198,27 +204,29 @@ export const TOOLS = {
       if (here.objects.some((object) => object.name.toLowerCase() === name.toLowerCase())) return ok('Already here.')
       if (here.objects.length >= 12) return fail('This location already has enough objects.')
       const id = uniqueId('obj', `${slug(here.name)}_${name}`, (candidate) => here.objects.some((object) => object.id === candidate))
-      here.objects.push({ id, name, description: input.description.trim().slice(0, 160) })
+      const object = { id, name, description: input.description.trim().slice(0, 160), pos: null }
+      here.objects.push(object)
+      placeObject(here, here.objects[here.objects.length - 1])
       return ok(`Added [${id}] ${name}.`)
     },
   }),
 
   travel: tool({
-    description: 'Move the whole party to a known location: an exit of the current one, or anywhere already visited. Costs game time.',
+    description: 'Move the whole party to a known location: an exit of the current one, a district hub, or anywhere already visited. Costs game time.',
     schema: z.object({ location: z.string().describe('Location id.') }),
     handler(state, input) {
       const destination = resolveLocation(state, input.location)
       if (!destination) return fail(`No such location: ${input.location}. Create it first with create_location.`)
       const here = state.locations[state.currentLocationId]
       if (destination.id === here.id) return ok('The party is already there.')
-      if (!here.exits.includes(destination.id) && !destination.visited) {
+      if (!here.exits.includes(destination.id) && !destination.visited && !destination.hub) {
         return fail(`${destination.name} is not reachable from here yet.`)
       }
       const minutes = destination.district === here.district ? 10 : 30
       advanceClock(state, minutes)
       state.currentLocationId = destination.id
       destination.visited = true
-      for (const id of state.party.memberIds) state.actors[id].locationId = destination.id
+      arriveParty(state, here.id)
       markPresentMet(state)
       return ok(`The party is now at [${destination.id}] ${destination.name}.`, [
         { tone: 'neutral', text: `${destination.name} · ${formatDuration(minutes)}` },
@@ -235,11 +243,12 @@ export const TOOLS = {
       if (state.party.memberIds.includes(actor.id)) return fail('Party members move with travel.')
       if (input.location.trim().toLowerCase() === 'away') {
         actor.locationId = null
+        actor.pos = null
         return ok(`${actor.name} has left.`)
       }
       const location = resolveLocation(state, input.location)
       if (!location) return fail(`No such location: ${input.location}.`)
-      actor.locationId = location.id
+      if (actor.locationId !== location.id || !actor.pos) placeActor(state, actor, location.id)
       if (location.id === state.currentLocationId) actor.met = true
       return ok(`${actor.name} is now at ${location.name}.`)
     },

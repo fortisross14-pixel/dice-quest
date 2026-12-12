@@ -31,7 +31,7 @@ Consequences:
 | Language | TypeScript, strict mode | One language for everything. |
 | Build | Vite | Static output for GitHub Pages, `base: '/dice-quest/'`. |
 | Panels and menus | React | Story panel, sheets, journal, settings. |
-| Map stage | PixiJS | Tiles, tokens, highlights, fog, floating numbers. |
+| Map stage | SVG drawn by React | Tiles, tokens, labels, path preview. The maps are 20 by 14 tiles with a dozen tokens, so no game renderer is needed; SVG stays sharp at any size and every token is an ordinary clickable, testable element. Revisit only if combat effects outgrow it. |
 | State | Zustand + Immer | One store; the engine itself is plain functions. |
 | Validation | Zod | Tool inputs, save files, content files. |
 | AI | `@anthropic-ai/sdk`, Messages API, streaming, tool use | Called directly from the browser with the player's key. |
@@ -52,7 +52,7 @@ engine's checks before it counts. That needs a loop we own.
 ```
 ┌──────────────────────── Browser ────────────────────────┐
 │                                                         │
-│  UI (React panels)        Stage (PixiJS map)            │
+│  UI (React panels)        Stage (SVG map)               │
 │        │  intents                 │  clicks             │
 │        ▼                          ▼                     │
 │  ┌───────────────── Turn controller ─────────────────┐  │
@@ -78,11 +78,9 @@ engine's checks before it counts. That needs a loop we own.
 src/
   engine/    rules: state types, actions, dice, checks, combat, effects, enemy AI
   gm/        Claude client, tool definitions, context builder, chapters, scripted GM
-  content/   setting bible, map prefabs, templates, abilities, items (data only)
-  stage/     PixiJS renderer and map input
-  ui/        React components
+  content/   setting bible, authored places and people (data only)
+  ui/        React components, including the map stage and the city map
   store/     Zustand store, save/load, migrations
-  app/       shell, modes, settings, key entry
 tests/       Vitest
 e2e/         Playwright
 docs/
@@ -245,15 +243,25 @@ shooter, coward, leader, knack-user). Same state and seed, same decision.
 All content is typed data under `src/content/`, validated at build time.
 
 - **Setting bible:** tone, city, districts, factions, the main mystery, and what the GM must never reveal early. Its core is part of the GM's standing instructions.
-- **Map prefabs:** about fifteen layouts for version 1 (bar, apartment, alley, office floor, warehouse, corner shop, subway platform, car park, clinic, rooftop…). Each is a tile grid plus **named slots** ("counter", "back door", "booth 2").
+- **Map layouts:** fourteen layouts, one per kind of place (bar, apartment, alley, street, square, office, warehouse, shop, subway, car park, clinic, rooftop, park, other), in `engine/prefabs.ts`. Each is a 20 by 14 grid written as text, with marked tiles for fixtures (where notable things go), standing spots (where people go), doors and the party's entry point. A test checks every layout is the right size and fully walkable.
+- **District hubs:** each of the six districts has one authored public place that can always be reached from the city map.
 - **Templates:** NPC stat blocks by tier and role, enemy archetypes, items, weapons.
 - **Companions:** four authored records with personality, limits, approval triggers, a knack or speciality, and a personal quest.
 - **Story spine:** Act 1 as a set of beats, each with a trigger, what must become true, and what it unlocks. The GM is told the next few beats, not the whole plot.
 - **Faction clocks:** each faction plan is a countdown that ticks with game time and player interference (`WLD-4`).
 
-**Generated locations** (`EXP-5`): the GM calls `create_location` with a prefab
-id, a name, and occupants assigned to slot names. It never handles coordinates.
-The result is stored like any authored location.
+**Generated locations** (`EXP-5`): the GM calls `create_location` with a kind,
+a name and a few notable things. The engine picks the layout for that kind
+(mirrored half the time for variety), puts the things on fixtures and gives the
+new exit a door. The GM never handles coordinates. The resolved layout is
+stored in the save, so later changes to the layouts cannot break old games.
+
+**Positions and movement:** everyone in a location has a tile. Walking is
+handled by the engine alone (shortest path, eight directions, no cutting
+corners, no stopping on doorways or on other people) and never calls the AI.
+Choosing an action on a person or thing first walks the character to within
+two tiles of it, which is close enough to talk across a bar. Each turn the GM
+is told who and what the character is standing next to.
 
 ## 7. The game master
 
@@ -299,8 +307,8 @@ schema; ids must exist; magnitudes are enums or bounded by level.
 | `request_check` | Ask for a skill check | Difficulty from the ladder; skill must exist |
 | `offer_choices` | Suggested actions for the UI | 2–4 items, short |
 | `create_npc` | Add a person | Stats from a template tier, not free numbers |
-| `create_location` | Add a place | Prefab id plus slot assignments |
-| `move_actor` | Place someone at a named slot | Slot must exist and be reachable |
+| `create_location` | Add a place | Kind must be known; the engine lays it out |
+| `set_actor_location` | Move someone to a place, here, or away | The engine picks their standing spot |
 | `travel` | Move the party to a known location | Costs clock time |
 | `give_item` / `take_item` | Inventory changes | Item from the catalogue, or a custom "story item" with no stats |
 | `change_money` | Pay or receive | Capped per transaction by level tier |
@@ -385,7 +393,7 @@ Designed at 1440 × 900.
 ├───────────────────────────────────────┬────────────────────────┤
 │                                       │ Story                  │
 │                                       │ ┌────────────────────┐ │
-│            Map stage (PixiJS)         │ │ Persuasion 17 vs 15│ │
+│            Map stage (SVG)            │ │ Persuasion 17 vs 15│ │
 │            about 60% width            │ │ Success            │ │
 │                                       │ └────────────────────┘ │
 │                                       │ Short narration… More  │
@@ -441,7 +449,7 @@ GitHub Pages. Triggered by pushes to `main`. The game is then at
 |---|---|---|
 | 0 | Project skeleton, CI and Pages, key entry, one streamed GM reply | The published page answers a typed message using a real key |
 | 1 | Engine core (attributes, skills, checks, seeded dice), character creation, one location as text, GM turn loop with `request_check`, dice UI, story panel, saves, spend meter, scripted GM | One scene is playable end to end; cost per turn is measured and recorded here |
-| 2 | PixiJS stage, prefabs and slots, click-to-move, context menu, several locations, city map, clock | You can walk, inspect and travel using the mouse only |
+| 2 | Map stage, layouts, click-to-move, context menu, district hubs, city map, day and night | You can walk, inspect and travel using the mouse only |
 | 3 | Combat: grid, turn order, actions, cover, conditions, abilities, enemy AI, morale, improvised actions, defeat scenes | A fight can be won, lost, fled or talked down |
 | 4 | Companions: party control, approval, interjections, recruiting, home base | A three-companion party plays through scenes and fights |
 | 5 | Facts and recall, journal, quests, chapters, faction clocks, heat, generated locations, level-up, shops | A long session stays consistent across chapter breaks |

@@ -1,52 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { GRADE_LABELS } from '../engine/checks'
-import { ATTITUDE_LABELS } from '../engine/rules'
-import { formatClock, partyMembers, presentActors } from '../engine/state'
-import type { Actor, CheckPreview, CheckResult, GameState, LogBlock } from '../engine/types'
+import { formatClock, partyMembers } from '../engine/state'
+import type { CheckPreview, CheckResult, GameState, LogBlock } from '../engine/types'
 import { formatUsd } from '../gm/pricing'
 import { useShownGame, useStore } from '../store/store'
 import { Dialog, Folded, Token, signed } from './common'
+import { CityMap } from './CityMap'
 import { InventoryDrawer, JournalDrawer, SavesDrawer, SettingsDrawer, SheetDrawer } from './Panels'
-
-// --- Context menu ------------------------------------------------------------
-
-interface MenuItem {
-  label: string
-  run: () => void
-}
-
-interface MenuState {
-  x: number
-  y: number
-  title: string
-  sub: string
-  items: MenuItem[]
-}
-
-function ContextMenu(props: { menu: MenuState; onClose: () => void }) {
-  const { menu, onClose } = props
-  useEffect(() => {
-    const close = () => onClose()
-    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && onClose()
-    window.addEventListener('mousedown', close)
-    window.addEventListener('keydown', onKey)
-    return () => {
-      window.removeEventListener('mousedown', close)
-      window.removeEventListener('keydown', onKey)
-    }
-  }, [onClose])
-  const left = Math.min(menu.x, window.innerWidth - 280)
-  const top = Math.min(menu.y, window.innerHeight - 60 - menu.items.length * 36)
-  return (
-    <div className="context-menu" style={{ left, top }} onMouseDown={(event) => event.stopPropagation()} role="menu">
-      <div className="title">{menu.title}</div>
-      {menu.sub && <div className="sub">{menu.sub}</div>}
-      {menu.items.map((item) => (
-        <button key={item.label} role="menuitem" onClick={() => { onClose(); item.run() }}>{item.label}</button>
-      ))}
-    </div>
-  )
-}
+import { ScenePanel } from './ScenePanel'
 
 // --- Top bar -------------------------------------------------------------------
 
@@ -66,6 +27,7 @@ function TopBar(props: { game: GameState }) {
         {game.demo ? 'Demo · free' : <>Session <b>{formatUsd(sessionUsd)}</b> of {formatUsd(limit)}</>}
       </div>
       <nav>
+        <button onClick={() => openModal('map')}>City map</button>
         <button onClick={() => openModal('sheet')}>Character</button>
         <button onClick={() => openModal('inventory')}>Inventory</button>
         <button onClick={() => openModal('journal')}>Journal</button>
@@ -73,106 +35,6 @@ function TopBar(props: { game: GameState }) {
         <button onClick={() => openModal('settings')}>Settings</button>
       </nav>
     </div>
-  )
-}
-
-// --- Scene panel ---------------------------------------------------------------
-
-function ScenePanel(props: { game: GameState; locked: boolean; onSay: (prefix: string) => void }) {
-  const { game, locked, onSay } = props
-  const act = useStore((state) => state.act)
-  const travelTo = useStore((state) => state.travelTo)
-  const [menu, setMenu] = useState<MenuState | null>(null)
-  const here = game.locations[game.currentLocationId]
-  const people = presentActors(game)
-
-  function open(event: React.MouseEvent, title: string, sub: string, items: MenuItem[]) {
-    event.preventDefault()
-    if (locked) return
-    setMenu({ x: event.clientX, y: event.clientY, title, sub, items })
-  }
-
-  const personMenu = (actor: Actor): MenuItem[] => [
-    { label: 'Talk', run: () => void act(`I talk to ${actor.name}.`) },
-    { label: 'Examine', run: () => void act(`I take a careful look at ${actor.name}.`) },
-    { label: 'Steal from', run: () => void act(`I try to lift something from ${actor.name} without being noticed.`) },
-    { label: 'Attack', run: () => void act(`I attack ${actor.name}.`) },
-    { label: 'Something else…', run: () => onSay(`To ${actor.name}: `) },
-  ]
-  const thingMenu = (name: string): MenuItem[] => [
-    { label: 'Examine', run: () => void act(`I examine the ${name.toLowerCase()}.`) },
-    { label: 'Use', run: () => void act(`I use the ${name.toLowerCase()}.`) },
-    { label: 'Take', run: () => void act(`I try to take the ${name.toLowerCase()}.`) },
-    { label: 'Something else…', run: () => onSay(`With the ${name.toLowerCase()}: `) },
-  ]
-  const exitMenu = (id: string, name: string): MenuItem[] => [
-    { label: 'Go there', run: () => void travelTo(id) },
-    { label: 'Look first', run: () => void act(`Before going, I look towards ${name} and check who and what is there.`) },
-  ]
-
-  return (
-    <section className="scene" aria-label="Scene">
-      <div className="where">{here.district}</div>
-      <h1>{here.name}</h1>
-      <p className="desc"><Folded text={here.description} limit={45} lead={32} /></p>
-
-      <h2>People here</h2>
-      <div className="tokens">
-        {people.length === 0 && <span className="muted">Nobody else is here.</span>}
-        {people.map((actor) => (
-          <button
-            key={actor.id}
-            className="token-card"
-            disabled={locked}
-            onClick={(event) => open(event, actor.name, `${actor.role} · ${ATTITUDE_LABELS[actor.attitude]}`, personMenu(actor))}
-            onContextMenu={(event) => open(event, actor.name, `${actor.role} · ${ATTITUDE_LABELS[actor.attitude]}`, personMenu(actor))}
-          >
-            <Token name={actor.name} attitude={actor.attitude} />
-            <span className="name">{actor.name}</span>
-            <span className="role">{actor.role}</span>
-          </button>
-        ))}
-      </div>
-
-      {here.objects.length > 0 && (
-        <>
-          <h2>Things here</h2>
-          <div className="tokens">
-            {here.objects.map((object) => (
-              <button
-                key={object.id}
-                className="thing"
-                disabled={locked}
-                onClick={(event) => open(event, object.name, object.description, thingMenu(object.name))}
-                onContextMenu={(event) => open(event, object.name, object.description, thingMenu(object.name))}
-              >
-                <div className="name">{object.name}</div>
-                <div className="hint">{object.description}</div>
-              </button>
-            ))}
-          </div>
-        </>
-      )}
-
-      <h2>Ways out</h2>
-      <div className="tokens">
-        {here.exits.map((id) => {
-          const place = game.locations[id]
-          return (
-            <button
-              key={id}
-              className="exit"
-              disabled={locked}
-              onClick={(event) => open(event, place.name, place.visited ? place.district : `${place.district} · not visited yet`, exitMenu(id, place.name))}
-              onContextMenu={(event) => open(event, place.name, place.district, exitMenu(id, place.name))}
-            >
-              <span className="arrow">→</span> {place.name}
-            </button>
-          )
-        })}
-      </div>
-      {menu && <ContextMenu menu={menu} onClose={() => setMenu(null)} />}
-    </section>
   )
 }
 
@@ -410,6 +272,7 @@ export function GameScreen() {
   const game = useShownGame()
   const modal = useStore((state) => state.modal)
   const openModal = useStore((state) => state.openModal)
+  const travelTo = useStore((state) => state.travelTo)
   const busy = useStore((state) => state.busy)
   const error = useStore((state) => state.error)
   const limitHit = useStore((state) => state.limitHit)
@@ -446,6 +309,14 @@ export function GameScreen() {
       {modal === 'journal' && <JournalDrawer game={game} onClose={() => openModal(null)} />}
       {modal === 'saves' && <SavesDrawer onClose={() => openModal(null)} inGame />}
       {modal === 'settings' && <SettingsDrawer onClose={() => openModal(null)} />}
+      {modal === 'map' && (
+        <CityMap
+          game={game}
+          locked={locked}
+          onClose={() => openModal(null)}
+          onTravel={(id) => { openModal(null); void travelTo(id) }}
+        />
+      )}
 
       {limitHit && (
         <Dialog title="Session spending limit reached">

@@ -1,6 +1,7 @@
 import { SETTING_BIBLE } from '../content/setting'
 import { ATTITUDE_LABELS, ATTRIBUTES, ATTRIBUTE_NAMES, KNACKS, SKILLS, TALENTS } from '../engine/rules'
-import { formatClock, partyMembers, presentActors } from '../engine/state'
+import { standingNear } from '../engine/map'
+import { formatClock, knownPlaces, partyMembers, presentActors } from '../engine/state'
 import type { Actor, GameState } from '../engine/types'
 
 export interface StyleSettings {
@@ -35,7 +36,8 @@ Reading a result: success gives the player what they were after. Critical succes
 
 - Refer to people, places and things by the ids shown in square brackets in <scene_state>.
 - Anything that should still be true later must go through a tool. Create a person with create_npc as soon as they matter enough to be spoken to or rolled against. Use give_item and take_item for possessions, change_money for cash, apply_effect for injuries and healing, set_attitude when someone's opinion of the party really shifts, record_fact for promises, debts, secrets and deaths, update_quest for goals the player takes on, advance_time when something takes a while.
-- When the party goes somewhere, call travel. If the place does not exist yet, call create_location first and travel on your next step.
+- When the party goes somewhere, call travel. If the place does not exist yet, call create_location first and travel on your next step. Every district has one hub the party can always travel to. The kind you give a new place decides the map the player sees, so pick the closest match.
+- The player sees a top-down map of the current location and walks their character around it freely. The engine decides where everyone and everything stands; you never deal with positions. <scene_state> says who and what the party is standing next to. Treat anyone else in the location as across the room: they may overhear, notice or walk over, as fits.
 - If a tool returns an error, the change did not happen. Adjust and carry on; never narrate a refused change as real.
 - You cannot roll dice, state numbers the engine has not given you, or describe the outcome of a check before its result arrives.
 - Using a knack costs strain (spend_strain) and usually needs a check with skill "knack".
@@ -129,6 +131,9 @@ export function buildSceneState(state: GameState, style: StyleSettings): string 
     if (member.conditions.length) bits.push(member.conditions.join(', '))
     lines.push(`- ${bits.join(' · ')}`)
   }
+  const near = standingNear(state, state.playerId)
+  const nearNames = [...near.actors.map((actor) => `[${actor.id}] ${actor.name}`), ...near.objects.map((object) => object.name)]
+  lines.push(`Standing next to: ${nearNames.join(', ') || 'nobody and nothing in particular'}.`)
   lines.push(`Money: $${state.party.money}.`)
   const items = state.party.inventory.map((item) => (item.quantity > 1 ? `${item.name} ×${item.quantity}` : item.name))
   lines.push(`Carrying: ${items.join(', ') || 'nothing of note'}.`)
@@ -144,11 +149,9 @@ export function buildSceneState(state: GameState, style: StyleSettings): string 
   }
   lines.push('', 'Exits:')
   for (const id of here.exits) lines.push(`- [${id}] ${state.locations[id].name}`)
-  const elsewhere = Object.values(state.locations).filter(
-    (location) => location.visited && location.id !== here.id && !here.exits.includes(location.id),
-  )
+  const elsewhere = knownPlaces(state).filter((location) => location.id !== here.id && !here.exits.includes(location.id))
   if (elsewhere.length) {
-    lines.push(`Other places visited: ${elsewhere.map((location) => `[${location.id}] ${location.name}`).join(', ')}.`)
+    lines.push(`Other places the party can travel to: ${elsewhere.map((location) => `[${location.id}] ${location.name} (${location.district})`).join(', ')}.`)
   }
   const active = Object.values(state.quests).filter((quest) => quest.status === 'active')
   if (active.length) {

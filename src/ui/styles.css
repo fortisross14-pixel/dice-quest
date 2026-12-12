@@ -100,16 +100,89 @@ label.field > span { display: block; font-size: 12px; color: var(--muted); margi
 .main { display: grid; grid-template-columns: 60fr 40fr; min-height: 0; }
 
 .scene {
-  min-height: 0; overflow: auto; padding: 26px 32px; border-right: 1px solid var(--line);
-  background:
-    linear-gradient(rgba(18, 20, 26, .9), rgba(18, 20, 26, .9)),
-    repeating-linear-gradient(0deg, #2a2f3d 0 1px, transparent 1px 48px),
-    repeating-linear-gradient(90deg, #2a2f3d 0 1px, transparent 1px 48px);
+  min-height: 0; min-width: 0; display: flex; flex-direction: column; border-right: 1px solid var(--line);
+  background: #0e1015;
 }
-.scene h1 { font: 600 38px/1.1 var(--serif); }
-.scene .where { color: var(--accent); font-size: 13px; letter-spacing: .1em; text-transform: uppercase; margin-bottom: 6px; }
-.scene .desc { font: 17px/1.5 var(--serif); color: #cfc9bb; max-width: 720px; margin-top: 10px; }
-.scene h2 { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 28px 0 12px; font-weight: 600; }
+.scene-head { display: grid; grid-template-columns: auto 1fr; gap: 28px; align-items: end; padding: 14px 24px 12px; border-bottom: 1px solid var(--line); background: var(--bg); }
+.scene h1 { font: 600 28px/1.1 var(--serif); white-space: nowrap; }
+.scene .where { color: var(--accent); font-size: 12px; letter-spacing: .1em; text-transform: uppercase; margin-bottom: 4px; }
+.scene .where span { color: var(--muted); }
+.scene .desc { font: 15px/1.4 var(--serif); color: #bdb7a9; }
+.stage-wrap { flex: 1; min-height: 0; display: flex; padding: 6px 10px; }
+.scene-foot { display: flex; justify-content: space-between; gap: 16px; padding: 7px 24px 9px; font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); background: var(--bg); }
+
+/* The map. One unit is one tile; colours come from the theme of the place. */
+.stage { flex: 1; min-width: 0; min-height: 0; width: 100%; height: 100%; user-select: none; --floor: #262a33; --grid: #1e2129; --wall: #3b4252; --wall-face: #1b1e27; --furniture: #4a5266; }
+.stage.warm { --floor: #2e2720; --grid: #251f19; --wall: #54463a; --wall-face: #231c16; --furniture: #6b5236; }
+.stage.outdoor { --floor: #2f343e; --grid: #272b34; --wall: #40465a; --wall-face: #1d2029; --furniture: #505769; }
+.stage .tiles.night { filter: brightness(.72) saturate(.85); }
+.stage .t-floor { fill: var(--floor); stroke: var(--grid); stroke-width: .03; }
+.stage .t-wall { fill: var(--wall); }
+.stage .t-wall-face { fill: var(--wall-face); }
+.stage .t-road { fill: #1a1c23; }
+.stage .t-kerb { fill: #4a5060; }
+.stage .t-lane { fill: #6d6a52; }
+.stage .t-grass { fill: #1d3226; }
+.stage .t-water { fill: #15304a; }
+.stage .t-counter { fill: var(--furniture); }
+.stage .t-block { fill: var(--furniture); stroke: rgba(0, 0, 0, .35); stroke-width: .04; }
+.stage .t-block.dull { opacity: .55; }
+.stage .t-pillar { fill: #4b5263; stroke: #1a1d24; stroke-width: .05; }
+.stage .t-tree { fill: #2c5a3c; stroke: #17301f; stroke-width: .05; }
+.stage .t-hit { fill: transparent; }
+.stage .t-hit.walk { cursor: pointer; }
+.stage .t-hit.walk:hover { fill: rgba(224, 168, 74, .1); }
+.stage .path { pointer-events: none; }
+.stage .path circle { fill: var(--accent); opacity: .7; }
+.stage .path circle.end { fill: none; stroke: var(--accent); stroke-width: .05; stroke-dasharray: .14 .1; opacity: .9; }
+.stage .map-label { font-family: var(--sans); font-weight: 600; fill: #d9d4c7; stroke: #0b0c10; stroke-width: .11; paint-order: stroke; stroke-linejoin: round; pointer-events: none; }
+.stage .map-label.door { fill: var(--accent); }
+.stage .glyph { font-family: var(--serif); font-weight: 600; fill: var(--text); pointer-events: none; }
+.stage [role='button'] { cursor: pointer; outline: none; }
+.stage [role='button'].locked { cursor: default; }
+.stage .thing-mark rect { fill: #2a3040; stroke: #6f7a94; stroke-width: .05; transition: stroke .12s, fill .12s; }
+.stage .thing-mark .glyph { fill: #aab3c8; }
+.stage .thing-mark:not(.locked):hover rect, .stage .thing-mark:focus-visible rect { stroke: var(--accent); fill: #353c50; }
+.stage .door-mark rect { fill: rgba(224, 168, 74, .16); stroke: var(--accent); stroke-width: .06; transition: fill .12s; }
+.stage .door-mark path { fill: var(--accent); }
+.stage .door-mark:not(.locked):hover rect, .stage .door-mark:focus-visible rect { fill: rgba(224, 168, 74, .4); }
+.stage .tok { transition: transform 85ms linear; }
+.stage .tok circle { fill: #2b3040; stroke: #8d94a6; stroke-width: .08; transition: stroke-width .12s; }
+.stage .tok:not(.locked):hover circle, .stage .tok:focus-visible circle { stroke-width: .13; }
+.stage .tok.att--2 circle { stroke: var(--bad); }
+.stage .tok.att--1 circle { stroke: #d9a066; }
+.stage .tok.att-0 circle { stroke: #8d94a6; }
+.stage .tok.att-1 circle { stroke: var(--good); }
+.stage .tok.att-2 circle { stroke: #9ad8f0; }
+.stage .tok.party circle { fill: #3a3018; stroke: var(--accent); }
+.stage .tok.party circle.halo { fill: none; stroke: var(--accent); stroke-width: .03; opacity: .55; }
+
+/* The city map. */
+.citymap { width: 1080px; max-width: calc(100% - 48px); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.citymap > header { display: flex; align-items: baseline; gap: 16px; padding: 16px 22px; border-bottom: 1px solid var(--line); }
+.citymap > header h2 { font: 600 24px var(--serif); }
+.citymap > header button { margin-left: auto; }
+.citymap-body { display: grid; grid-template-columns: 640px 1fr; }
+.citymap svg { display: block; width: 640px; height: 440px; }
+.citymap .sea { fill: #101c2b; }
+.citymap .land { fill: #171a22; }
+.citymap .pier { stroke: #4b5263; stroke-width: 4; }
+.citymap .pier-end { fill: #4b5263; }
+.citymap .tram { fill: none; stroke: #3a4152; stroke-width: 2; stroke-dasharray: 6 5; pointer-events: none; }
+.citymap .sea-label { font: italic 14px var(--serif); fill: #4f6a88; letter-spacing: .2em; }
+.citymap .district { cursor: pointer; outline: none; }
+.citymap .district polygon { fill: #212530; stroke: #0e1015; stroke-width: 4; transition: fill .12s; }
+.citymap .district:hover polygon, .citymap .district:focus-visible polygon { fill: #2b3040; }
+.citymap .district.selected polygon { fill: #3a3018; }
+.citymap .district .name { font: 600 19px var(--serif); fill: var(--text); pointer-events: none; }
+.citymap .district .count { font: 12.5px var(--sans); fill: var(--muted); pointer-events: none; }
+.citymap .district.current .count { fill: var(--accent); font-weight: 600; }
+.citymap-side { padding: 20px 22px; display: flex; flex-direction: column; gap: 16px; border-left: 1px solid var(--line); }
+.citymap-side h3 { font: 600 22px var(--serif); margin: 0 0 4px; }
+.citymap .places { display: flex; flex-direction: column; gap: 8px; flex: 1; }
+.citymap .place { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; }
+.citymap .place .name { font: 600 16px var(--serif); }
+.citymap .place .kind { text-transform: capitalize; }
 .tokens { display: flex; flex-wrap: wrap; gap: 14px; }
 .token-card {
   width: 168px; padding: 14px 10px 12px; text-align: center; background: var(--panel); border-radius: 12px;

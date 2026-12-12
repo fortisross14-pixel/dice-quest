@@ -3,6 +3,11 @@ import type { AttributeId, ConditionId, DifficultyId, KnackId, SkillId, TalentId
 export type ActorId = string
 export type LocationId = string
 
+export interface Point {
+  x: number
+  y: number
+}
+
 export interface RngState {
   seed: number
 }
@@ -35,6 +40,8 @@ export interface Actor {
   attitude: number
   /** null means "not on stage": left, elsewhere, unknown. */
   locationId: LocationId | null
+  /** Their tile on the map of that location. */
+  pos: Point | null
   met: boolean
 }
 
@@ -42,6 +49,15 @@ export interface SceneObject {
   id: string
   name: string
   description: string
+  /** Its tile on the map. */
+  pos: Point | null
+}
+
+export interface LocationMap {
+  /** The tile layout, one string per row. See engine/prefabs.ts for the legend. */
+  rows: string[]
+  /** The door tile of each way out. */
+  exits: Record<LocationId, Point>
 }
 
 export interface Location {
@@ -54,6 +70,9 @@ export interface Location {
   objects: SceneObject[]
   visited: boolean
   generated: boolean
+  /** A district's main public place: reachable from anywhere on the city map. */
+  hub: boolean
+  map: LocationMap
 }
 
 export interface Quest {
@@ -178,4 +197,4 @@ export interface GameState {
   spend: SpendLedger
 }
 
-export const SAVE_VERSION = 1
+export const SAVE_VERSION = 2

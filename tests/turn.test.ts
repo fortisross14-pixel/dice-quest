@@ -221,6 +221,32 @@ describe('demo script', () => {
     expect(JSON.stringify(state.log.at(-1))).toContain('end of the demo')
   })
 
+  it('keeps its place when the player wanders off and comes back', async () => {
+    const backend = new ScriptedBackend(demoScript)
+    let state = (await runTurn(newGame(), begin, backend)).state
+    // Leaving first: an arrival line, then a polite nudge back, and no check yet.
+    state = (await runTurn(state, { kind: 'travel', locationId: 'loc_tallow_street' }, backend)).state
+    expect(JSON.stringify(state.log.at(-1))).toContain('look around Tallow Street')
+    const outside = await runTurn(state, act('I look for trouble'), backend)
+    expect(outside.ui.rolls).toHaveLength(0)
+    expect(JSON.stringify(outside.state.log.at(-1))).toContain('waiting behind the bar')
+    // Back in the bar, the first thing the player does still starts the scene.
+    state = (await runTurn(outside.state, { kind: 'travel', locationId: 'loc_stopped_clock' }, backend)).state
+    const inside = await runTurn(state, act('Ask Mara what was left for you'), backend)
+    expect(inside.ui.rolls).toHaveLength(1)
+  })
+
+  it('tells the game master who the player is standing next to', async () => {
+    const { script, requests } = sequence([{ text: 'Hello.' }])
+    const state = newGame()
+    const mara = state.actors.npc_mara_voss
+    state.actors.pc.pos = { x: mara.pos!.x, y: mara.pos!.y + 2 }
+    await runTurn(state, act('I say hello'), new ScriptedBackend(script))
+    const sent = JSON.stringify(requests[0].messages.at(-1))
+    expect(sent).toContain('Standing next to: [npc_mara_voss] Mara Voss')
+    expect(sent).toContain('[loc_gate_nine] Gate Nine (Saltmarsh Flats)')
+  })
+
   it('proposes a legal character', async () => {
     const { sheet } = await proposeCharacter(new ScriptedBackend(demoScript), 'A locksmith who works nights.')
     expect(validateSheet(sheet)).toEqual([])
