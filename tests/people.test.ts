@@ -49,7 +49,7 @@ describe('getting to know people', () => {
     const teacher = Object.values(state.actors).find((actor) => actor.persona?.gossip.some((entry) => entry.about === driver.id && entry.reveals === 'treacherous'))!
     state = beside(beside(state, driver.id), teacher.id)
     state = await turn(state, say(driver.id))
-    state = await turn(state, say(teacher.id))
+    state = await turn(state, say(teacher.id, { about: driver.id }))
     const persona = state.actors[driver.id].persona!
     expect(persona.hearsay![0].from).toBe(teacher.id)
     expect(persona.known!.traits).toContain('treacherous')

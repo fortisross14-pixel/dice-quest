@@ -475,6 +475,15 @@ Pale Lamps, with more colour.
   - Saves: a save from a newer version is refused with a message instead of half-loaded.
   - RPG: `tests/balance.test.ts` prints hits-to-kill. Capable toughs had a level 2's health (21) and took 8 punches; they now have a level 1's health (14, about 6 punches or 4 stabs). Players go down after 4 to 6 punches, and in about 2 shots.
 
+## 8c. Talking, people, shops and effects
+
+- **Talk is slower to open up.** Asking a name gets the name (and their one-line introduction). News comes when asked ("anything going on?"); gossip when asked about someone ("what do you know about Marlon?", also offered as a suggestion once you have talked to both), and otherwise only now and then from someone who has talked to you twice and likes you, more often from open or gossipy people. Work offers wait until you are acquainted.
+- **Talking to someone** puts a "Talking to …" chip in the input: what you type goes to them. Walking more than three tiles away, or leaving, ends it; there is nothing to exit. On a phone the keyboard does not open by itself, and tapping the map puts it away.
+- **People.** A People screen in the menu (P): everyone you have met, one row each, people here first. A row opens their page; so does a face in the story, an effect naming them, or "Their page" on their menu. Back returns to where the page was opened from: the list, the story or the map.
+- **Shops are at stands.** No shop button: a stand (noodle counter, coffee cart, market stall, a shop's till, a café's coffee machine, a diner's grill) offers "Buy…" and "Steal something (risky)"; where there is no stand (a bar), the staff at work sell. Buildings sell by their kind (`TYPE_SHOPS`). Stealing is easy unwatched and hard in front of someone; caught, the watcher's friendship and business fall, and a tough one may start a fight.
+- **Effects.** Every turn ends with a strip of what changed, worked out by comparing before and after (`play/effects.ts`): money, things gained or lost, health out of fights, friendship, business and romance with each person, heat and experience.
+- **Phone camera.** The close-up is always centred on whoever moves. Two fingers drag the view to look around and pinch to zoom; a button brings it back to you, and moving does too. On a phone the place's name moves into the top bar and the scene header goes, leaving more room for the map.
+
 ## 8. Interface
 
 Designed at 1440 × 900, inside the artifact frame on claude.ai.

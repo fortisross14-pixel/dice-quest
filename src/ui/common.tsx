@@ -63,7 +63,7 @@ export function useModalFocus(ref: React.RefObject<HTMLElement | null>, onClose:
   }, [])
 }
 
-export function Drawer(props: { title: string; onClose: () => void; children: ReactNode }) {
+export function Drawer(props: { title: string; onClose: () => void; children: ReactNode; onBack?: () => void; backLabel?: string }) {
   const ref = useRef<HTMLElement>(null)
   const close = useRef(props.onClose)
   close.current = props.onClose
@@ -72,6 +72,7 @@ export function Drawer(props: { title: string; onClose: () => void; children: Re
     <div className="overlay" onMouseDown={(event) => event.target === event.currentTarget && props.onClose()}>
       <aside className="drawer panel" role="dialog" aria-modal="true" aria-label={props.title} ref={ref}>
         <header>
+          {props.onBack && <button className="back-button" onClick={props.onBack}><Icon name="back" size={18} /> {props.backLabel ?? 'Back'}</button>}
           <h2>{props.title}</h2>
           <button className="icon-button" onClick={props.onClose} aria-label="Close" title="Close (Esc)"><Icon name="close" /></button>
         </header>

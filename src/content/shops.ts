@@ -8,9 +8,18 @@ export interface ShopItem {
   heal?: number
 }
 
-export const SHOPS: Record<string, { name: string; items: ShopItem[] }> = {
+export interface Shop {
+  name: string
+  /** The thing you buy at: a counter, cart or stall, matched by its name. With none, staff sell. */
+  stand?: RegExp
+  items: ShopItem[]
+}
+
+/** Shops of the base world's places. */
+export const SHOPS: Record<string, Shop> = {
   loc_tallow_street: {
     name: 'Noodle counter',
+    stand: /noodle/i,
     items: [
       { name: 'Bowl of noodles', price: 8, description: 'Hot, salty and filling.', heal: 3 },
       { name: 'Umbrella', price: 12, description: 'Black, cheap, will last a week.' },
@@ -25,6 +34,7 @@ export const SHOPS: Record<string, { name: string; items: ShopItem[] }> = {
   },
   loc_stair_market: {
     name: 'Market stalls',
+    stand: /stall|market/i,
     items: [
       { name: 'Burner phone', price: 30, description: 'Prepaid, no questions.' },
       { name: 'Kitchen knife', price: 25, description: 'Sharp enough to matter in a fight.' },
@@ -35,11 +45,57 @@ export const SHOPS: Record<string, { name: string; items: ShopItem[] }> = {
   },
   loc_clocktower_square: {
     name: 'Coffee cart',
+    stand: /coffee cart/i,
     items: [{ name: 'Coffee', price: 4, description: 'Strong enough to stand a spoon in.', heal: 1 }],
   },
   loc_neon_mile: {
     name: 'Skewer cart',
+    stand: /skewer/i,
     items: [{ name: 'Chilli skewers', price: 7, description: 'Charcoal, chilli and grease.', heal: 2 }],
+  },
+}
+
+/** Shops in the city's buildings, by kind of building (content/city.ts). */
+export const TYPE_SHOPS: Record<string, Shop> = {
+  cafe: {
+    name: 'Café counter', stand: /coffee machine|cake/i,
+    items: [
+      { name: 'Coffee', price: 4, description: 'Hot and strong.', heal: 1 },
+      { name: 'Slice of cake', price: 5, description: 'The last-but-one slice.', heal: 1 },
+    ],
+  },
+  diner: {
+    name: 'Diner', stand: /grill|menu/i,
+    items: [
+      { name: 'Burger and chips', price: 9, description: 'Greasy and perfect.', heal: 3 },
+      { name: 'Mug of tea', price: 2, description: 'Stewed. Two sugars whether you like it or not.', heal: 1 },
+    ],
+  },
+  grocer: {
+    name: 'Corner shop', stand: /till|fridge/i,
+    items: [
+      { name: 'Sandwich', price: 5, description: 'Cheese and pickle, squashed.', heal: 2 },
+      { name: 'Umbrella', price: 12, description: 'Black, cheap, will last a week.' },
+      { name: 'Torch', price: 10, description: 'Batteries included, mostly.' },
+    ],
+  },
+  pharmacy: {
+    name: 'Pharmacy', stand: /counter/i,
+    items: [
+      { name: 'Painkillers', price: 8, description: 'Takes the edge off a beating.', heal: 2 },
+      { name: 'First-aid kit', price: 40, description: 'Use it to patch up 6 health.' },
+    ],
+  },
+  bar: {
+    name: 'Bar',
+    items: [
+      { name: 'Pint of beer', price: 5, description: 'Cold, flat, welcome.', heal: 1 },
+      { name: 'Whisky', price: 6, description: 'Takes the edge off.', heal: 1 },
+    ],
+  },
+  club: {
+    name: 'Club bar', stand: /bar counter/i,
+    items: [{ name: 'Cocktail', price: 12, description: 'Blue, sweet and mostly ice.', heal: 1 }],
   },
 }
 

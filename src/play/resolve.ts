@@ -18,7 +18,7 @@ import { DISMISS_LINE, JOIN_LINES, REFUSE_LINES } from '../content/companions'
 import { handleRequest } from './requests'
 import { accuse, attend } from './storylines'
 import { workShift } from './work'
-import { arrest, buy, factionShift, jot, maybePoliceStop, runFromPolice, talkToPolice } from './world'
+import { arrest, buy, factionShift, jot, maybePoliceStop, runFromPolice, sellersHere, stealFromStand, talkToPolice } from './world'
 import { raiseHeat } from '../engine/world'
 import { isPartyTurn } from '../engine/combat'
 
@@ -413,6 +413,7 @@ async function act(play: Play, actorId: string, intent: ActionIntent): Promise<v
       return
     }
     case 'steal': {
+      if (!person && thing && sellersHere(state).standId === thing.id) return stealFromStand(play, actorId, thing.name)
       if (!person) return play.system('Steal from whom? Name someone who is here.')
       return steal(play, actorId, intent, person)
     }

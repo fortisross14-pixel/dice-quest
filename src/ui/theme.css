@@ -436,3 +436,66 @@ label.field > span, .section h3, .card h3, .dossier h4, .fact span {
 @media (max-width: 760px) {
   .citymap .district .name { font-size: 13px; letter-spacing: .03em; }
 }
+
+/* People: a list, then one person's page with a way back. */
+.people-rows { display: flex; flex-direction: column; gap: 6px; }
+.person-row { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 8px 12px 8px 8px; background: rgba(255, 255, 255, .04); border-color: #263158; box-shadow: none; }
+.person-row:hover:not(:disabled) { background: rgba(255, 191, 71, .08); }
+.person-row b { display: block; font: 700 16px var(--display); letter-spacing: .03em; }
+.person-row .sub { display: block; font-size: 12.5px; color: var(--muted); font-weight: 500; }
+.person-row .chevron { transform: rotate(180deg); color: var(--muted); }
+.mini-meters { width: 56px; height: 6px; border-radius: 3px; background: #070b18; overflow: hidden; flex: none; }
+.mini-meters i { display: block; height: 100%; background: var(--accent); }
+.back-button { display: flex; align-items: center; gap: 4px; padding: 6px 12px 6px 8px; margin-right: 8px; font-size: 14px; }
+.drawer > header { gap: 8px; }
+.drawer > header h2 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.face-button { padding: 0; border: none; background: none; box-shadow: none; border-radius: 50%; flex: none; min-height: 0; }
+.face-button:hover:not(:disabled) { background: none; filter: brightness(1.15); }
+.face-button:active:not(:disabled) { transform: scale(.94); box-shadow: none; }
+
+/* What a turn changed. */
+.effects { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 2px; }
+.effect { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; padding: 3px 10px 3px 8px; border-radius: 999px; border: 1px solid #2b3866; background: #141c36; color: var(--text); box-shadow: none; min-height: 0; animation: effect-in .35s cubic-bezier(.34, 1.56, .64, 1) both; }
+.effect.good { color: var(--good); border-color: rgba(87, 214, 141, .45); background: rgba(87, 214, 141, .1); }
+.effect.bad { color: var(--bad); border-color: rgba(255, 107, 94, .45); background: rgba(255, 107, 94, .1); }
+button.effect:hover:not(:disabled) { border-color: var(--accent); }
+.effect:nth-child(2) { animation-delay: .06s; } .effect:nth-child(3) { animation-delay: .12s; } .effect:nth-child(4) { animation-delay: .18s; }
+@keyframes effect-in { 0% { transform: scale(.6); opacity: 0; } 100% { transform: none; opacity: 1; } }
+
+/* The shop sheet. */
+.shop-sheet { width: min(440px, calc(100vw - 24px)); overflow: hidden; display: flex; flex-direction: column; }
+.shop-sheet > header { display: flex; align-items: center; gap: 10px; padding: 12px 14px 12px 18px; border-bottom: 1px solid var(--line); background: linear-gradient(180deg, rgba(255, 191, 71, .10), transparent); }
+.shop-sheet h2 { flex: 1; font: 700 22px var(--display); letter-spacing: .04em; text-transform: uppercase; }
+.shop-sheet .pill { display: flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; background: #0d1430; border: 1px solid #2b3866; color: var(--accent); font: 700 15px var(--display); }
+.shop-items { display: flex; flex-direction: column; gap: 8px; padding: 14px; max-height: 60vh; overflow: auto; }
+.shop-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, .04); border: 1px solid #263158; }
+.shop-item b { display: block; font: 700 17px var(--display); letter-spacing: .03em; }
+.shop-item span { display: block; font-size: 13px; color: var(--muted); }
+.shop-item button { min-width: 72px; font: 700 17px var(--display); }
+@media (max-width: 760px) {
+  .overlay.center:has(.shop-sheet) { align-items: flex-end; }
+  .shop-sheet { width: 100%; border-radius: 18px 18px 0 0; padding-bottom: env(safe-area-inset-bottom); }
+}
+
+/* Who you are talking to, in the input. */
+.say { position: relative; flex-wrap: wrap; }
+.talking-to { position: absolute; left: 22px; top: 2px; z-index: 1; display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; font-size: 12px; border-radius: 999px; min-height: 0; background: #2a2412; border-color: rgba(255, 191, 71, .5); color: var(--accent); box-shadow: none; }
+.talking-to span { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.say:has(.talking-to) textarea { padding-top: 24px; }
+@media (max-width: 760px) { .talking-to { left: 14px; top: 0; } }
+
+/* Phones: one bar on top. The place name lives in it, and the scene header goes. */
+.narrow-inline { display: none; }
+@media (max-width: 760px) {
+  .narrow-inline { display: inline; }
+  .topbar .place { display: flex; flex: 1; min-width: 0; }
+  .topbar .place b { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .topbar .place span { font-size: 9.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .topbar .pill.time { flex: none; }
+  .scene-head { display: none; }
+  .main { grid-template-rows: minmax(260px, 55%) minmax(0, 1fr); }
+}
+
+/* The phone's close-up map: two-finger gestures belong to the game, not the page. */
+.stage-box.close-up { touch-action: none; }
+.map-recentre { position: absolute; top: 56px; right: 8px; z-index: 2; width: 40px; height: 40px; padding: 0; display: grid; place-items: center; border-radius: 12px; }

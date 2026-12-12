@@ -110,7 +110,7 @@ describe('the friendly criminal, the warning and the choice', () => {
     // Someone who knows him warns you.
     const warner = Object.values(state.actors).find((actor) => actor.persona?.gossip.some((entry) => entry.about === crook.id))!
     state = bring(state, warner.id)
-    state = await turn(state, intent({ kind: 'say', to: warner.id, tone: 'chat', line: 'Hello' }))
+    state = await turn(state, intent({ kind: 'say', to: warner.id, tone: 'ask', line: `What do you know about ${crook.name}?`, about: crook.id }))
     expect(state.actors[crook.id].persona!.secretKnown).toBe(true)
     expect(state.facts.some((fact) => fact.text.includes(crook.name))).toBe(true)
 

@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import type { ShopItem } from '../content/shops'
+import { Icon } from './icons'
 import { ATTITUDE_LABELS } from '../engine/rules'
 import { DisplayName, refName } from '../engine/people'
-import { shopHere } from '../play/world'
+import { sellersHere, shopHere } from '../play/world'
 import { currentFighter, hitChance } from '../engine/combat'
 import type { Actor, GameState, SceneObject } from '../engine/types'
 import { useStore } from '../store/store'
 import { travelMinutes } from './CityMap'
-import { Folded } from './common'
+import { Folded, useModalFocus } from './common'
 import { Stage, isNight, type ScreenPoint } from './Stage'
 import { formatDuration } from '../engine/state'
 import { OUTDOOR_KINDS } from '../engine/prefabs'
@@ -49,8 +51,40 @@ function ContextMenu(props: { menu: MenuState; onClose: () => void }) {
   )
 }
 
+/** What a stand or a shopkeeper sells: a sheet with prices, bought with one tap. */
+function ShopSheet(props: { title: string; items: ShopItem[]; money: number; locked: boolean; onBuy: (name: string) => void; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const close = useRef(props.onClose)
+  close.current = props.onClose
+  useModalFocus(ref, () => close.current())
+  return (
+    <div className="overlay center" onMouseDown={(event) => event.target === event.currentTarget && props.onClose()}>
+      <div className="shop-sheet panel" role="dialog" aria-label={props.title} ref={ref} data-testid="shop">
+        <header>
+          <h2>{props.title}</h2>
+          <span className="pill money"><Icon name="coin" size={16} /> ${props.money}</span>
+          <button className="icon-button" aria-label="Close" onClick={props.onClose}><Icon name="close" /></button>
+        </header>
+        <div className="shop-items">
+          {props.items.map((item) => (
+            <div key={item.name} className="shop-item">
+              <div className="grow">
+                <b>{item.name}</b>
+                <span>{item.description}{item.heal ? ` · +${item.heal} health` : ''}</span>
+              </div>
+              <button className="primary" disabled={props.locked || props.money < item.price} onClick={() => props.onBuy(item.name)} aria-label={`Buy ${item.name} for $${item.price}`}>
+                ${item.price}
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 /** The left side of the game: where you are, and the map you walk around on. */
-export function ScenePanel(props: { game: GameState; locked: boolean; onSay: (prefix: string) => void }) {
+export function ScenePanel(props: { game: GameState; locked: boolean; onSay: (prefix: string, targetId?: string, label?: string) => void }) {
   const { game, locked, onSay } = props
   const doIntent = useStore((state) => state.doIntent)
   const combatAct = useStore((state) => state.combatAct)
@@ -58,8 +92,10 @@ export function ScenePanel(props: { game: GameState; locked: boolean; onSay: (pr
   const travelTo = useStore((state) => state.travelTo)
   const approach = useStore((state) => state.approach)
   const openModal = useStore((state) => state.openModal)
+  const openPerson = useStore((state) => state.openPerson)
   const [menu, setMenu] = useState<MenuState | null>(null)
-  const [shopOpen, setShopOpen] = useState(false)
+  const [shopOpen, setShopOpen] = useState<string | null>(null)
+  const sellers = sellersHere(game)
   const shop = shopHere(game)
   const here = game.locations[game.currentLocationId]
   const night = isNight(game.clock.minute)
@@ -83,29 +119,37 @@ export function ScenePanel(props: { game: GameState; locked: boolean; onSay: (pr
       const chance = hitChance(game, fighter && game.party.memberIds.includes(fighter.id) ? fighter : game.actors[game.playerId], actor)
       open(at, title, `${sub} · health ${actor.hp}/${actor.maxHp}`, [
         { label: `Attack · ${chance}% to hit`, run: () => void combatAct({ type: 'attack', target: actor.id }) },
-        { label: 'Talk them down…', run: () => onSay(`To ${refName(actor)}: `) },
+        { label: 'Talk them down…', run: () => onSay(`To ${refName(actor)}: `, actor.id, refName(actor)) },
         { label: 'Examine', run: () => void doIntent({ kind: 'action', verb: 'examine', target: actor.id }, `Look at ${refName(actor)}`) },
       ])
       return
     }
     const name = refName(actor)
+    const sells = sellers.staffIds.includes(actor.id) && shop.length > 0
     open(at, title, sub, [
+      ...(sells ? [{ label: 'Buy…', run: () => setShopOpen(`${DisplayName(actor)} sells`) }] : []),
       ...(actor.known === false ? [{ label: 'Ask their name', run: near(actor, () => void doIntent({ kind: 'say', to: actor.id, tone: 'ask', line: 'What\'s your name?', asksName: true }, `Ask ${name} their name`)) }] : []),
-      { label: 'Talk', run: near(actor, () => void doIntent({ kind: 'say', to: actor.id, tone: 'chat', line: '' }, `Talk to ${name}`)) },
+      { label: 'Talk', run: near(actor, () => { onSay(`To ${name}: `, actor.id, name); void doIntent({ kind: 'say', to: actor.id, tone: 'chat', line: '' }, `Talk to ${name}`) }) },
       { label: 'Examine', run: () => void doIntent({ kind: 'action', verb: 'examine', target: actor.id }, `Look at ${name}`) },
       { label: 'Steal from', run: near(actor, () => void doIntent({ kind: 'action', verb: 'steal', target: actor.id }, `Steal from ${name}`)) },
       { label: 'Attack', run: near(actor, () => void doIntent({ kind: 'action', verb: 'attack', target: actor.id }, `Attack ${name}`)) },
-      { label: 'Something else…', run: near(actor, () => onSay(`To ${name}: `)) },
+      { label: 'Something else…', run: near(actor, () => onSay(`To ${name}: `, actor.id, name)) },
+      ...(actor.persona ? [{ label: actor.known === false ? 'What you know so far' : 'Their page', run: () => openPerson(actor.id, 'scene') }] : []),
     ])
   }
 
   function onThing(at: ScreenPoint, object: SceneObject) {
     const name = object.name.toLowerCase()
+    const stand = sellers.standId === object.id && shop.length > 0 && !game.combat
     open(at, object.name, object.description, [
+      ...(stand ? [
+        { label: 'Buy…', run: near(object, () => setShopOpen(object.name)) },
+        { label: 'Steal something (risky)', run: near(object, () => void doIntent({ kind: 'action', verb: 'steal', target: object.id }, `Steal from the ${name}`)) },
+      ] : []),
       { label: 'Examine', run: () => void doIntent({ kind: 'action', verb: 'examine', target: object.id }, `Look at the ${name}`) },
       { label: 'Search', run: near(object, () => void doIntent({ kind: 'action', verb: 'search', target: object.id }, `Search the ${name}`)) },
       { label: 'Take', run: near(object, () => void doIntent({ kind: 'action', verb: 'take', target: object.id }, `Take the ${name}`)) },
-      { label: 'Something else…', run: near(object, () => onSay(`With the ${name}: `)) },
+      { label: 'Something else…', run: near(object, () => onSay(`With the ${name}: `, object.id, `the ${name}`)) },
     ])
   }
 
@@ -145,23 +189,16 @@ export function ScenePanel(props: { game: GameState; locked: boolean; onSay: (pr
           <h1>{here.name}</h1>
         </div>
         <p className="desc"><Folded text={here.description} limit={30} lead={22} /></p>
-        {shop.length > 0 && !game.combat && (
-          <button className="shop-button" disabled={locked} onClick={() => setShopOpen(!shopOpen)}>{shopOpen ? 'Close shop' : 'Buy something'}</button>
-        )}
       </header>
       {shopOpen && shop.length > 0 && (
-        <div className="shop" data-testid="shop">
-          {shop.map((item) => (
-            <button
-              key={item.name}
-              disabled={locked || game.party.money < item.price}
-              title={item.description}
-              onClick={() => { setShopOpen(false); void doIntent({ kind: 'action', verb: 'buy', item: item.name }, `Buy the ${item.name.toLowerCase()}`) }}
-            >
-              {item.name} <b>${item.price}</b>
-            </button>
-          ))}
-        </div>
+        <ShopSheet
+          title={shopOpen}
+          items={shop}
+          money={game.party.money}
+          locked={locked}
+          onBuy={(name) => { setShopOpen(null); void doIntent({ kind: 'action', verb: 'buy', item: name }, `Buy the ${name.toLowerCase()}`) }}
+          onClose={() => setShopOpen(null)}
+        />
       )}
       <div className="stage-wrap">
         <Stage

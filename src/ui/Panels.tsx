@@ -3,7 +3,7 @@ import {
   ATTRIBUTES, ATTRIBUTE_NAMES, KNACKS, SKILLS, SKILL_IDS, TALENTS, TALENT_IDS, proficiencyBonus,
 } from '../engine/rules'
 import { partyMembers } from '../engine/state'
-import { PeoplePage, StorylinesPage } from './People'
+import { PeopleList, StorylinesPage } from './People'
 import { FACTIONS } from '../content/factions'
 import { FACTION_IDS } from '../engine/types'
 import { heatLabel, nextLevelXp } from '../engine/world'
@@ -186,7 +186,7 @@ export function JournalDrawer(props: { game: GameState; onClose: () => void }) {
           ))}
         </div>
       )}
-      {tab === 'people' && <PeoplePage game={game} />}
+      {tab === 'people' && <PeopleList game={game} />}
       {tab === 'storylines' && <StorylinesPage game={game} />}
       {tab === 'world' && (
         <div className="stack">

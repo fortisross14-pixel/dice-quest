@@ -127,6 +127,15 @@ export function suggestChoices(state: GameState): Choice[] {
   if (joiner && choices.length < 3) {
     choices.push({ label: `Ask ${DisplayName(joiner)} to join you`, intent: { kind: 'action', verb: 'recruit', target: joiner.id } })
   }
+  // Someone here knows something about a person you have been talking to: ask them.
+  for (const person of presentActors(state)) {
+    if (person.known === false || (person.persona?.talks ?? 0) < 1 || choices.length >= 4) continue
+    const entry = person.persona?.gossip.find((item) => !item.told && (state.actors[item.about]?.persona?.talks ?? 0) > 0 && state.actors[item.about]?.known !== false)
+    if (!entry) continue
+    const subject = state.actors[entry.about]
+    choices.push({ label: `Ask ${person.name.split(' ')[0]} about ${subject.name.split(' ')[0]}`, intent: { kind: 'say', to: person.id, tone: 'ask', line: `What do you know about ${subject.name}?`, about: subject.id } })
+    break
+  }
   const talker = presentActors(state).find((actor) => actor.known !== false && Object.values(state.storylines ?? {}).some((story) => !story.known && story.status === 'active' && story.knownBy.includes(actor.id)))
   if (talker && choices.length < 4) {
     choices.push({ label: `Ask ${refName(talker)} what's going on in town`, intent: { kind: 'say', to: talker.id, tone: 'ask', line: 'Anything going on around here?', topic: 'news' } })

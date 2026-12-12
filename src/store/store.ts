@@ -27,7 +27,10 @@ import {
 import { loadSettings, storeSettings, type Settings } from './settings'
 
 export type Screen = 'title' | 'create' | 'game'
-export type Modal = null | 'sheet' | 'inventory' | 'journal' | 'settings' | 'saves' | 'map' | 'agenda'
+export type Modal = null | 'sheet' | 'inventory' | 'journal' | 'settings' | 'saves' | 'map' | 'agenda' | 'people' | 'person'
+
+/** Where a person's page was opened from, so Back goes there. */
+export type PersonFrom = 'chat' | 'scene' | 'list'
 
 /** Whether typed lines go to Claude: checking at start-up, on, off (not available / switched off), or paused after a usage limit. */
 export type AiStatus = 'checking' | 'on' | 'off' | 'paused'
@@ -80,6 +83,11 @@ interface Store {
   approach(target: Point): void
   go(screen: Screen): void
   openModal(modal: Modal): void
+  /** The person whose page is open, and where it was opened from. */
+  personView: { id: string; from: PersonFrom } | null
+  openPerson(id: string, from: PersonFrom): void
+  /** Back from a person's page: to the people list, or to the game. */
+  closePerson(): void
   updateSettings(patch: Partial<Settings>): void
   retryAi(): void
   startCreation(): void
@@ -272,6 +280,7 @@ export const useStore = create<Store>((set, get) => {
   return {
     screen: 'title',
     modal: null,
+    personView: null,
     settings: loadSettings(),
     ai: 'checking',
     aiNote: '',
@@ -300,6 +309,8 @@ export const useStore = create<Store>((set, get) => {
 
     go: (screen) => set({ screen }),
     openModal: (modal) => set({ modal }),
+    openPerson: (id, from) => set({ modal: 'person', personView: { id, from } }),
+    closePerson: () => set((state) => ({ modal: state.personView?.from === 'list' ? 'people' : null, personView: null })),
 
     updateSettings(patch) {
       const settings = { ...get().settings, ...patch }

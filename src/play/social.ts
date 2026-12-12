@@ -1,6 +1,7 @@
 // The town's people: getting to know them, what they say about each other,
 // the gigs some of them offer and when, and people coming and going.
 
+import { nextFloat } from '../engine/rng'
 import { DISLIKES, LEAVE_LINE, LIKES } from '../content/companions'
 import { formatWhen, isPast, nextSlot, now, sameSlot, type When } from '../engine/calendar'
 import { placeActor } from '../engine/map'
@@ -35,7 +36,6 @@ export function offerReady(state: GameState, offer: Offer): boolean {
 
 // --- Relationships, shown as they move ---------------------------------------------
 
-const METER_NAMES: Record<keyof Relations, string> = { personal: 'Personal', business: 'Business', romantic: 'Romantic' }
 
 /** Moves a meter and shows it as a chip. */
 export function relShift(play: Play, actorId: string, kind: keyof Relations, delta: number, quiet = false): number {
@@ -43,10 +43,8 @@ export function relShift(play: Play, actorId: string, kind: keyof Relations, del
   play.update((draft) => {
     moved = changeRel(draft.actors[actorId], kind, delta)
   })
-  if (moved && !quiet) {
-    const actor = play.state.actors[actorId]
-    play.log({ kind: 'chips', chips: [{ tone: moved > 0 ? 'good' : 'bad', text: `${DisplayName(actor)} · ${METER_NAMES[kind]} ${moved > 0 ? '+' : ''}${moved}` }] })
-  }
+  // Shown in the turn's effects strip (play/effects.ts), quiet or not.
+  void quiet
   return moved
 }
 
@@ -108,9 +106,23 @@ export function afterTalk(play: Play, personId: string, options: { topic?: Topic
     }
   }
 
+  // People do not tell a stranger their life story. Asking a name gets a name;
+  // news and gossip come when asked for, or now and then from someone who
+  // already knows and likes you; work comes up once you are acquainted.
   if (!options.hostile && person.attitude >= -1) {
-    const told = options.topic === 'news' ? tellNews(play, personId, true) : gossip(play, personId, options.about) || tellNews(play, personId, false)
-    if (!told && !pitchJob(play, play.state.actors[personId])) pitch(play, personId)
+    let told = false
+    if (options.topic === 'news') told = tellNews(play, personId, true)
+    else if (options.about) told = gossip(play, personId, options.about)
+    else if (options.topic !== 'name' && persona.talks >= 2) {
+      const warm = relOf(person).personal >= 50
+      const chatty = persona.profile?.social === 'open' || persona.profile?.traits.includes('gossip')
+      let roll = 1
+      play.update((draft) => {
+        roll = nextFloat(draft.rng)
+      })
+      if (roll < (warm ? 0.3 : 0.1) + (chatty ? 0.25 : 0)) told = gossip(play, personId) || tellNews(play, personId, false)
+    }
+    if (!told && options.topic !== 'name' && persona.talks >= 1 && !pitchJob(play, play.state.actors[personId])) pitch(play, personId)
   }
 
   play.update((draft) => {

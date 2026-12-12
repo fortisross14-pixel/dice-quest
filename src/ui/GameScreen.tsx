@@ -15,6 +15,7 @@ import { Icon, type IconName } from './icons'
 import { CityMap } from './CityMap'
 import { InventoryDrawer, JournalDrawer, SavesDrawer, SettingsDrawer, SheetDrawer } from './Panels'
 import { ScenePanel } from './ScenePanel'
+import { PeopleDrawer, PersonDrawer } from './People'
 
 /** True on a phone-sized screen (the layout switch in theme.css). */
 function useNarrow(): boolean {
@@ -32,9 +33,10 @@ function useNarrow(): boolean {
 
 // --- Top bar -------------------------------------------------------------------
 
-const MENU: { modal: 'map' | 'sheet' | 'inventory' | 'agenda' | 'journal' | 'saves' | 'settings'; label: string; icon: IconName; key: string }[] = [
+const MENU: { modal: 'map' | 'sheet' | 'inventory' | 'agenda' | 'journal' | 'saves' | 'settings' | 'people'; label: string; icon: IconName; key: string }[] = [
   { modal: 'map', label: 'City map', icon: 'map', key: 'M' },
   { modal: 'sheet', label: 'Character', icon: 'person', key: 'C' },
+  { modal: 'people', label: 'People', icon: 'people', key: 'P' },
   { modal: 'inventory', label: 'Inventory', icon: 'bag', key: 'I' },
   { modal: 'agenda', label: 'Agenda', icon: 'calendar', key: 'A' },
   { modal: 'journal', label: 'Journal', icon: 'book', key: 'J' },
@@ -55,7 +57,7 @@ function TopBar(props: { game: GameState }) {
     <div className="topbar">
       <div className="brand"><Icon name="spark" size={18} /> Dice <span>Quest</span></div>
       <div className="place"><b>{here.name}</b><span>{here.district}</span></div>
-      <div className="pill time" title={formatClock(game.clock)}><Icon name="clock" size={16} /><b>{clockLabel(game)}</b> <span className="hide-narrow">{formatTime(game.clock.minute)} · day {game.clock.day}</span></div>
+      <div className="pill time" title={formatClock(game.clock)}><Icon name="clock" size={16} /><b className="hide-narrow">{clockLabel(game)}</b> <span className="hide-narrow">{formatTime(game.clock.minute)} · day {game.clock.day}</span><b className="narrow-inline">{clockLabel(game).slice(0, 3)} {formatTime(game.clock.minute)}</b></div>
       <div className="pill money" title="Money"><Icon name="coin" size={16} /><b>${game.party.money}</b></div>
       {/* On a phone the party bar moves up here: health at a glance. */}
       <button className="pill hp only-narrow" onClick={() => openModal('sheet')} title="Health" aria-label={`Health ${player.hp} of ${player.maxHp}`}>
@@ -230,6 +232,7 @@ function PendingRollCard() {
 function Block(props: { block: LogBlock }) {
   const { block } = props
   const game = useStore((state) => state.game)
+  const openPerson = useStore((state) => state.openPerson)
   const actors = game?.actors ?? {}
   switch (block.kind) {
     case 'player':
@@ -244,7 +247,13 @@ function Block(props: { block: LogBlock }) {
       const speaker = block.speakerId ? actors[block.speakerId] : undefined
       return (
         <div className="block speech">
-          <Token name={block.speaker.startsWith('A ') || block.speaker.startsWith('An ') ? '?' : block.speaker} actor={speaker} small />
+          {speaker?.persona ? (
+            <button className="face-button" onClick={() => openPerson(speaker.id, 'chat')} aria-label={`About ${block.speaker}`} title="Who is this?">
+              <Token name={block.speaker.startsWith('A ') || block.speaker.startsWith('An ') ? '?' : block.speaker} actor={speaker} small />
+            </button>
+          ) : (
+            <Token name={block.speaker.startsWith('A ') || block.speaker.startsWith('An ') ? '?' : block.speaker} actor={speaker} small />
+          )}
           <div className="bubble">
             <span className="speaker">{block.speaker}</span>
             <Folded text={block.text} limit={70} lead={50} />
@@ -252,6 +261,16 @@ function Block(props: { block: LogBlock }) {
         </div>
       )
     }
+    case 'effects':
+      return (
+        <div className="effects" aria-label="What changed">
+          {block.effects.map((effect, index) => (
+            effect.actorId && actors[effect.actorId]
+              ? <button key={index} className={`effect ${effect.tone}`} onClick={() => openPerson(effect.actorId!, 'chat')}><Icon name={effect.icon} size={15} />{effect.text}</button>
+              : <span key={index} className={`effect ${effect.tone}`}><Icon name={effect.icon} size={15} />{effect.text}</span>
+          ))}
+        </div>
+      )
     case 'chips':
       return (
         <div className="chips">
@@ -329,8 +348,8 @@ function StoryPanel(props: { game: GameState }) {
 
 // --- Action bar ----------------------------------------------------------------
 
-function ActionBar(props: { game: GameState; locked: boolean; text: string; setText: (text: string) => void; inputRef: React.RefObject<HTMLTextAreaElement | null> }) {
-  const { game, locked, text, setText, inputRef } = props
+function ActionBar(props: { game: GameState; locked: boolean; text: string; setText: (text: string) => void; inputRef: React.RefObject<HTMLTextAreaElement | null>; talkingTo: { prefix: string; label: string } | null; endTalk: () => void }) {
+  const { game, locked, text, setText, inputRef, talkingTo, endTalk } = props
   const act = useStore((state) => state.act)
   const choose = useStore((state) => state.choose)
   const reading = useStore((state) => state.status !== null && state.pendingRoll === null)
@@ -342,7 +361,9 @@ function ActionBar(props: { game: GameState; locked: boolean; text: string; setT
 
   function send() {
     if (locked || !text.trim()) return
-    void act(text)
+    // A line that names someone else is sent as written.
+    const addressed = talkingTo && !/^(to|with) /i.test(text.trim()) ? `${talkingTo.prefix}${text}` : text
+    void act(addressed)
     setText('')
   }
 
@@ -376,10 +397,15 @@ function ActionBar(props: { game: GameState; locked: boolean; text: string; setT
       </div>
       )}
       <div className="say">
+        {talkingTo && (
+          <button className="talking-to" onClick={endTalk} title="Stop talking to them" aria-label={`Talking to ${talkingTo.label}. Stop`}>
+            <Icon name="chat" size={15} /><span>{talkingTo.label}</span><Icon name="close" size={14} />
+          </button>
+        )}
         <textarea
           ref={inputRef}
           aria-label="What do you do?"
-          placeholder={narrow ? (game.combat ? 'What do you do in the fight?' : 'What do you do?') : game.combat ? 'In a fight: "throw the chair at him", "tell them to back off"… or use the map.' : ai === 'on' ? 'Do or ask anything… "Kick that guy\'s ass!", "Is the bartender lying?" Then press Enter.' : 'Type what you do: "what\'s your name?", "anything going on?", "buy noodles", "go to the Stopped Clock".'}
+          placeholder={talkingTo ? `Say something to ${talkingTo.label}…` : narrow ? (game.combat ? 'What do you do in the fight?' : 'What do you do?') : game.combat ? 'In a fight: "throw the chair at him", "tell them to back off"… or use the map.' : ai === 'on' ? 'Do or ask anything… "Kick that guy\'s ass!", "Is the bartender lying?" Then press Enter.' : 'Type what you do: "what\'s your name?", "anything going on?", "buy noodles", "go to the Stopped Clock".'}
           value={text}
           disabled={!started}
           onChange={(event) => setText(event.target.value)}
@@ -482,13 +508,35 @@ export function GameScreen() {
     return () => window.removeEventListener('keydown', onKey)
   }, [openModal])
 
+  // Who typed lines go to: set by Talk or "Something else…", shown as a chip in
+  // the input, and ended by walking away or leaving, so there is nothing to exit.
+  const [talkingTo, setTalkingTo] = useState<{ id: string; prefix: string; label: string } | null>(null)
+  function say(prefix: string, targetId?: string, label?: string) {
+    if (targetId) {
+      setTalkingTo({ id: targetId, prefix, label: label ?? prefix.replace(/^(To|With) /, '').replace(/: $/, '') })
+      setText('')
+    } else {
+      setText(prefix)
+    }
+    // On a phone the keyboard would cover the map: only focus the box on a big screen.
+    if (!window.matchMedia?.('(max-width: 760px)').matches) inputRef.current?.focus()
+  }
+  const target = talkingTo && game ? game.actors[talkingTo.id] ?? null : null
+  const targetObject = talkingTo && game && !target ? game.locations[game.currentLocationId].objects.find((object) => object.id === talkingTo.id) ?? null : null
+  const player = game ? game.actors[game.playerId] : null
+  const targetPos = target?.pos ?? targetObject?.pos ?? null
+  const gap = targetPos && player?.pos ? Math.max(Math.abs(targetPos.x - player.pos.x), Math.abs(targetPos.y - player.pos.y)) : 0
+  // The party may still be walking over when the talk starts: only walking away again ends it.
+  const reached = useRef(false)
+  if (!talkingTo) reached.current = false
+  else if (gap <= 3) reached.current = true
+  const stillNear = !!talkingTo && !!game && (target ? target.locationId === game.currentLocationId : !!targetObject) && (!reached.current || gap <= 3)
+  useEffect(() => {
+    if (talkingTo && !stillNear) setTalkingTo(null)
+  }, [talkingTo, stillNear])
   if (!game) return null
   const locked = busy || error !== null || game.log.length === 0
 
-  function say(prefix: string) {
-    setText(prefix)
-    inputRef.current?.focus()
-  }
 
   return (
     <div className="game">
@@ -497,7 +545,7 @@ export function GameScreen() {
         <ScenePanel game={game} locked={locked} onSay={say} />
         <StoryPanel game={game} />
       </div>
-      <ActionBar game={game} locked={locked} text={text} setText={setText} inputRef={inputRef} />
+      <ActionBar game={game} locked={locked} text={text} setText={setText} inputRef={inputRef} talkingTo={stillNear ? talkingTo : null} endTalk={() => setTalkingTo(null)} />
 
       {modal === 'sheet' && <SheetDrawer game={game} onClose={() => openModal(null)} />}
       {modal === 'inventory' && <InventoryDrawer game={game} onClose={() => openModal(null)} />}
@@ -505,6 +553,8 @@ export function GameScreen() {
       {modal === 'agenda' && <AgendaDrawer game={game} onClose={() => openModal(null)} />}
       {modal === 'saves' && <SavesDrawer onClose={() => openModal(null)} inGame />}
       {modal === 'settings' && <SettingsDrawer onClose={() => openModal(null)} />}
+      {modal === 'people' && <PeopleDrawer game={game} onClose={() => openModal(null)} />}
+      {modal === 'person' && <PersonDrawer game={game} />}
       {modal === 'map' && (
         <CityMap
           game={game}

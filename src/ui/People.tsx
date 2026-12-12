@@ -1,15 +1,16 @@
-import { useState } from 'react'
+import { Icon } from './icons'
+import { useStore } from '../store/store'
 import { shortWhen } from '../engine/calendar'
 import { approvalLabel, approvalOf } from '../engine/party'
 import { DisplayName, ageText, relOf } from '../engine/people'
 import { ATTITUDE_LABELS } from '../engine/rules'
 import type { Actor, GameState, Relations } from '../engine/types'
-import { Token } from './common'
+import { Drawer, Token } from './common'
 
 const METERS: { key: keyof Relations; label: string }[] = [
-  { key: 'personal', label: 'Personal' },
+  { key: 'personal', label: 'Friendship' },
   { key: 'business', label: 'Business' },
-  { key: 'romantic', label: 'Romantic' },
+  { key: 'romantic', label: 'Romance' },
 ]
 
 function Meter(props: { label: string; value: number }) {
@@ -98,26 +99,58 @@ function Dossier(props: { game: GameState; actor: Actor }) {
 }
 
 /** The journal's people page: everyone met, and a file on whoever is picked. */
-export function PeoplePage(props: { game: GameState }) {
+/** Everyone you have met, one row each; a row opens their page. */
+export function PeopleList(props: { game: GameState }) {
   const { game } = props
+  const openPerson = useStore((state) => state.openPerson)
   const people = Object.values(game.actors)
     .filter((actor) => actor.kind !== 'player' && actor.met && !/^(Dock guard|Second guard|Officer )/.test(actor.name))
-    .sort((a, b) => relOf(b).personal - relOf(a).personal)
-  const [picked, setPicked] = useState<string | null>(people[0]?.id ?? null)
-  const actor = picked ? game.actors[picked] : undefined
+    .sort((a, b) => Number(b.locationId === game.currentLocationId) - Number(a.locationId === game.currentLocationId) || relOf(b).personal - relOf(a).personal)
   if (people.length === 0) return <div className="muted">Nobody yet. Talk to people to get to know them.</div>
   return (
-    <div className="people-page">
-      <div className="people-list">
-        {people.map((person) => (
-          <button key={person.id} className={person.id === picked ? 'on' : ''} onClick={() => setPicked(person.id)}>
+    <div className="people-rows" role="list">
+      {people.map((person) => {
+        const rel = relOf(person)
+        const job = person.persona?.known?.job && person.persona.profile ? person.persona.profile.job : person.known === false ? 'Name unknown' : person.role
+        return (
+          <button key={person.id} role="listitem" className="person-row" onClick={() => openPerson(person.id, 'list')}>
             <Token name={person.known === false ? '?' : person.name} attitude={person.attitude} actor={person} small />
-            <span>{DisplayName(person)}</span>
+            <span className="grow">
+              <b>{DisplayName(person)}</b>
+              <span className="sub">{job}{person.locationId === game.currentLocationId ? ' · here' : ''}</span>
+            </span>
+            <span className="mini-meters" aria-label={`Friendship ${Math.round(rel.personal)}`}>
+              <i style={{ width: `${rel.personal}%` }} />
+            </span>
+            <Icon name="back" size={16} className="chevron" />
           </button>
-        ))}
-      </div>
-      {actor && <Dossier game={game} actor={actor} />}
+        )
+      })}
     </div>
+  )
+}
+
+/** The people list as its own screen. */
+export function PeopleDrawer(props: { game: GameState; onClose: () => void }) {
+  return (
+    <Drawer title="People" onClose={props.onClose}>
+      <PeopleList game={props.game} />
+    </Drawer>
+  )
+}
+
+/** One person's page, with a way back to where it was opened. */
+export function PersonDrawer(props: { game: GameState }) {
+  const view = useStore((state) => state.personView)
+  const closePerson = useStore((state) => state.closePerson)
+  const openModal = useStore((state) => state.openModal)
+  const actor = view ? props.game.actors[view.id] : undefined
+  if (!view || !actor) return null
+  const backLabel = view.from === 'list' ? 'People' : view.from === 'chat' ? 'Story' : 'Map'
+  return (
+    <Drawer title={DisplayName(actor)} onClose={() => { closePerson(); openModal(null) }} onBack={closePerson} backLabel={backLabel}>
+      <Dossier game={props.game} actor={actor} />
+    </Drawer>
   )
 }
 

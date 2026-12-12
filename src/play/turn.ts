@@ -1,3 +1,4 @@
+import { effectsBetween, snapshot } from './effects'
 import { OPENING } from '../content/setting'
 import type { Intent } from '../engine/intent'
 import { presentActors } from '../engine/state'
@@ -64,6 +65,7 @@ export async function runTurn(state: GameState, input: TurnInput, context: TurnC
   play.update((draft) => {
     draft.choices = []
   })
+  const before = snapshot(state)
 
   if (input.kind === 'begin') {
     if (state.town) {
@@ -111,6 +113,8 @@ export async function runTurn(state: GameState, input: TurnInput, context: TurnC
     }
     play.update((draft) => recoverOvernight(draft))
   }
+  const effects = effectsBetween(before, play.state)
+  if (effects.length) play.log({ kind: 'effects', effects })
   play.update((draft) => {
     draft.choices = draft.combat ? [] : suggestChoices(draft)
     for (const person of presentActors(draft)) person.met = true

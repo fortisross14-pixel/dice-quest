@@ -41,7 +41,9 @@ test('walk around a place, act on a thing, leave by a door', async ({ page }) =>
   // Acting on a thing walks the character over to it first.
   await page.getByRole('button', { name: 'Jukebox', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Something else…' }).click()
-  await expect(page.getByLabel('What do you do?')).toHaveValue('With the jukebox: ')
+  // The input now addresses the jukebox: a chip, not text to delete.
+  await expect(page.getByRole('button', { name: 'Talking to the jukebox. Stop' })).toBeVisible()
+  await expect(page.getByLabel('What do you do?')).toHaveValue('')
   const beside = await player.getAttribute('data-pos')
   expect(distance(beside!, '1,10')).toBeLessThanOrEqual(2)
 

@@ -378,6 +378,17 @@ export type LogBlock =
   | { id: number; kind: 'intent'; text: string }
   /** A person's spoken reply. */
   | { id: number; kind: 'speech'; speaker: string; text: string; speakerId?: string }
+  /** What the turn changed, worked out at its end (play/effects.ts). */
+  | { id: number; kind: 'effects'; effects: EffectItem[] }
+
+/** One change shown after a turn: an icon name (ui/icons.tsx), a tone and a short text. */
+export interface EffectItem {
+  icon: 'coin' | 'bag' | 'heart' | 'person' | 'flame' | 'star'
+  tone: ChipTone
+  text: string
+  /** The person it is about: their name opens their page. */
+  actorId?: string
+}
 
 /** A suggested action the player can click: already interpreted, so it costs no AI request. */
 export interface Choice {

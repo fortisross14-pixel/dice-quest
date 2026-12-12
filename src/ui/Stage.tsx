@@ -242,6 +242,9 @@ export function Stage(props: StageProps) {
   const [boxSize, setBoxSize] = useState({ w: 0, h: 0 })
   const [whole, setWhole] = useState(false)
   const centre = useRef<{ x: number; y: number } | null>(null)
+  const [pan, setPan] = useState({ x: 0, y: 0 })
+  const [zoom, setZoom] = useState(36)
+  const gesture = useRef<{ x: number; y: number; d: number; pan: { x: number; y: number }; zoom: number } | null>(null)
   // Tiles are kept at least this big on screen (touch targets); a smaller box shows a close-up.
   const squashNow = props.threeD ? SQUASH : 1
   const fullW = full.maxX - full.minX
@@ -253,23 +256,46 @@ export function Stage(props: StageProps) {
   const followPos = (followed && shownPos(followed)) ?? player.pos
   let bounds = full
   if (closeUp && followPos) {
-    const tile = 34
-    const width = Math.min(fullW, boxSize.w / tile)
-    const height = Math.min(fullH, boxSize.h / (tile * squashNow))
-    const follow = (current: number | null, target: number, size: number, low: number, high: number) => {
-      let c = current ?? target
-      const dead = Math.max(0.5, size / 2 - 2.5)
-      if (target - c > dead) c = target - dead
-      if (c - target > dead) c = target + dead
-      return Math.min(Math.max(c, low + size / 2), high - size / 2)
-    }
-    const cx = follow(centre.current?.x ?? null, followPos.x + 0.5, width, full.minX, full.maxX)
-    const cy = follow(centre.current?.y ?? null, followPos.y + 0.5, height, full.minY, full.maxY)
+    // Always centred on whoever moves, so the edges of a place are as easy to
+    // reach as its middle. Two fingers drag the view away; pinching zooms.
+    const width = boxSize.w / zoom
+    const height = boxSize.h / (zoom * squashNow)
+    const cx = followPos.x + 0.5 + pan.x
+    const cy = followPos.y + 0.5 + pan.y
     centre.current = { x: cx, y: cy }
     bounds = { minX: cx - width / 2, maxX: cx + width / 2, minY: cy - height / 2, maxY: cy + height / 2 }
   } else {
     centre.current = null
   }
+  const restKey = followed?.pos ? key(followed.pos) : ''
+  useEffect(() => {
+    setPan((value) => (value.x || value.y ? { x: 0, y: 0 } : value))
+  }, [restKey])
+  const panned = closeUp && (Math.abs(pan.x) > 0.3 || Math.abs(pan.y) > 0.3)
+
+  /** Two fingers: drag to look around, pinch to zoom. One finger still taps as usual. */
+  const touch = closeUp ? {
+    onTouchStart(event: React.TouchEvent) {
+      if (event.touches.length !== 2) return
+      const [a, b] = [event.touches[0], event.touches[1]]
+      gesture.current = { x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2, d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), pan, zoom }
+    },
+    onTouchMove(event: React.TouchEvent) {
+      const start = gesture.current
+      if (!start || event.touches.length !== 2) return
+      const [a, b] = [event.touches[0], event.touches[1]]
+      const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)
+      const nextZoom = Math.min(60, Math.max(20, start.zoom * (d / Math.max(1, start.d))))
+      const mx = (a.clientX + b.clientX) / 2
+      const my = (a.clientY + b.clientY) / 2
+      setZoom(nextZoom)
+      setPan({ x: start.pan.x - (mx - start.x) / nextZoom, y: start.pan.y - (my - start.y) / (nextZoom * squashNow) })
+    },
+    onTouchEnd(event: React.TouchEvent) {
+      if (event.touches.length < 2) gesture.current = null
+    },
+  } : {}
+
   const myTurn = !!combat && isPartyTurn(game) && !locked
   const mover = myTurn && combat ? game.actors[combat.order[combat.turn]] : player
   const reach = useMemo(
@@ -396,7 +422,12 @@ export function Stage(props: StageProps) {
   }, [hpKey])
 
   return (
-    <div className={`stage-box${shake ? ` shake-${shake % 2}` : ''}`} ref={boxRef}>
+    <div className={`stage-box${shake ? ` shake-${shake % 2}` : ''}${closeUp ? ' close-up' : ''}`} ref={boxRef} {...touch}>
+    {panned && (
+      <button className="map-recentre" onClick={() => setPan({ x: 0, y: 0 })} aria-label="Back to you" title="Back to you">
+        <Icon name="person" size={18} />
+      </button>
+    )}
     {narrowBox && (
       <button className="map-zoom" onClick={() => setWhole(!whole)} aria-label={whole ? 'Close-up' : 'Whole map'} title={whole ? 'Close-up' : 'Whole map'}>
         <Icon name={whole ? 'expand' : 'shrink'} size={18} />
@@ -453,7 +484,11 @@ export function Stage(props: StageProps) {
               data-tile={key(point)}
               x={x} y={y} width={1} height={1}
               onMouseEnter={() => setHover(point)}
-              onClick={() => canWalkTo(point) && (combat ? void combatAct({ type: 'move', to: point }) : moveTo(point))}
+              onClick={() => {
+                // Walking puts the keyboard away on a phone.
+                ;(document.activeElement as HTMLElement | null)?.blur?.()
+                if (canWalkTo(point)) void (combat ? combatAct({ type: 'move', to: point }) : moveTo(point))
+              }}
             />
           )
         }))}

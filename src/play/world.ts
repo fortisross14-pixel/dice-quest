@@ -2,7 +2,7 @@
 // factions' plans, experience and levels, shops, and the day-by-day journal.
 
 import { FACTIONS, FACTION_PLAN_LENGTH } from '../content/factions'
-import { SHOPS, UNDER_THE_COUNTER, type ShopItem } from '../content/shops'
+import { SHOPS, TYPE_SHOPS, UNDER_THE_COUNTER, type Shop, type ShopItem } from '../content/shops'
 import { placeActor, arriveParty } from '../engine/map'
 import { leaveParty, type PartyEvent } from '../engine/party'
 import { DisplayName, changeRel, learn, noteHistory } from '../engine/people'
@@ -11,6 +11,7 @@ import { advanceClock, buildNpc, markPresentMet, presentActors, uniqueId } from 
 import { FACTION_IDS, type FactionId, type GameState } from '../engine/types'
 import { HEAT_PATROL, districtHeat, gainXp, raiseHeat, shiftFaction } from '../engine/world'
 import type { Play } from './play'
+import { startFight } from './combat'
 import { spec } from './resolve'
 
 // --- The journal ---------------------------------------------------------------
@@ -193,11 +194,61 @@ export function giveXp(play: Play, amount: number): void {
 // --- Shops -----------------------------------------------------------------------
 
 /** What can be bought here, including from a criminal who trusts the party. */
+/** The shop of a place: its own, or its kind of building's. */
+export function shopOf(state: GameState, locationId = state.currentLocationId): Shop | null {
+  const location = state.locations[locationId]
+  return SHOPS[locationId] ?? (location?.building ? TYPE_SHOPS[location.building.type] ?? null : null)
+}
+
+/** Where you buy here: the stand (a counter, cart or stall), or the staff at work. */
+export function sellersHere(state: GameState): { standId: string | null; staffIds: string[] } {
+  const shop = shopOf(state)
+  if (!shop) return { standId: null, staffIds: [] }
+  const here = state.locations[state.currentLocationId]
+  const stand = shop.stand ? here.objects.find((object) => shop.stand!.test(object.name)) : undefined
+  const staffIds = presentActors(state).filter((actor) => actor.persona?.workId === here.id || (here.id === 'loc_stopped_clock' && /owner|bartender/i.test(actor.role))).map((actor) => actor.id)
+  return { standId: stand?.id ?? null, staffIds: stand ? [] : staffIds }
+}
+
+/** Everything on sale here, including what a friendly criminal sells under the counter. */
 export function shopHere(state: GameState): ShopItem[] {
-  const items = [...(SHOPS[state.currentLocationId]?.items ?? [])]
+  const items = [...(shopOf(state)?.items ?? [])]
   const dealer = presentActors(state).find((actor) => actor.persona?.standing === 'criminal' && actor.attitude >= 1)
   if (dealer) items.push(...UNDER_THE_COUNTER)
   return items
+}
+
+/**
+ * Pocketing something from a stand. Easy when nobody is watching; against
+ * whoever is, a hard one. Caught, the owner turns on you, and a tough one fights.
+ */
+export async function stealFromStand(play: Play, actorId: string, standName: string): Promise<void> {
+  const items = (shopOf(play.state)?.items ?? []).filter((item) => item.price <= 50)
+  if (!items.length) return play.system('There is nothing here worth pocketing.')
+  const watchers = presentActors(play.state).filter((actor) => actor.kind === 'npc' && actor.attitude > -2)
+  const watcher = watchers.sort((a, b) => (b.attributes.insight + (b.trained.includes('perception') ? 2 : 0)) - (a.attributes.insight + (a.trained.includes('perception') ? 2 : 0)))[0]
+  const result = await play.check(spec(actorId, 'sleight_of_hand', watcher ? 'hard' : 'easy', `Pocket something from the ${standName.toLowerCase()}${watcher ? ` while ${DisplayName(watcher)} is watching` : ''}`, watcher?.id ?? null))
+  play.note('theft')
+  if (result.success) {
+    const item = items[play.state.nextLogId % items.length]
+    play.narrate(`Nobody sees your hand move. ${item.name}, yours.`)
+    play.tool('give_item', { name: item.name, description: item.description, quantity: 1 })
+    return
+  }
+  if (!watcher) {
+    play.narrate('You fumble it and leave empty-handed, heart going.')
+    return
+  }
+  play.narrate(`${DisplayName(watcher)} catches your wrist. "Put it back."`)
+  play.update((draft) => {
+    changeRel(draft.actors[watcher.id], 'personal', -15)
+    changeRel(draft.actors[watcher.id], 'business', -10)
+  })
+  const tough = watcher.persona?.standing === 'criminal' || watcher.persona?.profile?.traits.includes('violent')
+  if (tough && result.grade === 'critical_failure') {
+    play.narrate(`${DisplayName(watcher)} doesn't wait for an apology.`)
+    startFight(play, [watcher.id], actorId)
+  }
 }
 
 export function buy(play: Play, itemName: string | undefined): void {
