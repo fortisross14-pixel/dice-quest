@@ -71,6 +71,7 @@ export function describeIntent(state: GameState, intent: Intent): string {
           money: `for $${intent.amount ?? 20}`, job: 'for work', favor: 'for a favour', join: 'to join you', hangout: 'to spend time together',
           date: 'out on a date', flirt: '(flirt)', kiss: '(kiss)', invite: 'for an invitation', vote: 'for their vote',
           campaign: 'to join the campaign', info: 'what they know', invest: `to take your money ($${intent.amount ?? 100})`,
+          mediate: 'to let the feud go', donate: `to take $${intent.amount ?? 50} towards the rent`,
         }[intent.request]
         return intent.request === 'flirt' ? `Flirt with · ${name(intent.to)}` : intent.request === 'kiss' ? `Kiss · ${name(intent.to)}` : `Ask ${name(intent.to)} · ${what}`
       }
@@ -221,7 +222,7 @@ async function talk(play: Play, actorId: string, intent: SayIntent): Promise<voi
   }
   if (!skill) {
     // Asking a stranger's name: their own introduction is the answer.
-    const introOnly = topic === 'name' && person.known === false && !!person.persona
+    const introOnly = (topic === 'name' && person.known === false && !!person.persona) || (topic === 'news' && !intent.reply)
     if (!introOnly) play.speech(speaker(), intent.reply || fallbackReply(play.state, person, topic))
     afterTalk(play, person.id, { topic, about: intent.about, hostile: enemy })
     return

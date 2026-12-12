@@ -10,7 +10,7 @@ import type { Play } from './play'
 import { recruit, spec } from './resolve'
 import { askOut, flirt, kiss } from './romance'
 import { history, offerOf, relShift } from './social'
-import { askInvite, canvass, invest, investigate, joinCampaign, tellNews } from './storylines'
+import { askInvite, canvass, donate, invest, investigate, joinCampaign, mediate, tellNews } from './storylines'
 import { takeJob } from './work'
 
 import type { RequestKind } from '../engine/intent'
@@ -91,7 +91,7 @@ export async function handleRequest(play: Play, actorId: string, person: Actor, 
     case 'favor':
     case 'info': {
       if (request.kind === 'info') {
-        const crime = Object.values(play.state.storylines).find((story) => story.kind === 'crime' && story.known && story.status === 'active' && Object.values(story.roles).includes(person.id))
+        const crime = Object.values(play.state.storylines).find((story) => (story.kind === 'crime' || story.kind === 'missing') && story.known && story.status === 'active' && Object.values(story.roles).includes(person.id))
         if (crime) return investigate(play, actorId, person.id)
         tellNews(play, person.id, true)
         return
@@ -129,5 +129,9 @@ export async function handleRequest(play: Play, actorId: string, person: Actor, 
       return joinCampaign(play, person.id)
     case 'invest':
       return invest(play, person.id, String(request.amount ?? ''))
+    case 'mediate':
+      return mediate(play, actorId, person.id)
+    case 'donate':
+      return donate(play, person.id, String(request.amount ?? ''))
   }
 }

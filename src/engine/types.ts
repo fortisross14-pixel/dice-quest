@@ -409,7 +409,7 @@ export interface GameState {
 /** Something happening in town: a wedding, an election, a crime, a deal. */
 export interface Storyline {
   id: string
-  kind: 'wedding' | 'election' | 'crime' | 'business'
+  kind: 'wedding' | 'election' | 'crime' | 'business' | 'feud' | 'missing' | 'eviction' | 'festival'
   title: string
   /** What the party knows, once it has heard. */
   summary: string
@@ -429,6 +429,16 @@ export interface Storyline {
   outcome?: string
   /** The party's own notes on it, shown in the journal. */
   notes: HistoryNote[]
+  /** Which of the town's possible storylines this is. */
+  template?: string
+  /** Its words, filled in with names when it began. */
+  text?: { inside: string; outside: string; good: string; bad: string; attend?: string }
+  /** For a vote on an issue: what each side stands for. */
+  sides?: [string, string]
+  /** For a search: what is lost, when it is not a person. */
+  thing?: string
+  /** For a bet or a venture: the chance it pays off. */
+  odds?: number
 }
 
 export const SAVE_VERSION = 6

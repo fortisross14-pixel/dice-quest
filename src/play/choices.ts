@@ -67,7 +67,7 @@ export function suggestChoices(state: GameState): Choice[] {
     if (!story.known || story.status !== 'active') continue
     const here = (id?: string) => (id ? state.actors[id]?.locationId === state.currentLocationId : false)
     if (story.placeId === state.currentLocationId && sameSlot(now(state), story)) {
-      choices.push({ label: story.kind === 'wedding' ? 'Go in to the wedding' : 'Watch the vote', intent: { kind: 'action', verb: 'attend' } })
+      choices.push({ label: story.kind === 'election' ? 'Watch the vote' : `Go in: ${story.title}`, intent: { kind: 'action', verb: 'attend' } })
     }
     if (story.kind === 'wedding' && !story.progress.invited) {
       const couple = [story.roles.partnerA, story.roles.partnerB].find(here)
@@ -76,18 +76,28 @@ export function suggestChoices(state: GameState): Choice[] {
     if (story.kind === 'election') {
       if (!story.progress.side) {
         const candidate = [story.roles.candidateA, story.roles.candidateB].find(here)
-        if (candidate) choices.push({ label: `Join ${refName(state.actors[candidate])}'s campaign`, intent: { kind: 'say', to: candidate, tone: 'ask', line: 'I want to help your campaign.', request: 'campaign' } })
+        if (candidate) choices.push({ label: story.sides ? `Back the '${story.sides[candidate === story.roles.candidateA ? 0 : 1]}' side with ${refName(state.actors[candidate])}` : `Join ${refName(state.actors[candidate])}'s campaign`, intent: { kind: 'say', to: candidate, tone: 'ask', line: 'I want to help your campaign.', request: 'campaign' } })
       } else {
         const voter = presentActors(state).find((actor) => `v_${actor.id}` in story.progress && story.progress[`v_${actor.id}`] !== story.progress.side)
         if (voter) choices.push({ label: `Ask ${refName(voter)} for their vote`, intent: { kind: 'say', to: voter.id, tone: 'persuade', line: 'Who are you voting for?', request: 'vote' } })
       }
     }
-    if (story.kind === 'crime') {
+    if (story.kind === 'feud') {
+      const rival = [story.roles.rivalA, story.roles.rivalB].find((id) => here(id) && !story.progress[`calm_${id}`])
+      if (rival) choices.push({ label: `Talk ${refName(state.actors[rival])} down`, intent: { kind: 'say', to: rival, tone: 'persuade', line: 'It isn\'t worth it.', request: 'mediate' } })
+    }
+    if (story.kind === 'eviction' && here(story.roles.tenant)) {
+      choices.push({ label: `Give $50 to ${refName(state.actors[story.roles.tenant])}`, intent: { kind: 'say', to: story.roles.tenant, tone: 'ask', line: 'Here, take this.', request: 'donate', amount: 50 } })
+    }
+    if (story.kind === 'missing' && story.progress.located && story.placeId === state.currentLocationId) {
+      choices.push({ label: `Search here for ${story.thing ?? refName(state.actors[story.roles.missing])}`, intent: { kind: 'action', verb: 'attend' } })
+    }
+    if (story.kind === 'crime' || story.kind === 'missing') {
       const witness = Object.entries(story.roles).find(([role, id]) => (role.startsWith('witness') || role === 'victim') && here(id) && !story.progress[`clue_${id}`])?.[1]
       if (witness) choices.push({ label: `Ask ${refName(state.actors[witness])} what they saw`, intent: { kind: 'say', to: witness, tone: 'ask', line: 'What did you see that night?', request: 'info' } })
     }
     if (story.kind === 'business' && here(story.roles.owner)) {
-      choices.push({ label: `Invest $100 in ${refName(state.actors[story.roles.owner])}'s venture`, intent: { kind: 'say', to: story.roles.owner, tone: 'ask', line: 'Count me in for a hundred.', request: 'invest', amount: 100 } })
+      choices.push({ label: story.odds !== undefined ? `Bet $100 with ${refName(state.actors[story.roles.owner])}` : `Invest $100 in ${refName(state.actors[story.roles.owner])}'s venture`, intent: { kind: 'say', to: story.roles.owner, tone: 'ask', line: 'Count me in for a hundred.', request: 'invest', amount: 100 } })
     }
   }
 

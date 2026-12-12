@@ -4,6 +4,8 @@ import type { Intent } from '../src/engine/intent'
 import type { GameState, Storyline } from '../src/engine/types'
 import { KeywordInterpreter, interpretByKeywords } from '../src/interp/keyword'
 import { askDifficulty } from '../src/play/requests'
+import { createFromTemplate } from '../src/engine/storylines'
+import { STORY_TEMPLATES } from '../src/content/storylines'
 import { runTurn, type TurnInput } from '../src/play/turn'
 import { recordingUi, townGame } from './helpers'
 
@@ -25,8 +27,19 @@ function friend(state: GameState, id: string, personal = 80, romantic = 0, busin
   return state
 }
 
-function story(state: GameState, kind: Storyline['kind']): Storyline {
-  return Object.values(state.storylines).find((entry) => entry.kind === kind && entry.status === 'active')!
+/** The storyline from a template, created if the town did not start with it. */
+function story(state: GameState, kind: Storyline['kind'], template: string = { wedding: 'wedding', election: 'election', crime: 'assault', business: 'venture', feud: 'feud', missing: 'missing', eviction: 'eviction', festival: 'street_party' }[kind]): Storyline {
+  const existing = Object.values(state.storylines).find((entry) => entry.template === template && entry.status === 'active')
+  if (existing) return existing
+  const blueprint = STORY_TEMPLATES.find((entry) => entry.id === template)!
+  let made = createFromTemplate(state, blueprint)
+  if (!made) {
+    // Everyone suitable is busy in another storyline: end those, then cast it.
+    for (const other of Object.values(state.storylines)) other.status = 'over'
+    made = createFromTemplate(state, blueprint)!
+  }
+  state.storylines[made.id] = made
+  return made
 }
 
 /** Jumps the clock to just after a slot, then lets a turn pass so the world notices. */
@@ -36,16 +49,43 @@ async function after(state: GameState, day: number, minute: number): Promise<Gam
 }
 
 describe('storylines', () => {
-  it('a new town has several things going on, and the player knows none of them', () => {
-    const state = townGame(3)
-    const stories = Object.values(state.storylines)
-    expect(stories.length).toBeGreaterThanOrEqual(3)
-    expect(stories.every((entry) => !entry.known)).toBe(true)
+  it('a new town has five things going on, of different kinds, and the player knows none of them', () => {
+    for (const seed of [1, 2, 3, 4]) {
+      const stories = Object.values(townGame(seed).storylines)
+      expect(stories.length).toBe(5)
+      expect(new Set(stories.map((entry) => entry.kind)).size).toBe(5)
+      expect(stories.every((entry) => !entry.known && entry.text && !/\{\w+\}/.test(entry.summary + entry.text.inside + entry.text.good))).toBe(true)
+    }
+  })
+
+  it('there are twenty possible storylines, and every one can be cast in a new town', () => {
+    expect(STORY_TEMPLATES.length).toBe(20)
+    for (const template of STORY_TEMPLATES) {
+      const state = townGame(9)
+      for (const other of Object.values(state.storylines)) other.status = 'over'
+      const made = createFromTemplate(state, template)
+      expect(made, template.id).not.toBeNull()
+      expect(made!.title, template.id).not.toMatch(/\{/)
+      expect(made!.summary, template.id).not.toMatch(/\b(after|by|until|before) on\b/)
+    }
+  })
+
+  it('as storylines end, new ones begin: between four and six are always going', async () => {
+    let state = townGame(6)
+    for (let day = 2; day <= 40; day += 2) {
+      state = await after(state, day, 22 * 60)
+      const active = Object.values(state.storylines).filter((entry) => entry.status === 'active').length
+      expect(active, `day ${day}`).toBeGreaterThanOrEqual(4)
+      expect(active, `day ${day}`).toBeLessThanOrEqual(6)
+    }
+    const templates = new Set(Object.values(state.storylines).map((entry) => entry.template))
+    expect(templates.size).toBeGreaterThan(8)
   })
 
   it('you only hear about them by asking around', async () => {
     let state = townGame(3)
     const election = story(state, 'election')
+    for (const other of Object.values(state.storylines)) if (other.id !== election.id) other.status = 'over'
     const knower = election.knownBy.find((id) => !Object.values(election.roles).includes(id))!
     state = friend(state, knower, 60)
     expect(interpretByKeywords(state, `${state.actors[knower].name.split(' ')[0]}, anything going on around here?`)).toMatchObject({ topic: 'news' })
@@ -88,7 +128,7 @@ describe('storylines', () => {
     expect(state.storylines[election.id].progress[`v_${voter}`]).toBe(1)
     expect(state.party.money).toBe(money + 15)
     state = await after(state, election.day, 13 * 60)
-    expect(state.storylines[election.id].outcome).toMatch(/won the council election/)
+    expect(state.storylines[election.id].outcome).toMatch(/council seat.*votes to/)
   })
 
   it('the crime: witnesses talk to people they trust, and two clues let you name the culprit', async () => {
@@ -119,6 +159,48 @@ describe('storylines', () => {
     expect(state.party.money).toBe(20)
     state = await after(state, venture.day, 18 * 60)
     expect([20, 220]).toContain(state.party.money)
+  })
+})
+
+describe('more storylines', () => {
+  it('a feud: talk both sides down and they make peace', async () => {
+    let state = townGame(7)
+    const feud = story(state, 'feud')
+    feud.known = true
+    for (const id of [feud.roles.rivalA, feud.roles.rivalB]) {
+      state = friend(state, id, 95)
+      for (let tries = 0; tries < 6 && !state.storylines[feud.id].progress[`calm_${id}`]; tries++) state = await turn(state, say(id, { tone: 'persuade', request: 'mediate' }))
+    }
+    state = await after(state, feud.day + 1, 9 * 60)
+    expect(state.storylines[feud.id].outcome).toMatch(/shook hands/)
+  })
+
+  it('an eviction: give enough before the day and they keep their home', async () => {
+    let state = townGame(7)
+    const eviction = story(state, 'eviction')
+    eviction.known = true
+    state = friend(state, eviction.roles.tenant, 60)
+    state.party.money = 1000
+    state = await turn(state, say(eviction.roles.tenant, { request: 'donate', amount: eviction.progress.target }))
+    state = await after(state, eviction.day, 18 * 60)
+    expect(state.storylines[eviction.id].outcome).toMatch(/kept their home/)
+  })
+
+  it('a lost dog: two people who saw it point the way, and you find it', async () => {
+    let state = townGame(7)
+    const lost = story(state, 'missing', 'lost_dog')
+    lost.known = true
+    const witnesses = Object.entries(lost.roles).filter(([role]) => role.startsWith('witness')).map(([, id]) => id)
+    for (const id of witnesses) state = friend(state, id, 95)
+    for (const id of witnesses) {
+      for (let tries = 0; tries < 6 && !state.storylines[lost.id].progress[`clue_${id}`]; tries++) state = await turn(state, say(id, { request: 'info' }))
+      if (state.storylines[lost.id].progress.located) break
+    }
+    expect(state.storylines[lost.id].progress.located).toBe(1)
+    state = await turn(state, { kind: 'intent', actorId: 'pc', intent: { kind: 'action', verb: 'go', target: lost.placeId } })
+    if (state.encounter) state.encounter = null
+    state = await turn(state, act({ verb: 'attend' }))
+    expect(state.storylines[lost.id].outcome).toMatch(/found Biscuit/)
   })
 })
 

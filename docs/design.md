@@ -318,6 +318,17 @@ As built (`engine/world.ts`, `play/world.ts`):
 - **Shops**: fixed lists per place (`content/shops.ts`); food heals on the spot; a criminal who likes the party sells a pistol and brass knuckles. `buy` is a verb; the scene header has a "Buy something" list. A first-aid kit heals 6 when used.
 - **Journal**: one entry per day, written as things happen: arriving, meeting people, warnings, jobs, fights, arrests, companions, levels, rumours.
 
+## 6d. Time, people, storylines and work (`LIFE-*`)
+
+As built:
+- **Calendar** (`engine/calendar.ts`): slots morning 06–12, afternoon 12–17, evening 17–21, night 21–06 (the small hours belong to the night before). Day 1 is a Friday. Offers, dates and events have a `{day, slot}`; `state.agenda` holds commitments; job shifts are computed from `state.jobs`.
+- **Profiles and meters** (`engine/people.ts`): `persona.profile` (gender, age, orientation, job, residence, social style, traits), `persona.known` (what the party has learned), `persona.rel` (personal, business, romantic, 0–100). Attitude is derived from the personal meter, so older rules keep working. `persona.history` and `persona.hearsay` feed the journal's file on each person. Gossip can carry `reveals`, a trait it exposes.
+- **Asks** (`play/requests.ts`): a `say` intent may carry `request` (money, job, favor, join, hangout, date, flirt, kiss, invite, vote, campaign, info, invest, mediate, donate). Difficulty is `askDifficulty(score, size)`: the weighted meter score minus the size of the ask, on the ladder. Lie and threaten switch the skill to Deception or Intimidation; a threat costs personal points.
+- **Storylines** (`content/storylines.ts`, `engine/storylines.ts`, `play/storylines.ts`): 20 templates on 8 kinds of rules. Invitation events (wedding, birthday, wake: get invited, go; a kiss with half of a couple calls a wedding off), gatherings (street party, gallery opening, market day: anyone can go), votes (council election, port strike: win voters over to a side), crimes (assault, burglary, stolen van: two witnesses talking let you accuse the culprit), searches (a missing person, a lost dog: two clues point to the place), money in (a venture, fight night, a card game: it pays double at set odds), quarrels (a feud, a noise war: talk both sides down), money to raise (an eviction, hospital bills). Each game opens with five of different kinds; as one ends, new ones begin so 4 to 6 are always running, and any template can come round again. Only `knownBy` people can tell the party, unasked only if involved or a gossip, and at most once a day. People gather at the event's place in its slot. When the slot passes, it resolves and `replaceStoryline` starts another.
+- **Steady jobs** (`engine/work.ts`, `play/work.ts`): employers have `persona.hiring`; they mention it once personal reaches 40. Shifts are worked with `work` in the slot at the place; missed shifts are recorded as their slot passes; Monday reviews fire (two misses) or promote (nearly all worked).
+- **Romance** (`play/romance.ts`): flirt and kiss difficulty from the romantic and personal meters; a kiss at romantic 75 makes a partner; a kiss with half of an engaged couple calls the wedding off; partners find out about each other on a daily roll, more often if jealous.
+- **Betrayal** (`play/world.ts`): a treacherous resident with personal 65 or more may, on a new day, take 60% of the party's money and vanish for days, unless the party already learned the trait from hearsay.
+
 ## 7. The interpreter
 
 ### 7.1 Which inputs reach the AI
@@ -508,7 +519,7 @@ Pages). Step S switches them to this design before combat is built.
 | 3 | Combat: grid, initiative, moving (6 tiles), attack with weapon range and line of sight, cover, taking cover, running away, talking enemies down, enemy turns, nerve, defeat scene | Built. Still to come: abilities, conditions in fights, surfaces |
 | 4 | Companions: recruiting from the town, approval by standing, reactions, walking out, help on rolls, control in fights | Built. Still to come: personal storylines, home base |
 | 5 | Day-by-day journal, heat and police stops, faction standing and plans, experience and levels, shops | Built |
-| 6 | Act 1 content, walkthrough, balance, sound, polish | Act 1 is playable start to finish |
+| 6 | Art pass (low-poly look), walkthrough, balance, sound, polish | Next |
 
 ## 14. Risks
 

@@ -135,20 +135,29 @@ export function StorylinesPage(props: { game: GameState }) {
       if (!side) return 'You are not on either side.'
       const candidate = game.actors[side > 0 ? story.roles.candidateA : story.roles.candidateB]
       const ours = Object.entries(story.progress).filter(([key, value]) => key.startsWith('v_') && value === side).length
-      return `You are campaigning for ${candidate.name}. ${ours} voters on your side.`
+      return story.sides ? `You are backing '${story.sides[side > 0 ? 0 : 1]}' with ${candidate.name}. ${ours} voters on your side.` : `You are campaigning for ${candidate.name}. ${ours} voters on your side.`
     }
+    if (story.kind === 'feud') {
+      const calm = [story.roles.rivalA, story.roles.rivalB].filter((id) => story.progress[`calm_${id}`]).length
+      return calm === 2 ? 'You have talked them both down.' : `${calm} of 2 talked down.`
+    }
+    if (story.kind === 'missing') {
+      return story.progress.located ? `You think you know where to look: ${game.locations[story.placeId]?.name}.` : 'Ask around: two people who saw something will point you to the right place.'
+    }
+    if (story.kind === 'eviction') return `$${Math.min(story.progress.invested ?? 0, story.progress.target ?? 0)} of $${story.progress.target} raised.`
+    if (story.kind === 'festival') return story.progress.attended ? 'You went.' : 'Anyone can go.'
     if (story.kind === 'crime') {
       const found = Object.keys(story.progress).filter((key) => key.startsWith('clue_')).length
       return `${found} witness${found === 1 ? '' : 'es'} talked to you. ${found >= 2 ? 'Enough to accuse someone.' : 'You need two to accuse anyone.'}`
     }
-    return story.progress.invested ? `You put in $${story.progress.invested}.` : 'You have not put any money in.'
+    return story.progress.invested ? `You put in $${story.progress.invested}.` : story.odds !== undefined ? 'You have not bet anything.' : 'You have not put any money in.'
   }
   return (
     <div className="stack">
       {active.length === 0 && <div className="muted">You haven't heard about anything going on yet. Ask people what's happening in town.</div>}
       {active.map((story) => (
         <div key={story.id} className="story-card">
-          <div className="story-head"><b>{story.title}</b><span>{shortWhen(story)} · {game.locations[story.placeId]?.name}</span></div>
+          <div className="story-head"><b>{story.title}</b><span>{shortWhen(story)}{story.kind !== 'missing' ? ` · ${game.locations[story.placeId]?.name}` : ''}</span></div>
           <p>{story.summary}</p>
           <div className="small accent">{progressText(story)}</div>
           <div className="timeline">{story.notes.map((entry, index) => <div key={index}><span className="day">Day {entry.day}</span>{entry.text}</div>)}</div>

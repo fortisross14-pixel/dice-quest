@@ -36,6 +36,8 @@ const VERB_PATTERNS: [Verb, RegExp][] = [
 
 const REQUEST_PATTERNS: [RequestKind, RegExp][] = [
   ['kiss', /\bkiss\b/],
+  ['mediate', /\b(make peace|calm down|let it go|reconcile|patch (it|things) up|bury the hatchet|not worth it|settle (it|things|this))\b/],
+  ['donate', /\b(donate|chip in|help (you )?with the (rent|bills|operation)|take this money|here'?s some money)\b/],
   ['date', /\b(ask (\w+ )?out|go out with me|on a date|dinner with me|a date)\b/],
   ['flirt', /\b(flirt|wink at|you look (good|beautiful|great|nice|lovely)|compliment)\b/],
   ['invest', /\b(invest|put (money|\$?\d+) (in|into)|buy (a )?share|partner with you)\b/],

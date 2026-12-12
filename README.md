@@ -25,7 +25,8 @@ typed lines are read by keywords and saves stay in that browser.
 | 3 | Turn-based combat | Built |
 | 4 | Companions | Built |
 | 5 | Journal, factions, heat and police, levels, shops | Built |
-| 6 | Act 1 content and polish (art comes here) | Next |
+| L | Living town: calendar and agenda, real profiles, relationship meters, files on people, storylines, asks as rolls, steady jobs, romance | Built |
+| 6 | Art pass (low poly) and polish | Next |
 
 ## Documents
 

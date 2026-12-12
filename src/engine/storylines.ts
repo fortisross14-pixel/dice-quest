@@ -6,8 +6,14 @@
 import { slotStart, weekday } from './calendar'
 import { nextFloat } from './rng'
 import type { Actor, GameState, Storyline } from './types'
+import { STORY_TEMPLATES, type StoryTemplate } from '../content/storylines'
 
-export const STORY_KINDS = ['wedding', 'election', 'crime', 'business'] as const
+export const STORY_KINDS = ['wedding', 'election', 'crime', 'business', 'feud', 'missing', 'eviction', 'festival'] as const
+
+/** How many storylines a town keeps going at once. */
+export const MIN_ACTIVE = 4
+export const MAX_ACTIVE = 6
+const OPENING_COUNT = 5
 export type StoryKind = (typeof STORY_KINDS)[number]
 
 function residents(state: GameState): Actor[] {
@@ -52,7 +58,7 @@ function knowers(state: GameState, roles: string[], extra: number): string[] {
 }
 
 /** Creates a storyline of a kind, cast from people not already busy in another. Pass a draft. */
-export function createStoryline(state: GameState, kind: StoryKind): Storyline | null {
+export function createStoryline(state: GameState, kind: StoryKind, template?: StoryTemplate): Storyline | null {
   const taken = busy(state)
   const free = residents(state).filter((actor) => !taken.has(actor.id) && actor.hp > 0)
   const today = state.clock.day
@@ -77,8 +83,11 @@ export function createStoryline(state: GameState, kind: StoryKind): Storyline | 
 
   if (kind === 'election') {
     const byRole = (pattern: RegExp) => free.find((actor) => pattern.test(actor.role))
-    const a = byRole(/councillor|mayor/) ?? free.find((actor) => actor.persona!.standing === 'official' || actor.persona!.standing === 'rich')
-    const b = byRole(/organi[sz]er|youth/) ?? free.find((actor) => actor.id !== a?.id && actor.persona!.standing === 'popular')
+    const strike = !!template?.sides
+    const a = (strike ? free.find((actor) => ['worker', 'poor', 'drifter'].includes(actor.persona!.standing)) : byRole(/councillor|mayor/) ?? free.find((actor) => actor.persona!.standing === 'official' || actor.persona!.standing === 'rich'))
+      ?? free[0]
+    const b = (strike ? free.find((actor) => actor.id !== a?.id && ['rich', 'official', 'worker'].includes(actor.persona!.standing)) : byRole(/organi[sz]er|youth/) ?? free.find((actor) => actor.id !== a?.id && actor.persona!.standing === 'popular'))
+      ?? free.find((actor) => actor.id !== a?.id)
     if (!a || !b) return null
     const day = today + 10 + Math.floor(nextFloat(state.rng) * 4)
     const progress: Record<string, number> = {}
@@ -114,6 +123,80 @@ export function createStoryline(state: GameState, kind: StoryKind): Storyline | 
     }
   }
 
+  if (kind === 'feud') {
+    const a = pick(state, free.filter((actor) => actor.persona!.profile!.social === 'blunt' || actor.persona!.profile!.traits.includes('violent') || actor.persona!.standing === 'criminal'))
+      ?? pick(state, free)
+    const b = a && pick(state, free.filter((actor) => actor.id !== a.id && actor.persona!.standing !== a.persona!.standing))
+    if (!a || !b) return null
+    const day = today + 4 + Math.floor(nextFloat(state.rng) * 3)
+    return {
+      ...base, title: `${first(a)} and ${first(b)}'s feud`,
+      summary: `${a.name} and ${b.name} have hated each other since an argument over money last month. People say it will come to blows on ${weekday(day)} (day ${day}) night, outside the Stopped Clock, unless somebody calms them both down.`,
+      roles: { rivalA: a.id, rivalB: b.id }, day, slot: 'night', placeId: 'loc_stopped_clock',
+      knownBy: knowers(state, [a.id, b.id], 2),
+    }
+  }
+
+  if (kind === 'missing' && template?.thing) {
+    const relative = pick(state, free)
+    if (!relative) return null
+    const places = ['loc_gate_nine', 'loc_ropewalk_alley', 'loc_stair_market', 'loc_halden_plaza', 'loc_clocktower_square']
+    const hiding = places[Math.floor(nextFloat(state.rng) * places.length)]
+    const witnesses = free.filter((actor) => actor.id !== relative.id).sort(() => nextFloat(state.rng) - 0.5).slice(0, 3)
+    const roles: Record<string, string> = { relative: relative.id }
+    witnesses.forEach((witness, index) => (roles[`witness${index + 1}`] = witness.id))
+    return {
+      ...base, title: '', summary: '', roles, day: today + 5, slot: 'evening', placeId: hiding, thing: template.thing,
+      knownBy: knowers(state, [relative.id, ...witnesses.map((witness) => witness.id)], 2),
+    }
+  }
+
+  if (kind === 'missing') {
+    const lost = pick(state, free.filter((actor) => actor.persona!.standing !== 'official' && !actor.persona!.hiring && actor.locationId !== state.currentLocationId))
+    const relative = lost && pick(state, free.filter((actor) => actor.id !== lost.id))
+    if (!lost || !relative) return null
+    const places = ['loc_gate_nine', 'loc_ropewalk_alley', 'loc_stair_market', 'loc_halden_plaza'].filter((place) => place !== lost.persona!.home)
+    const hiding = places[Math.floor(nextFloat(state.rng) * places.length)]
+    const witnesses = free.filter((actor) => actor.id !== lost.id && actor.id !== relative.id).sort(() => nextFloat(state.rng) - 0.5).slice(0, 3)
+    const day = today + 5
+    const roles: Record<string, string> = { missing: lost.id, relative: relative.id }
+    witnesses.forEach((witness, index) => (roles[`witness${index + 1}`] = witness.id))
+    lost.locationId = null
+    lost.pos = null
+    state.flags[`gone_${lost.id}`] = day + 1
+    return {
+      ...base, title: `Where is ${first(lost)}?`,
+      summary: `${lost.name} hasn't been seen for three days. ${relative.name} is frantic. The police say adults are allowed to go missing. If nobody finds them by ${weekday(day)} (day ${day}), people will stop looking.`,
+      roles, day, slot: 'evening', placeId: hiding,
+      knownBy: knowers(state, [relative.id, ...witnesses.map((witness) => witness.id)], 1),
+    }
+  }
+
+  if (kind === 'eviction') {
+    const tenant = pick(state, free.filter((actor) => ['poor', 'worker', 'drifter'].includes(actor.persona!.standing)))
+    if (!tenant) return null
+    const day = today + 6
+    const target = 200 + Math.floor(nextFloat(state.rng) * 4) * 50
+    return {
+      ...base, progress: { target }, title: `${first(tenant)}'s eviction`,
+      summary: `${tenant.name} is three months behind on rent, and the new landlord wants them out by ${weekday(day)} (day ${day}). They need $${target} to stay.`,
+      roles: { tenant: tenant.id }, day, slot: 'afternoon', placeId: tenant.persona!.home,
+      knownBy: knowers(state, [tenant.id], 2),
+    }
+  }
+
+  if (kind === 'festival') {
+    const host = pick(state, free.filter((actor) => actor.persona!.standing === 'popular' || actor.persona!.profile!.social === 'open')) ?? pick(state, free)
+    if (!host) return null
+    const day = today + 3 + Math.floor(nextFloat(state.rng) * 4)
+    return {
+      ...base, title: 'The Lantern Row street party',
+      summary: `${host.name} is throwing a street party on the Neon Mile on ${weekday(day)} (day ${day}) evening: food stalls, music, everybody out. A good place to meet people.`,
+      roles: { host: host.id }, day, slot: 'evening', placeId: 'loc_neon_mile',
+      knownBy: residents(state).map((actor) => actor.id),
+    }
+  }
+
   const owner = free.find((actor) => actor.persona!.hiring) ?? free.find((actor) => actor.persona!.standing === 'worker' || actor.persona!.standing === 'popular')
   if (!owner) return null
   const day = today + 5
@@ -127,25 +210,88 @@ export function createStoryline(state: GameState, kind: StoryKind): Storyline | 
 
 /** The town's opening storylines. Pass a draft. */
 export function seedStorylines(state: GameState): void {
-  for (const kind of STORY_KINDS) {
-    const story = createStoryline(state, kind)
+  const templates = [...STORY_TEMPLATES].sort(() => nextFloat(state.rng) - 0.5)
+  const kinds = new Set<string>()
+  // Open with a spread: a different kind each, where possible.
+  for (const template of [...templates.filter((entry) => !kinds.has(entry.kind) && kinds.add(entry.kind)), ...templates]) {
+    if (activeCount(state) >= OPENING_COUNT) break
+    if (Object.values(state.storylines).some((story) => story.status === 'active' && story.template === template.id)) continue
+    const story = createFromTemplate(state, template)
     if (story) state.storylines[story.id] = story
   }
 }
 
+const PRINCIPAL: Record<StoryKind, string[]> = {
+  wedding: ['partnerA', 'partnerB'], election: ['candidateA', 'candidateB'], crime: ['victim'], business: ['owner'],
+  feud: ['rivalA', 'rivalB'], missing: ['relative'], eviction: ['tenant'], festival: ['host'],
+}
+
+/** People at the heart of a storyline: the ones who talk about it as their own. */
+export function isPrincipal(story: Storyline, personId: string): boolean {
+  return PRINCIPAL[story.kind].some((role) => story.roles[role] === personId)
+}
+
+/** Builds one of the town's possible storylines, cast from its people, with its words filled in. Pass a draft. */
+export function createFromTemplate(state: GameState, template: StoryTemplate): Storyline | null {
+  const story = createStoryline(state, template.kind, template)
+  if (!story) return null
+  const [low, high] = template.days ?? [story.day - state.clock.day, story.day - state.clock.day]
+  story.day = state.clock.day + low + Math.floor(nextFloat(state.rng) * (high - low + 1))
+  if (template.slot) story.slot = template.slot
+  const principal = state.actors[story.roles[PRINCIPAL[template.kind][0]]]
+  if (template.place) story.placeId = template.place === 'home' ? principal?.persona?.home ?? story.placeId : template.place
+  if (template.kind === 'missing' && story.roles.missing) state.flags[`gone_${story.roles.missing}`] = story.day + 1
+  const names: Record<string, string> = {}
+  const short: Record<string, string> = {}
+  const alias: Record<string, string> = { partnerA: 'A', partnerB: 'B', candidateA: 'A', candidateB: 'B', rivalA: 'A', rivalB: 'B' }
+  for (const [role, id] of Object.entries(story.roles)) {
+    const actor = state.actors[id]
+    if (!actor) continue
+    names[alias[role] ?? role] = actor.name
+    short[alias[role] ?? role] = actor.name.split(' ')[0]
+  }
+  const bare = `${weekday(story.day)} ${story.slot}`
+  const fill = (text: string, full: boolean) => text
+    .replace(/\b(after|by|until|before) \{when\}/g, `$1 ${bare}`)
+    .replace(/\{when\}/g, `on ${bare}`)
+    .replace(/\{place\}/g, state.locations[story.placeId]?.name ?? '')
+    .replace(/\{target\}/g, String(story.progress.target ?? 0))
+    .replace(/\{(\w+)\}/g, (match, key: string) => (full ? names[key] : short[key]) ?? match)
+  story.template = template.id
+  story.title = fill(template.title, false)
+  story.summary = fill(template.summary, true)
+  story.text = {
+    inside: fill(template.inside, false), outside: fill(template.outside, false),
+    good: fill(template.good, true), bad: fill(template.bad, true), ...(template.attend ? { attend: template.attend } : {}),
+  }
+  if (template.sides) story.sides = template.sides
+  if (template.odds !== undefined) story.odds = template.odds
+  return story
+}
+
+export function activeCount(state: GameState): number {
+  return Object.values(state.storylines).filter((story) => story.status === 'active').length
+}
+
 /** A new storyline to replace one that has ended, preferring a kind not already running. Pass a draft. */
 export function replaceStoryline(state: GameState, ended: Storyline): Storyline | null {
-  const running = new Set(Object.values(state.storylines).filter((story) => story.status === 'active').map((story) => story.kind))
-  const kinds = [...STORY_KINDS].filter((kind) => !running.has(kind))
-  const order = [...kinds.filter((kind) => kind !== ended.kind), ended.kind, ...STORY_KINDS]
-  for (const kind of order) {
-    const story = createStoryline(state, kind)
-    if (story) {
-      state.storylines[story.id] = story
-      return story
+  let made: Storyline | null = null
+  // One new storyline for the one that ended, and more if the town has gone quiet; never more than the maximum.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const count = activeCount(state)
+    if (count >= MAX_ACTIVE || (made && count >= MIN_ACTIVE)) break
+    const running = new Set(Object.values(state.storylines).filter((story) => story.status === 'active').map((story) => story.template))
+    const fresh = STORY_TEMPLATES.filter((template) => !running.has(template.id) && template.id !== ended.template).sort(() => nextFloat(state.rng) - 0.5)
+    for (const template of fresh) {
+      const story = createFromTemplate(state, template)
+      if (story) {
+        state.storylines[story.id] = story
+        made = story
+        break
+      }
     }
   }
-  return null
+  return made
 }
 
 export function storyDeadline(story: Storyline): number {

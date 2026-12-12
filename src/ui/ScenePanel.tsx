@@ -172,10 +172,6 @@ export function ScenePanel(props: { game: GameState; locked: boolean; onSay: (pr
           onSelf={() => openModal('sheet')}
         />
       </div>
-      <footer className="scene-foot">
-        <span>Click the floor to walk. Click a person, a thing or a door to act.</span>
-        <button className="link" onClick={() => openModal('map')}>Open the city map</button>
-      </footer>
       {menu && <ContextMenu menu={menu} onClose={() => setMenu(null)} />}
     </section>
   )

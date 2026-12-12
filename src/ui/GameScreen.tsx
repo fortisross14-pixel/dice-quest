@@ -26,9 +26,9 @@ function TopBar(props: { game: GameState }) {
   return (
     <div className="topbar">
       <div className="brand">Dice <span>Quest</span></div>
-      <div className="stat"><b>{here.name}</b> · {here.district}</div>
-      <div className="stat" title={formatClock(game.clock)}><b>{clockLabel(game)}</b> · {formatTime(game.clock.minute)} · day {game.clock.day}</div>
-      <div className="stat"><b>${game.party.money}</b></div>
+      <div className="place"><b>{here.name}</b><span>{here.district}</span></div>
+      <div className="pill" title={formatClock(game.clock)}><b>{clockLabel(game)}</b> {formatTime(game.clock.minute)}<span>day {game.clock.day}</span></div>
+      <div className="pill money"><b>${game.party.money}</b></div>
       {(game.heat?.[here.district] ?? 0) > 0 && (
         <div className={`stat heat${(game.heat[here.district] ?? 0) >= HEAT_WARY ? ' bad' : ''}`} title="How much the police and gangs are looking for you in this district. It cools a point a day.">
           Heat <b>{game.heat[here.district]}</b>/10 · {heatLabel(game.heat[here.district])}
@@ -168,7 +168,15 @@ function Block(props: { block: LogBlock }) {
     case 'intent':
       return <div className="block intent">{block.text}</div>
     case 'speech':
-      return <div className="block speech"><span className="speaker">{block.speaker}</span> <Folded text={block.text} limit={70} lead={50} /></div>
+      return (
+        <div className="block speech">
+          <Token name={block.speaker.startsWith('A ') || block.speaker.startsWith('An ') ? '?' : block.speaker} small />
+          <div className="bubble">
+            <span className="speaker">{block.speaker}</span>
+            <Folded text={block.text} limit={70} lead={50} />
+          </div>
+        </div>
+      )
     case 'chips':
       return (
         <div className="chips">
@@ -183,6 +191,16 @@ function Block(props: { block: LogBlock }) {
         </div>
       )
   }
+}
+
+/** Splits the story into turns: each starts with what the player did. */
+function turnsOf(log: LogBlock[]): LogBlock[][] {
+  const turns: LogBlock[][] = []
+  for (const block of log) {
+    if (block.kind === 'player' || turns.length === 0) turns.push([block])
+    else turns[turns.length - 1].push(block)
+  }
+  return turns
 }
 
 function StoryPanel(props: { game: GameState }) {
@@ -204,7 +222,11 @@ function StoryPanel(props: { game: GameState }) {
   return (
     <section className="story" aria-label="Story">
       <div className="story-log" data-testid="story-log">
-        {game.log.map((block) => <Block key={block.id} block={block} />)}
+        {turnsOf(game.log).map((turn, index, all) => (
+          <div key={turn[0].id} className={`turn${index === all.length - 1 ? ' latest' : index < all.length - 3 ? ' old' : ''}`}>
+            {turn.map((block) => <Block key={block.id} block={block} />)}
+          </div>
+        ))}
         <PendingRollCard />
         {status && !pendingRoll && <div className="thinking">{status}</div>}
         {error && (
@@ -281,7 +303,7 @@ function ActionBar(props: { game: GameState; locked: boolean; text: string; setT
         <textarea
           ref={inputRef}
           aria-label="What do you do?"
-          placeholder={game.combat ? 'In a fight: "throw the chair at him", "tell them to back off"… or use the map.' : ai === 'on' ? 'Do or ask anything… "Kick that guy\'s ass!", "Is the bartender lying?" Then press Enter.' : 'Type what you do: "talk to Mara", "look at the jukebox", "go to Tallow Street".'}
+          placeholder={game.combat ? 'In a fight: "throw the chair at him", "tell them to back off"… or use the map.' : ai === 'on' ? 'Do or ask anything… "Kick that guy\'s ass!", "Is the bartender lying?" Then press Enter.' : 'Type what you do: "what\'s your name?", "anything going on?", "buy noodles", "go to the Stopped Clock".'}
           value={text}
           disabled={!started}
           onChange={(event) => setText(event.target.value)}

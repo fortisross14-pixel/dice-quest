@@ -17,7 +17,7 @@ export type Verb = (typeof VERBS)[number]
 export const TONES = ['chat', 'ask', 'persuade', 'lie', 'threaten', 'flirt'] as const
 
 /** Things the player can ask someone for. Each is a roll: skill plus how the person feels about them. */
-export const REQUEST_KINDS = ['money', 'job', 'favor', 'join', 'hangout', 'date', 'flirt', 'kiss', 'invite', 'vote', 'campaign', 'info', 'invest'] as const
+export const REQUEST_KINDS = ['money', 'job', 'favor', 'join', 'hangout', 'date', 'flirt', 'kiss', 'invite', 'vote', 'campaign', 'info', 'invest', 'mediate', 'donate'] as const
 export type RequestKind = (typeof REQUEST_KINDS)[number]
 export type Tone = (typeof TONES)[number]
 

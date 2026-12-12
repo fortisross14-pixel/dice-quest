@@ -198,6 +198,21 @@ first to slip. **Later** = after version 1.
 | TWN-7 | A job happens at a set place and time; the player can wait until then. A job not turned up for is missed and remembered. A criminal job gone wrong becomes a fight. | Must |
 | TWN-8 | People keep day or night habits and come and go as time passes. | Should |
 
+### 5.13 People, time and life in town
+
+| ID | Requirement | Priority |
+|---|---|---|
+| LIFE-1 | Time runs in weekdays and four slots: morning, afternoon, evening, night. Day 1 is a Friday. | Must |
+| LIFE-2 | An Agenda shows the coming week slot by slot: gigs, shifts, events, dates, and the player's own notes. A commitment can only be kept in its slot. | Must |
+| LIFE-3 | Every resident has a gender, age, orientation, job, home, social style (open, warm, charming, reserved, guarded, blunt) and hidden traits (treacherous, loyal, jealous, gossip, honest, greedy, romantic, violent, generous, lazy). Most have nothing to offer but a life. | Must |
+| LIFE-4 | Each resident has three meters towards the player: Personal, Business and Romantic. | Must |
+| LIFE-5 | The journal keeps a file on each person: what is known of their profile, the meters, a record of dealings with dates (a gig offered, where, when, for how much; done or missed), and hearsay from others. | Must |
+| LIFE-6 | Asking anyone for anything is a roll of the player's skill against how they feel about the player (the meter that fits) and how big the ask is: money, work, a favour, joining, time together, a date, a flirt, a kiss, an invitation, a vote, what they know, an investment. Lying or threatening changes the skill. Fixing something is a Mechanics or Tech roll. | Must |
+| LIFE-7 | About twenty kinds of storyline (weddings, parties, wakes, elections, strikes, crimes, missing people and pets, ventures, bets, feuds, evictions, fundraisers…), with 4 to 6 running at once. They are learned about only by talking to people and have their own page in the journal. Each ends on its day, joined or not, new ones begin, and any can come round again. | Must |
+| LIFE-8 | Steady jobs: weekly shifts in set slots, paid per shift by roll and rank; missing two in a week means the sack, turning up means promotion. Several jobs can be held at once. | Must |
+| LIFE-9 | Romance needs the other person to be open to the player's gender. Several partners are possible; they find out sooner or later. | Must |
+| LIFE-10 | One very friendly resident is secretly treacherous, and robs the player once trusted unless warned in time. | Should |
+
 ### 5.11 Screen and controls
 
 | ID | Requirement | Priority |
@@ -248,7 +263,7 @@ These do not block starting. My recommendation is first in each row.
 | 2 | Tone: how gritty? | Crime-drama level by default, with a lighter option in settings. |
 | 3 | Language? | English interface and story text. AI answers in the language you choose in settings. |
 | 4 | Default AI model? | The quick, light model for interpreting; the standard one for character creation. |
-| 5 | Map art: drawn by code, or a free ready-made tile set? | Drawn by code first, for a consistent look. Revisit after the combat milestone. |
+| 5 | Art direction? | Decided: a low-poly look, as in other modern RPGs, in the art pass (step 6). Until then, drawn by code. |
 
 ## 10. Build order
 
