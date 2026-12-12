@@ -1,6 +1,10 @@
 # Dice Quest — Requirements
 
-Version 0.1 · 12 December 2026 · Status: draft for review
+Version 0.2 · 12 December 2026 · Status: draft for review
+
+Changed in 0.2: the game runs as a Claude artifact on your Claude subscription,
+not on a paid API key, and the AI's job is now small: it interprets what you
+type and answers questions briefly. Code runs the fights and writes the story text.
 
 This document says **what** the game must do, in plain language.
 The companion document, [design.md](design.md), says **how** it will be built.
@@ -11,17 +15,21 @@ The companion document, [design.md](design.md), says **how** it will be built.
 
 Dice Quest is a single-player role-playing game set in a modern city with a
 supernatural twist. You create any character you can describe, gather a party
-of companions, and explore, talk, scheme and fight. An AI game master answers
-anything you try, the way a human game master would at a table. Code keeps the
-rules, the dice and the facts honest. Fights are turn-based on a 2D map.
+of companions, and explore, talk, scheme and fight. You can type anything you
+want to try. A small AI reads it, works out what you mean ("Kick that guy's
+ass!" is an attack on that guy) and hands it to the rules, which roll the dice
+and play it out. Ask a question and you get a short answer that fits the scene.
+Code runs the rules, the fights, the dice and the facts. Fights are turn-based
+on a 2D map.
 
 ## 2. Decisions already made
 
 | Topic | Decision |
 |---|---|
 | Device | Laptop, mouse first. Designed at 1440 × 900. |
-| Where it runs | In the browser, published on GitHub Pages. |
-| AI service | Claude, using your own API key, stored only in your browser. |
+| Where it runs | As a Claude artifact: a page in your Claude account, opened on claude.ai. The code lives in the GitHub project. |
+| AI service | Claude, through the artifact, on your existing subscription. No API key, no extra bill. |
+| AI's job | Interpret what you type into game actions, and answer questions in one or two sentences. It does not write the story. |
 | Setting | One modern city with a twist. |
 | Party | You plus up to three companions. |
 | Combat | Turn-based on a 2D map, in the style of a tabletop battle map. |
@@ -33,9 +41,10 @@ These settle arguments later. When two ideas conflict, the higher pillar wins.
 
 1. **You can try anything.** Every action gets a fair ruling, never "you can't do that".
 2. **The world is honest.** Facts, dice and consequences are kept by code, not by the AI's mood.
-3. **Choices stick.** People remember what you did. The city changes because of it.
-4. **Your party is alive.** Companions have opinions, limits and their own goals.
-5. **Short text, clear numbers.** A headline and a line, with detail one click away.
+3. **The AI interprets; the game plays.** The AI turns your words into actions the rules know. Everything after that is code.
+4. **Choices stick.** People remember what you did. The city changes because of it.
+5. **Your party is alive.** Companions have opinions, limits and their own goals.
+6. **Short text, clear numbers.** A headline and a line, with detail one click away.
 
 ## 4. The setting (proposed default)
 
@@ -62,7 +71,7 @@ first to slip. **Later** = after version 1.
 | ID | Requirement | Priority |
 |---|---|---|
 | CH-1 | You create a character by describing them in your own words (job, past, personality). | Must |
-| CH-2 | The game turns that description into a character sheet: six attributes, trained skills, starting gear, and a personal hook into the story. | Must |
+| CH-2 | The AI turns that description into a proposed character sheet: six attributes, trained skills, starting gear, and a personal hook into the story. | Must |
 | CH-3 | You can adjust the sheet by hand before starting. The rules cap the totals, so every character is fair. | Must |
 | CH-4 | A knack is optional. A character with no knack gets extra mundane talents instead. | Must |
 | CH-5 | There are no fixed classes. You grow by picking talents and knack abilities at level-up. | Must |
@@ -74,11 +83,14 @@ first to slip. **Later** = after version 1.
 | ID | Requirement | Priority |
 |---|---|---|
 | ACT-1 | A free-text box is always available: exploring, talking and fighting. | Must |
-| ACT-2 | Every free-text action gets one of three rulings: it just works, it needs a dice check, or it is impossible, with an in-story reason and a nearby alternative. | Must |
+| ACT-2 | The AI reads what you typed and turns it into one of: an action the rules know (with its target, skill and difficulty), a question, something you say to a person, or "not sure what you mean". | Must |
+| ACT-2a | An action then gets one of three rulings from the rules: it just works, it needs a dice check, or it is impossible, with a short in-story reason and a nearby alternative. | Must |
+| ACT-2b | A question gets a short answer, at most about two sentences, using only what your character could know. If they don't know, the answer says so. | Must |
+| ACT-2c | When the AI isn't sure what you mean, it offers two or three likely readings as buttons. It never guesses at something big, such as attacking someone. | Must |
 | ACT-3 | The game also offers three or four suggested actions each turn, so you never have to type. | Must |
 | ACT-4 | Right-clicking anything on the map shows common actions (Examine, Talk, Use, Attack, Steal) and "Something else…", which opens the text box aimed at that thing. | Must |
 | ACT-5 | Failure moves the story forward. A failed check changes the situation; it never just blocks you. | Must |
-| ACT-6 | The game master may say no to actions outside the game's content limits, and says so plainly, out of character. | Must |
+| ACT-6 | The game may say no to actions outside the game's content limits, and says so plainly, out of character. | Must |
 
 ### 5.3 Dice and rules
 
@@ -86,8 +98,8 @@ first to slip. **Later** = after version 1.
 |---|---|---|
 | RUL-1 | Checks use a twenty-sided die plus your attribute and skill against a difficulty number. | Must |
 | RUL-2 | Every roll is shown: the die, each bonus, the target, and the result. | Must |
-| RUL-3 | Dice are rolled by code. The AI can ask for a roll but cannot choose or change the result. | Must |
-| RUL-4 | The AI cannot edit your sheet, inventory or money directly. It can only request allowed changes, and code checks each one against limits. | Must |
+| RUL-3 | Dice are rolled by code. The AI can suggest a skill and a difficulty but cannot choose or change the result. | Must |
+| RUL-4 | The AI cannot change your sheet, inventory, money or the world. It only describes what you are trying; code decides what happens. | Must |
 | RUL-5 | A rules reference is one click away from any roll ("Why this number?"). | Should |
 
 ### 5.4 Exploring the city
@@ -98,7 +110,7 @@ first to slip. **Later** = after version 1.
 | EXP-2 | Left-click moves the party or interacts with what you click. | Must |
 | EXP-3 | A city map lets you travel between districts and known locations. Travel takes game time. | Must |
 | EXP-4 | Version 1 has six districts, each with at least two hand-written locations. | Must |
-| EXP-5 | You can go somewhere nobody wrote in advance ("find a 24-hour laundromat"). The game builds it from ready-made map layouts and remembers it afterwards. | Must |
+| EXP-5 | You can go somewhere nobody wrote in advance ("find a 24-hour laundromat"). The AI picks the closest ready-made map layout and a name; the game builds it and remembers it afterwards. | Should |
 | EXP-6 | Time of day and the day count advance, and affect who is where and what is open. | Should |
 | EXP-7 | Areas you have not seen are hidden until a party member can see them. | Should |
 
@@ -106,7 +118,7 @@ first to slip. **Later** = after version 1.
 
 | ID | Requirement | Priority |
 |---|---|---|
-| DLG-1 | You can talk to any person on the map, including ones the game invented a minute ago. | Must |
+| DLG-1 | You can talk to any person on the map. What you say is interpreted (asking, persuading, lying, threatening), and the person answers in one or two sentences, in character. | Must |
 | DLG-2 | People have a name, a role, wants, and an attitude towards you that changes with what you do. | Must |
 | DLG-3 | Persuading, lying and threatening are dice checks, modified by attitude and by what you actually said. | Must |
 | DLG-4 | Any party member can be chosen to speak or to attempt a check. | Must |
@@ -121,12 +133,12 @@ first to slip. **Later** = after version 1.
 | CMB-3 | You control every party member directly. | Must |
 | CMB-4 | Cover and line of sight matter. Standing in the open against guns is dangerous. | Must |
 | CMB-5 | Each character has a bar of abilities: attacks, knack abilities, items. Hovering shows range, chance to hit and expected damage. | Must |
-| CMB-6 | Free-text works in combat ("kick the fire extinguisher at him"). It costs an action and is resolved with a check. | Must |
+| CMB-6 | Free-text works in combat ("kick the fire extinguisher at him"). The AI maps it to a standard or improvised action; it costs an action and is resolved by the rules with a check. | Must |
 | CMB-7 | Conditions exist: at least prone, stunned, bleeding, frightened, blinded, grappled and burning. | Must |
 | CMB-8 | The ground can hold hazards (fire, water, live current, broken glass) that characters can create and exploit. | Should |
 | CMB-9 | Enemies have morale. They can flee, surrender or bargain rather than always fight to the death. | Must |
 | CMB-10 | Fights can be avoided, ended by talking, or ended by running away. | Must |
-| CMB-11 | Enemy turns are run by code and resolve instantly. Routine combat actions do not wait for the AI. | Must |
+| CMB-11 | The fight itself is code: enemy turns, attacks, damage, morale. Clicking an ability never waits for the AI. Only typed actions are interpreted. | Must |
 | CMB-12 | A party member at zero health is down, not dead, and can be stabilised. If the whole party goes down, the story continues with a consequence (hospital, arrest, capture, debt), not a "game over" screen. | Must |
 
 ### 5.7 Companions
@@ -136,7 +148,7 @@ first to slip. **Later** = after version 1.
 | CMP-1 | The party is you plus up to three companions. | Must |
 | CMP-2 | Version 1 has four hand-written companions, each with a personality, a goal, a knack or speciality, and a personal storyline. | Must |
 | CMP-3 | Each companion has an approval score that moves with your choices, and you see when and why it moves. | Must |
-| CMP-4 | Companions speak up unprompted: they comment, object, and suggest. | Must |
+| CMP-4 | Companions speak up unprompted: they comment, object, and suggest. These lines are written in advance and triggered by events. | Must |
 | CMP-5 | A companion can refuse an order that crosses their limits, and can leave the party for good if pushed far enough. | Should |
 | CMP-6 | Other people you meet can be recruited as companions if you earn it. | Should |
 | CMP-7 | Companions not in the active party wait at a home base and can be swapped there. | Should |
@@ -146,7 +158,7 @@ first to slip. **Later** = after version 1.
 | ID | Requirement | Priority |
 |---|---|---|
 | WLD-1 | The game keeps a permanent record of people, places, items and events. Something established once stays true. | Must |
-| WLD-2 | A journal lists active and finished quests, known people and places, and a short "story so far". | Must |
+| WLD-2 | A journal lists active and finished quests, known people and places, and a short "story so far" built from what happened. | Must |
 | WLD-3 | A hand-written main story in three acts runs through the city. You may follow it, bend it or ignore it. Version 1 ships Act 1. | Must |
 | WLD-4 | Factions pursue their plans over time whether or not you get involved. | Should |
 | WLD-5 | "Heat": public violence and crime raise attention from police and factions in that district, with visible consequences. | Should |
@@ -158,20 +170,20 @@ first to slip. **Later** = after version 1.
 |---|---|---|
 | SAV-1 | The game saves automatically after every turn. | Must |
 | SAV-2 | There are several save slots, and you can save by hand at any time outside an unresolved roll. | Must |
-| SAV-3 | A save can be exported to a file and imported again, on this or another computer. | Must |
-| SAV-4 | Saves never contain your API key. | Must |
+| SAV-3 | Saves are kept in your Claude account, private to you, so they follow you to any computer where you are signed in. | Must |
+| SAV-4 | A save can be exported to a file and imported again, as a backup. | Should |
 
-### 5.10 AI key, cost and settings
+### 5.10 The AI and your Claude allowance
 
 | ID | Requirement | Priority |
 |---|---|---|
-| KEY-1 | On first launch the game asks for your Claude API key and tests it. | Must |
-| KEY-2 | The key is stored only in this browser and is sent only to the Claude service. | Must |
-| KEY-3 | The top bar shows estimated spending for this session. Settings show the running total. | Must |
-| KEY-4 | You can set a spending limit per session. The game pauses and asks before going over. | Must |
-| KEY-5 | Settings let you choose the AI model, with a plain note on quality against cost. | Must |
-| KEY-6 | A demo mode runs a short scripted scene with no key, so the game can be tried and tested for free. | Should |
-| KEY-7 | Settings let you choose the tone of the story (lighter or grittier) and the language of the narration. | Should |
+| AI-1 | The first time the game needs the AI, Claude asks you once for permission. | Must |
+| AI-2 | The AI is called only for typed text, talking, character creation and invented places. Moving, clicking abilities, fights and enemy turns never use it. | Must |
+| AI-3 | One typed line costs one small AI request in normal play. | Must |
+| AI-4 | The quick, light model is used by default. Character creation and invented places may use the standard one. | Must |
+| AI-5 | The game is fully playable without the AI (permission declined, usage limit reached, or no connection): typed text is matched by keywords, and every action is also reachable by buttons and menus. A small badge shows "AI on" or "AI off". | Must |
+| AI-6 | Settings show how many AI requests this session has used. | Should |
+| AI-7 | Settings let you choose the tone of the story (lighter or grittier) and the language of answers. | Should |
 
 ### 5.11 Screen and controls
 
@@ -181,7 +193,7 @@ first to slip. **Later** = after version 1.
 | UI-2 | Each story block is capped at about 60 words, with "More" to expand. Rolls and outcomes are shown before prose. | Must |
 | UI-3 | Everything can be done with the mouse alone. | Must |
 | UI-4 | Keyboard shortcuts exist for frequent actions (end turn, ability slots, focus the text box). | Should |
-| UI-5 | The AI's narration appears word by word as it is written, so you are never staring at a blank screen. | Must |
+| UI-5 | While the AI is reading your line, a short "thinking" marker shows; answers appear word by word. | Must |
 | UI-6 | Character sheet, inventory, journal, city map and settings open as panels over the game, not as separate pages. | Must |
 | UI-7 | A first-time walkthrough teaches moving, talking, rolling and fighting inside the opening scene. | Should |
 
@@ -190,12 +202,12 @@ first to slip. **Later** = after version 1.
 | ID | Requirement |
 |---|---|
 | Q-1 | Actions that do not need the AI (moving, standard attacks, enemy turns) respond in under 0.2 seconds. |
-| Q-2 | When the AI is needed, the first words appear within about 3 seconds on a normal connection. |
-| Q-3 | If the AI service fails or times out, the game says so, loses nothing, and offers "Try again". |
+| Q-2 | When the AI is needed, the interpreted action or answer appears within about 2 seconds on a normal connection. |
+| Q-3 | If the AI fails or times out, the game says so, loses nothing, and offers "Try again" or the keyword reading. |
 | Q-4 | A playthrough of 30 hours stays consistent: the game does not forget early events or slow down. |
 | Q-5 | The same save and the same dice seed replay the same way, so problems can be reproduced and fixed. |
 | Q-6 | Works in current Chrome, Edge, Firefox and Safari on a laptop. |
-| Q-7 | Target cost: a few cents per AI turn, a few dollars for a long session. To be measured in the first milestone. |
+| Q-7 | No money is spent. A long evening of play should use only a small part of your Claude allowance; this is measured in the first milestone. |
 
 ## 7. Not in version 1
 
@@ -203,14 +215,16 @@ first to slip. **Later** = after version 1.
 - 3D graphics, voice acting, generated images.
 - Phones. Tablets may work but are not a target.
 - Store releases.
-- A shared server. If the game is ever opened to other players without their own key, a small server is needed first.
+- AI-written narration. Story text comes from written-in-advance lines with details filled in.
+- A copy on GitHub Pages. Possible later, running with the AI off.
 
 ## 8. Things you should know
 
-- **It costs money to play.** Every AI turn is charged to your key. The cost meter and spending limit exist for this reason.
-- **Use a dedicated key with a spending cap.** Anyone using your browser profile could read a key stored there. A key made only for this game, with a monthly limit, keeps the risk small.
+- **It costs nothing extra.** The AI runs on your Claude subscription. It does share your usage allowance with your normal chats, which is why the AI's job is kept small.
+- **You play it on claude.ai,** not at a GitHub Pages address like your other games. The code is still kept in the GitHub project.
+- **The artifact is private to you** unless you share it. If you ever share it, each player uses their own Claude allowance and has their own saves.
 - **The look is a tabletop battle map.** Tokens on a drawn map, not animated characters. It reads clearly and can be built without an art team.
-- **The AI can still surprise you.** Code guarantees the facts and the dice. It does not guarantee every line of prose is good; a "Rewrite that" button covers the misses.
+- **The AI can misread you.** When it is unsure it asks, and every action can be undone before the dice are rolled.
 
 ## 9. Open questions
 
@@ -220,19 +234,20 @@ These do not block starting. My recommendation is first in each row.
 |---|---|---|
 | 1 | Is the Saint Corvin "Seven Minutes" twist the one you want? | Start with it. It is cheap to change before Act 1 is written. |
 | 2 | Tone: how gritty? | Crime-drama level by default, with a lighter option in settings. |
-| 3 | Narration language? | English interface. Narration in the language you choose in settings. |
-| 4 | Default AI model? | The strongest standard model (Claude Opus 5.5), with cheaper ones selectable. |
+| 3 | Language? | English interface and story text. AI answers in the language you choose in settings. |
+| 4 | Default AI model? | The quick, light model for interpreting; the standard one for character creation. |
 | 5 | Map art: drawn by code, or a free ready-made tile set? | Drawn by code first, for a consistent look. Revisit after the combat milestone. |
 
 ## 10. Build order
 
-Each step ends with something you can play on GitHub Pages.
+Steps 0–2 were built on the earlier plan (API key, GitHub Pages). Step S moves
+them to the artifact. From then on, each step ends with something you can play
+in the artifact on claude.ai.
 
 | Step | You can… |
 |---|---|
-| 0. Foundations | Open the page, enter a key, and get a reply from the game master. |
-| 1. First scene | Create a character and play one location with free text, dice and saving. Real cost is measured here. |
-| 2. The city | Walk around maps, right-click things, and travel between locations. |
+| 0–2. Built | Create a character, play a scene with dice and saves, walk the maps and travel the city. |
+| S. Switch | Play all of that in the artifact with no key: typed lines become actions, questions get short answers, saves follow you. AI usage per evening is measured here. |
 | 3. Combat | Fight turn-based battles with cover, abilities and improvised actions. |
 | 4. Companions | Recruit a party, control it, and watch approval change. |
 | 5. Living world | Rely on the journal, quests, factions, heat, invented locations and level-ups. |

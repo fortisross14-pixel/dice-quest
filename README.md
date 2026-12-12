@@ -1,13 +1,15 @@
 # Dice Quest
 
 A single-player role-playing game set in a modern city with a supernatural
-twist. An AI game master answers anything you try; code keeps the rules, the
-dice and the facts honest. Played in the browser on a laptop.
+twist. Type anything you want to try: a small AI interprets it into a game
+action or answers your question in a line, and code runs the rules, the dice,
+the fights and the story. Played on a laptop.
 
-**Play it:** https://fortisross14-pixel.github.io/dice-quest/
-
-- "Try the free demo" plays a short scripted scene with no key and no cost.
-- "New game" needs your own Claude API key. It stays in your browser.
+**Where it's going:** the game is moving to a Claude artifact on claude.ai, using
+your Claude subscription: no API key, no extra cost (step S below, see the
+documents). Until that's done, the current version is still at
+https://fortisross14-pixel.github.io/dice-quest/ and needs an API key for
+"New game"; "Try the free demo" is free.
 
 ## Where the build is
 
@@ -16,7 +18,8 @@ dice and the facts honest. Played in the browser on a laptop.
 | 0 | Published page, key entry, a reply from the game master | Built |
 | 1 | Character creation, one scene with free text, dice, saving, cost meter | Built |
 | 2 | 2D maps, click-to-move, city travel | Built |
-| 3 | Turn-based combat | Next |
+| S | Switch to a Claude artifact: AI interprets, code narrates, no key | Next |
+| 3 | Turn-based combat | Planned |
 | 4 | Companions | Planned |
 | 5 | Journal depth, factions, heat, level-ups | Planned |
 | 6 | Act 1 content and polish | Planned |
