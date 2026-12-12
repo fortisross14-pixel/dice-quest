@@ -12,6 +12,10 @@ async function start(page: Page) {
   await expect(page.getByTestId('story-log')).toContainText('Tallow Street')
 }
 
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('dice-quest:settings', JSON.stringify({ graphics: 'flat' })))
+})
+
 async function roll(page: Page) {
   await page.getByRole('button', { name: 'Roll the die' }).click()
   await expect(page.getByTestId('pending-roll')).toHaveCount(0, { timeout: 5000 })
