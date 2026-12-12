@@ -49,6 +49,8 @@ const SayIntent = z.object({
   replyFail: optionalText(300),
   /** The player asked who they are. */
   asksName: z.boolean().optional(),
+  /** What the player is asking about, if anything in particular. */
+  topic: z.enum(['name', 'job', 'home', 'news', 'self']).optional(),
   /** Id of another person the player is asking about. */
   about: z.string().optional(),
 })

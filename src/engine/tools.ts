@@ -12,6 +12,7 @@ import {
 } from './rules'
 import { arriveParty, ensureExit, placeActor, placeObject } from './map'
 import { rollDice } from './rng'
+import { changeRel } from './people'
 import {
   addItem, advanceClock, buildLocation, buildNpc, formatDuration, markPresentMet, partyMembers,
   resolveActor, resolveLocation, slug, uniqueId,
@@ -404,7 +405,8 @@ export const TOOLS = {
       if (!actor) return fail(`No such actor: ${input.actor}.`)
       if (state.party.memberIds.includes(actor.id)) return fail('Party members do not have an attitude score.')
       const before = actor.attitude
-      actor.attitude = clamp(before + ATTITUDE_STEPS[input.change], -2, 2)
+      if (actor.persona) changeRel(actor, 'personal', ATTITUDE_STEPS[input.change] * 15)
+      else actor.attitude = clamp(before + ATTITUDE_STEPS[input.change], -2, 2)
       if (actor.attitude === before) return ok(`${actor.name} is already ${ATTITUDE_LABELS[before]}.`)
       return ok(`${actor.name} is now ${ATTITUDE_LABELS[actor.attitude]}.`, [
         { tone: actor.attitude > before ? 'good' : 'bad', text: `${actor.name}: ${ATTITUDE_LABELS[before]} → ${ATTITUDE_LABELS[actor.attitude]}` },

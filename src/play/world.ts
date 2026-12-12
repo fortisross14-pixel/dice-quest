@@ -4,8 +4,8 @@
 import { FACTIONS, FACTION_PLAN_LENGTH } from '../content/factions'
 import { SHOPS, UNDER_THE_COUNTER, type ShopItem } from '../content/shops'
 import { placeActor, arriveParty } from '../engine/map'
-import type { PartyEvent } from '../engine/party'
-import { DisplayName } from '../engine/people'
+import { leaveParty, type PartyEvent } from '../engine/party'
+import { DisplayName, changeRel, learn, noteHistory } from '../engine/people'
 import { nextFloat } from '../engine/rng'
 import { advanceClock, buildNpc, markPresentMet, presentActors, uniqueId } from '../engine/state'
 import { FACTION_IDS, type FactionId, type GameState } from '../engine/types'
@@ -169,6 +169,7 @@ export function dailyTick(play: Play): void {
       }
     }
   })
+  betrayal(play)
   for (const rumour of rumours) {
     play.narrate(`Word on the street: ${rumour}`)
     play.tool('record_fact', { subject: 'Rumour', fact: rumour })
@@ -220,4 +221,40 @@ export function buy(play: Play, itemName: string | undefined): void {
   const dealer = UNDER_THE_COUNTER.includes(item) ? presentActors(play.state).find((actor) => actor.persona?.standing === 'criminal' && actor.attitude >= 1) : undefined
   if (dealer) play.speech(DisplayName(dealer), '"You didn\'t get this from me."')
   play.tool('give_item', { name: item.name, description: item.description, quantity: 1 })
+}
+
+// --- The friend who isn't --------------------------------------------------------------
+
+/**
+ * A treacherous person who has won the party's trust may, on any new day, rob
+ * them and vanish for a few days. It is the first time the player learns what
+ * they really are.
+ */
+function betrayal(play: Play): void {
+  if (play.state.party.money < 80) return
+  const traitor = Object.values(play.state.actors).find((actor) =>
+    actor.persona?.profile?.traits.includes('treacherous') && (actor.persona.rel?.personal ?? 0) >= 65 &&
+    !actor.persona.known?.traits.includes('treacherous') && actor.hp > 0)
+  if (!traitor) return
+  let roll = 1
+  play.update((draft) => {
+    roll = nextFloat(draft.rng)
+  })
+  if (roll > 0.35) return
+  const taken = Math.round(play.state.party.money * 0.6)
+  play.update((draft) => {
+    const actor = draft.actors[traitor.id]
+    draft.party.money -= taken
+    if (draft.party.memberIds.includes(actor.id)) leaveParty(draft, actor.id, true)
+    actor.locationId = null
+    actor.pos = null
+    draft.flags[`gone_${actor.id}`] = draft.clock.day + 2
+    learn(actor, 'treacherous')
+    changeRel(actor, 'personal', -100)
+    noteHistory(actor, draft.clock.day, `Took $${taken} from you and disappeared.`)
+  })
+  play.narrate(`Your money is gone: $${taken}, from the place only ${traitor.name} saw you keep it. ${traitor.name}'s phone goes straight to voicemail. Nobody has seen ${traitor.name} since last night.`)
+  play.log({ kind: 'chips', chips: [{ tone: 'bad', text: `−$${taken}` }, { tone: 'bad', text: `${traitor.name} is treacherous` }] })
+  play.tool('record_fact', { subject: traitor.name, fact: `${traitor.name} robbed you of $${taken} and vanished.` })
+  jot(play, `${traitor.name} robbed you and vanished.`)
 }

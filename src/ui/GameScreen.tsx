@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { GRADE_LABELS } from '../engine/checks'
-import { formatClock, partyMembers } from '../engine/state'
+import { formatClock, formatTime, partyMembers } from '../engine/state'
+import { clockLabel } from '../engine/calendar'
+import { AgendaDrawer } from './Agenda'
 import { DisplayName } from '../engine/people'
 import { SPEED, currentFighter, isPartyTurn, nearestExit } from '../engine/combat'
 import { approvalLabel, approvalOf } from '../engine/party'
@@ -25,7 +27,7 @@ function TopBar(props: { game: GameState }) {
     <div className="topbar">
       <div className="brand">Dice <span>Quest</span></div>
       <div className="stat"><b>{here.name}</b> · {here.district}</div>
-      <div className="stat">{formatClock(game.clock)}</div>
+      <div className="stat" title={formatClock(game.clock)}><b>{clockLabel(game)}</b> · {formatTime(game.clock.minute)} · day {game.clock.day}</div>
       <div className="stat"><b>${game.party.money}</b></div>
       {(game.heat?.[here.district] ?? 0) > 0 && (
         <div className={`stat heat${(game.heat[here.district] ?? 0) >= HEAT_WARY ? ' bad' : ''}`} title="How much the police and gangs are looking for you in this district. It cools a point a day.">
@@ -47,6 +49,7 @@ function TopBar(props: { game: GameState }) {
         <button onClick={() => openModal('map')}>City map</button>
         <button onClick={() => openModal('sheet')}>Character</button>
         <button onClick={() => openModal('inventory')}>Inventory</button>
+        <button onClick={() => openModal('agenda')}>Agenda</button>
         <button onClick={() => openModal('journal')}>Journal</button>
         <button onClick={() => openModal('saves')}>Saves</button>
         <button onClick={() => openModal('settings')}>Settings</button>
@@ -379,6 +382,7 @@ export function GameScreen() {
       {modal === 'sheet' && <SheetDrawer game={game} onClose={() => openModal(null)} />}
       {modal === 'inventory' && <InventoryDrawer game={game} onClose={() => openModal(null)} />}
       {modal === 'journal' && <JournalDrawer game={game} onClose={() => openModal(null)} />}
+      {modal === 'agenda' && <AgendaDrawer game={game} onClose={() => openModal(null)} />}
       {modal === 'saves' && <SavesDrawer onClose={() => openModal(null)} inGame />}
       {modal === 'settings' && <SettingsDrawer onClose={() => openModal(null)} />}
       {modal === 'map' && (

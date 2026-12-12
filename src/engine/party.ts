@@ -2,6 +2,7 @@
 // party does moves their approval.
 
 import { placeActor } from './map'
+import { setAttitude } from './people'
 import { clamp, type SkillId } from './rules'
 import type { Actor, GameState, Standing } from './types'
 
@@ -78,7 +79,7 @@ export function leaveParty(state: GameState, id: string, walkedOut: boolean): vo
   state.party.memberIds = state.party.memberIds.filter((other) => other !== id)
   actor.kind = 'npc'
   if (walkedOut) {
-    actor.attitude = Math.min(actor.attitude, -1)
+    setAttitude(actor, Math.min(actor.attitude, -1))
     actor.flagsLeft = true
   }
   const home = actor.persona?.home

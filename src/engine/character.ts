@@ -3,11 +3,12 @@ import {
   baseMaxHp, baseMaxStrain,
   type AttributeId, type KnackId, type SkillId, type TalentId,
 } from './rules'
-import type { Actor } from './types'
+import { GENDERS, type Actor, type Gender } from './types'
 
 /** What the player edits during creation. Turned into an Actor when the game starts. */
 export interface CharacterSheet {
   name: string
+  gender?: Gender
   concept: string
   description: string
   attributes: Record<AttributeId, number>
@@ -123,6 +124,7 @@ export function repairSheet(raw: Record<string, unknown>): CharacterSheet {
     talents,
     gear,
     hook: text(raw.hook, 300),
+    gender: GENDERS.includes(raw.gender as Gender) ? (raw.gender as Gender) : undefined,
   }
 }
 
@@ -150,6 +152,7 @@ export function actorFromSheet(sheet: CharacterSheet, id: string): Actor {
     ...base,
     id,
     name: sheet.name.trim(),
+    gender: sheet.gender,
     kind: 'player',
     role: sheet.concept.trim(),
     description: sheet.description.trim(),

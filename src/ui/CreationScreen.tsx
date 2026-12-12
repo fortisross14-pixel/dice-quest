@@ -40,6 +40,15 @@ function SheetEditor(props: { sheet: CharacterSheet; onChange: (sheet: Character
           <span>Name</span>
           <input type="text" value={sheet.name} maxLength={40} onChange={(event) => set({ name: event.target.value })} />
         </label>
+        <label className="field">
+          <span>Gender</span>
+          <select value={sheet.gender ?? ''} onChange={(event) => set({ gender: (event.target.value || undefined) as CharacterSheet['gender'] })}>
+            <option value="">Not stated</option>
+            <option value="woman">Woman</option>
+            <option value="man">Man</option>
+            <option value="nonbinary">Non-binary</option>
+          </select>
+        </label>
         <label className="field grow">
           <span>Who they are</span>
           <input type="text" value={sheet.concept} maxLength={80} placeholder="e.g. night-shift locksmith" onChange={(event) => set({ concept: event.target.value })} />

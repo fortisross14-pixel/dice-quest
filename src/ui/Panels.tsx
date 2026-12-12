@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  ATTITUDE_LABELS, ATTRIBUTES, ATTRIBUTE_NAMES, KNACKS, SKILLS, SKILL_IDS, TALENTS, TALENT_IDS, proficiencyBonus,
+  ATTRIBUTES, ATTRIBUTE_NAMES, KNACKS, SKILLS, SKILL_IDS, TALENTS, TALENT_IDS, proficiencyBonus,
 } from '../engine/rules'
 import { partyMembers } from '../engine/state'
-import { DisplayName } from '../engine/people'
+import { PeoplePage } from './People'
 import { FACTIONS } from '../content/factions'
 import { FACTION_IDS } from '../engine/types'
 import { heatLabel, nextLevelXp } from '../engine/world'
 import { EVENT_TEXT, LEAVE_AT, VALUES, approvalLabel, approvalOf, type PartyEvent } from '../engine/party'
 import type { Actor, GameState } from '../engine/types'
 import { useStore } from '../store/store'
-import { Drawer, Token, signed } from './common'
+import { Drawer, signed } from './common'
 
 function skillBonus(actor: Actor, id: (typeof SKILL_IDS)[number]): number {
   const talent = actor.talents.reduce((sum, talentId) => sum + (TALENTS[talentId].skillBonus?.[id] ?? 0), 0)
@@ -166,7 +166,6 @@ export function JournalDrawer(props: { game: GameState; onClose: () => void }) {
   const { game } = props
   const [tab, setTab] = useState<JournalTab>('quests')
   const quests = Object.values(game.quests)
-  const people = Object.values(game.actors).filter((actor) => actor.kind !== 'player' && actor.met)
   const places = Object.values(game.locations).filter((location) => location.visited)
   const labels: Record<JournalTab, string> = { quests: 'Quests', people: 'People', places: 'Places', world: 'The city', story: 'Story so far' }
   return (
@@ -187,24 +186,7 @@ export function JournalDrawer(props: { game: GameState; onClose: () => void }) {
           ))}
         </div>
       )}
-      {tab === 'people' && (
-        <div className="list">
-          {people.length === 0 && <div className="muted">Nobody yet.</div>}
-          {people.map((actor) => (
-            <div className="list-row" key={actor.id}>
-              <div className="row">
-                <Token name={actor.known === false ? '?' : actor.name} attitude={actor.attitude} small />
-                <div>
-                  <b>{DisplayName(actor)}</b>
-                  <div className="sub">{actor.known === false ? 'You don\'t know their name yet.' : actor.role}</div>
-                  {actor.persona?.secretKnown && <div className="sub">You've heard: {actor.persona.secret}</div>}
-                </div>
-              </div>
-              <span className="sub">{ATTITUDE_LABELS[actor.attitude]}</span>
-            </div>
-          ))}
-        </div>
-      )}
+      {tab === 'people' && <PeoplePage game={game} />}
       {tab === 'world' && (
         <div className="stack">
           <div className="section">

@@ -34,7 +34,7 @@ const VERB_PATTERNS: [Verb, RegExp][] = [
   ['examine', /\b(look|examine|inspect|study|watch|observe|check|eye)\b/],
 ]
 
-const SAY_PATTERN = /\b(say|tell|ask|talk|chat|speak|greet|chat up|shout|whisper|yell|call out)\b|^["“']|["”]$/
+const SAY_PATTERN = /\b(say|tell|ask|talk|chat|speak|greet|chat up|shout|whisper|yell|call out|what do you do|where do you live|anything going on|what'?s new)\b|^["“']|["”]$/
 const TONE_PATTERNS: [Tone, RegExp][] = [
   ['threaten', /\b(threaten|intimidate|or else|or i'll|scare)\b/],
   ['lie', /\b(lie|pretend|claim|bluff|fake|pose as|i'm a cop|i am a cop)\b/],
@@ -121,7 +121,15 @@ export function interpretByKeywords(state: GameState, text: string): Intent {
     const tone = TONE_PATTERNS.find(([, pattern]) => pattern.test(lower))?.[0] ?? 'chat'
     const asksName = /\b(your name|who are you|what'?s your name|what do (they|people) call you|introduce)\b/.test(lower) || undefined
     const about = presentOrMet(state).find((other) => other.id !== person.id && other.known !== false && mentions(text, other.name))
-    return { kind: 'say', to: person.id, tone: asksName ? 'ask' : tone, line: text.trim().slice(0, 200), ...(asksName ? { asksName } : {}), ...(about ? { about: about.id } : {}) }
+    const topic = asksName ? 'name'
+      : /\b(what do you do|your job|for a living|where do you work|what('?s| is) your work)\b/.test(lower) ? 'job'
+        : /\b(where do you live|live around|your place|where('?s| is) home)\b/.test(lower) ? 'home'
+          : /\b(anything (going on|happening|new)|what'?s (new|happening|going on)|any news|news|gossip|heard anything)\b/.test(lower) ? 'news'
+            : undefined
+    return {
+      kind: 'say', to: person.id, tone: topic ? 'ask' : tone, line: text.trim().slice(0, 200),
+      ...(asksName ? { asksName } : {}), ...(topic ? { topic } : {}), ...(about ? { about: about.id } : {}),
+    }
   }
   if (!verb && (lower.endsWith('?') || QUESTION_START.test(lower))) {
     const about = thing?.description ?? person?.description

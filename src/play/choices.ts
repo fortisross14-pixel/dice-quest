@@ -3,7 +3,9 @@
 
 import { distance } from '../engine/map'
 import { presentActors } from '../engine/state'
-import { DisplayName, isNightTime, refName } from '../engine/people'
+import { DisplayName, refName } from '../engine/people'
+import { formatWhen } from '../engine/calendar'
+import { offerReady, offerWhen } from './social'
 import { recruitBlocker } from '../engine/party'
 import type { Choice, GameState } from '../engine/types'
 
@@ -32,13 +34,13 @@ export function suggestChoices(state: GameState): Choice[] {
       choices.push({ label: 'Turn it down', intent: { kind: 'action', verb: 'decline', target: giver.id } })
     }
     if (offer.status !== 'accepted') continue
-    const time = offer.when === 'night' ? isNightTime(state.clock.minute) : !isNightTime(state.clock.minute)
-    if (offer.placeId === here.id && time) {
+    const when = offerWhen(offer)
+    if (offer.placeId === here.id && offerReady(state, offer)) {
       choices.push({ label: `Do the job: ${offer.summary.toLowerCase()}`, intent: { kind: 'action', verb: 'work', target: giver.id } })
-    } else if (offer.placeId === here.id) {
-      choices.push({ label: offer.when === 'night' ? 'Wait until dark' : 'Wait until morning', intent: { kind: 'action', verb: 'wait', item: offer.when === 'night' ? 'night' : 'morning' } })
+    } else if (offer.placeId === here.id && when) {
+      choices.push({ label: `Wait until ${formatWhen(state, when)} for the job`, intent: { kind: 'action', verb: 'wait', item: 'next commitment' } })
     } else if (here.exits.includes(offer.placeId) || state.locations[offer.placeId].hub || state.locations[offer.placeId].visited) {
-      choices.push({ label: `Go to ${state.locations[offer.placeId].name} for ${refName(giver)}`, intent: { kind: 'action', verb: 'go', target: offer.placeId } })
+      choices.push({ label: `Go to ${state.locations[offer.placeId].name} for ${refName(giver)}'s job${when ? ` (${formatWhen(state, when)})` : ''}`, intent: { kind: 'action', verb: 'go', target: offer.placeId } })
     }
   }
 
@@ -57,7 +59,9 @@ export function suggestChoices(state: GameState): Choice[] {
     if (choices.length >= 2) break
     if (choices.some((choice) => choice.intent.kind === 'say' && choice.intent.to === person.id)) continue
     if (person.known === false) {
-      choices.push({ label: `Ask ${refName(person)} their name`, intent: { kind: 'say', to: person.id, tone: 'ask', line: 'What\'s your name?', asksName: true } })
+      choices.push({ label: `Ask ${refName(person)} their name`, intent: { kind: 'say', to: person.id, tone: 'ask', line: 'What\'s your name?', asksName: true, topic: 'name' } })
+    } else if (person.persona?.known && !person.persona.known.job) {
+      choices.push({ label: `Ask ${person.name.split(' ')[0]} what they do`, intent: { kind: 'say', to: person.id, tone: 'ask', line: 'So what do you do?', topic: 'job' } })
     } else {
       choices.push({ label: `Talk to ${DisplayName(person)}`, intent: { kind: 'say', to: person.id, tone: 'chat', line: '' } })
     }

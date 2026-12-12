@@ -2,6 +2,7 @@ import { randomCast } from '../src/content/town'
 import { PREMADES, WORLD } from '../src/content/world'
 import type { CastSpec } from '../src/engine/cast'
 import { createGame } from '../src/engine/state'
+import { setAttitude } from '../src/engine/people'
 import type { CheckPreview, CheckResult, GameState } from '../src/engine/types'
 import type { DbApi, DocSnapshot } from '../src/platform/claude'
 import type { PlayUi } from '../src/play/play'
@@ -18,6 +19,7 @@ export function classicCast(): CastSpec {
       personality: npc.description, wants: npc.wants, secret: 'Nothing.', home: npc.locationId!, schedule: 'any' as const,
       attitude: npc.attitude, intro: `"${npc.name}."`, description: npc.description, tier: npc.tier, strengths: npc.strengths,
       trained: npc.trained, weapon: 'fists' as const, faction: 'none' as const, offer: null, gossip: [],
+      gender: 'man' as const, age: 40, orientation: 'straight' as const, residence: 'Ropewalk', social: 'reserved' as const, traits: [], hiring: null,
     })),
   }
 }
@@ -27,7 +29,7 @@ export function newGame(premade = 0, seed = 12345): GameState {
   for (const actor of Object.values(state.actors)) {
     actor.known = true
     if (actor.locationId === state.currentLocationId) actor.met = true
-    actor.attitude = WORLD.npcs.find((npc) => npc.id === actor.id)?.attitude ?? actor.attitude
+    setAttitude(actor, WORLD.npcs.find((npc) => npc.id === actor.id)?.attitude ?? actor.attitude)
     if (actor.knack === null) actor.knack = WORLD.npcs.find((npc) => npc.id === actor.id)?.knack ?? null
   }
   state.town = null

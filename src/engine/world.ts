@@ -3,6 +3,7 @@
 
 import { derivedMaxHp, derivedMaxStrain } from './character'
 import { clamp } from './rules'
+import { setAttitude } from './people'
 import { FACTION_IDS, type FactionId, type FactionState, type GameState } from './types'
 
 export const HEAT_MAX = 10
@@ -41,7 +42,7 @@ export function shiftFaction(state: GameState, faction: FactionId, step: number)
   const moved = entry.standing - before
   if (moved !== 0) {
     for (const actor of Object.values(state.actors)) {
-      if (actor.faction === faction && actor.kind === 'npc') actor.attitude = clamp(actor.attitude + Math.sign(moved), -2, 2)
+      if (actor.faction === faction && actor.kind === 'npc') setAttitude(actor, clamp(actor.attitude + Math.sign(moved), -2, 2))
     }
   }
   return moved

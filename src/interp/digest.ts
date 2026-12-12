@@ -38,6 +38,7 @@ Reply with only the JSON object, no other text. Use exactly one of these shapes:
 - reply: the person's answer in their own voice, 1 or 2 sentences, in quotes, true to their role, attitude and wants. For persuade, lie and threaten this is the answer if it WORKS.
 - replyFail: only for persuade, lie and threaten: the answer if it does NOT work.
 - asksName: true if the player asks who they are or their name. Then leave reply out: the game has their introduction.
+- topic: "name" (who they are), "job" (what they do), "home" (where they live), "news" (anything going on in town), "self" (about their life). Only when the player asks about that.
 - about: the id of another person the player asks about, if any. The game may add gossip it knows.
 - People only know what is plausible for them, never the secrets of the setting. They can refuse, dodge or lie.
 - Never put a person's name in a reply unless the player already knows it (see PEOPLE HERE). Never reveal a person's secret in their own reply; they hide it. A secret can colour how they act.
@@ -97,7 +98,10 @@ export function buildDigest(state: GameState, actorId: string, style: StyleSetti
     const known = person.known !== false
     const who = known ? `${person.name}, ${person.role}` : `${person.look} (the player does not know their name yet; it is ${person.name}; they appear to be a ${person.role})`
     const persona = person.persona
-    const hidden = persona ? ` Personality: ${persona.personality} Secret, never revealed by them: ${persona.secret}` : ''
+    const profile = persona?.profile
+    const facts = profile ? ` ${profile.gender}, ${profile.age}, works as ${profile.job}, lives in ${profile.residence}, ${profile.social} with strangers, ${profile.orientation}.` : ''
+    const rel = persona?.rel ? ` Feelings towards the player: personal ${persona.rel.personal}/100, business ${persona.rel.business}/100, romantic ${persona.rel.romantic}/100.` : ''
+    const hidden = persona ? `${facts}${rel} Personality: ${persona.personality} Secret, never revealed by them: ${persona.secret}${profile?.traits.length ? ` Hidden traits, never stated: ${profile.traits.join(', ')}.` : ''}` : ''
     lines.push(`- [${person.id}] ${who}; ${ATTITUDE_LABELS[person.attitude]} towards the party${person.hp < person.maxHp ? '; hurt' : ''}${state.combat?.enemies.includes(person.id) ? '; FIGHTING the party' : ''}. ${person.description} Wants: ${person.wants}${hidden}`)
   }
   const offered = Object.values(state.offers).filter((offer) => offer.status === 'offered' || offer.status === 'accepted')
@@ -160,7 +164,7 @@ export function buildPrompt(state: GameState, actorId: string, text: string, sty
 }
 
 export const CHARACTER_RULES = `Character creation for Dice Quest, a role-playing game in the present-day city of Saint Corvin, where some people have one small uncanny ability called a knack. Turn the player's description into a character sheet. Reply with only this JSON object:
-{"name":"...","concept":"...","description":"...","attributes":{"brawn":N,"reflex":N,"grit":N,"wits":N,"insight":N,"charm":N},"trained":[SKILL],"knack":KNACK,"talents":[TALENT],"gear":["..."],"hook":"..."}
+{"name":"...","gender":"man"|"woman"|"nonbinary","concept":"...","description":"...","attributes":{"brawn":N,"reflex":N,"grit":N,"wits":N,"insight":N,"charm":N},"trained":[SKILL],"knack":KNACK,"talents":[TALENT],"gear":["..."],"hook":"..."}
 - Keep any name they gave; otherwise invent a fitting one.
 - concept: a few words ("burned-out paramedic"). description: 2 or 3 sentences in second person.
 - attributes: assign each of 3, 2, 1, 1, 0 and -1 exactly once, to fit the description.

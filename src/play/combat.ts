@@ -6,7 +6,7 @@ import {
   defenseOf, inReach, isPartyTurn, nearestExit, nextTo, openCombat, reachable, weaponOf,
 } from '../engine/combat'
 import { arriveParty, distance, key, placeActor } from '../engine/map'
-import { DisplayName, displayName } from '../engine/people'
+import { DisplayName, displayName, setAttitude } from '../engine/people'
 import { rollDice, rollDie } from '../engine/rng'
 import { proficiencyBonus } from '../engine/rules'
 import { advanceClock, buildNpc, markPresentMet, pushChips, pushLog, uniqueId } from '../engine/state'
@@ -40,7 +40,7 @@ export function startFight(play: Play, enemies: string[], startedBy: string): vo
     ({ rolls } = openCombat(draft, enemies, startedBy))
     for (const id of enemies) {
       const enemy = draft.actors[id]
-      if (enemy.attitude > -2) enemy.attitude = -2
+      if (enemy.attitude > -2) setAttitude(enemy, -2)
     }
   })
   const names = rolls.map((entry) => `${entry.id === play.state.playerId ? 'You' : DisplayName(play.state.actors[entry.id])} ${entry.roll}`)
@@ -157,7 +157,7 @@ function checkEnd(play: Play): boolean {
     play.update((draft) => {
       for (const witness of Object.values(draft.actors)) {
         if (witness.kind === 'npc' && witness.locationId === draft.currentLocationId && witness.attitude > -2 && witness.hp > 0) {
-          witness.attitude = Math.max(-2, witness.attitude - 1)
+          setAttitude(witness, Math.max(-2, witness.attitude - 1))
         }
       }
     })

@@ -11,7 +11,8 @@ import { runBeat } from './beats'
 import { playerAction, startFight } from './combat'
 import type { Play } from './play'
 import { acceptOffer, afterTalk, declineOffer, doOffer, offerOf, offerReady } from './social'
-import { DisplayName, displayName, isNightTime, refName } from '../engine/people'
+import { DisplayName, displayName, refName, relOf } from '../engine/people'
+import { SLOTS, minutesUntil, nextSlot } from '../engine/calendar'
 import { isCompanion, joinParty, leaveParty, recruitBlocker } from '../engine/party'
 import { DISMISS_LINE, JOIN_LINES, REFUSE_LINES } from '../content/companions'
 import { arrest, buy, factionShift, jot, maybePoliceStop, runFromPolice, talkToPolice } from './world'
@@ -177,7 +178,11 @@ async function policeStop(play: Play, actorId: string, intent: Intent): Promise<
 
 const TONE_SKILL: Record<string, SkillId> = { persuade: 'persuasion', lie: 'deception', threaten: 'intimidation' }
 
-export function fallbackReply(state: GameState, person: Actor): string {
+export function fallbackReply(state: GameState, person: Actor, topic?: string): string {
+  const profile = person.persona?.profile
+  if (profile && topic === 'job') return `"I'm a ${profile.job}. Pays the rent, mostly."`
+  if (profile && topic === 'home') return relOf(person).personal >= 45 ? `"${profile.residence[0].toUpperCase()}${profile.residence.slice(1)}. Not much, but it's mine."` : '"Around."'
+  if (topic === 'news') return '"Nothing I\'d tell a stranger."'
   const authored = NPC_LINES[person.id]
   if (authored) {
     const lines = authored.filter((line) => !line.when || line.when(state))
@@ -194,12 +199,13 @@ async function talk(play: Play, actorId: string, intent: SayIntent): Promise<voi
   const skill = TONE_SKILL[intent.tone]
   const combat = play.state.combat
   const enemy = !!combat?.enemies.includes(person.id)
+  const topic = intent.topic ?? (intent.asksName ? 'name' : undefined)
 
   if (!skill) {
     // Asking a stranger's name: their own introduction is the answer.
-    const introOnly = intent.asksName && person.known === false && !!person.persona
-    if (!introOnly) play.speech(speaker(), intent.reply || fallbackReply(play.state, person))
-    afterTalk(play, person.id, { asksName: !!intent.asksName, about: intent.about, hostile: enemy })
+    const introOnly = topic === 'name' && person.known === false && !!person.persona
+    if (!introOnly) play.speech(speaker(), intent.reply || fallbackReply(play.state, person, topic))
+    afterTalk(play, person.id, { topic, about: intent.about, hostile: enemy })
     return
   }
   const difficulty: DifficultyId = enemy ? 'hard' : intent.tone === 'threaten' && person.level >= 4 ? 'hard' : 'moderate'
@@ -226,7 +232,7 @@ async function talk(play: Play, actorId: string, intent: SayIntent): Promise<voi
       play.tool('set_attitude', { actor: person.id, change: 'worse', reason: 'It went badly' })
     }
   }
-  if (!enemy) afterTalk(play, person.id, { asksName: !!intent.asksName, about: intent.about, hostile: intent.tone === 'threaten' })
+  if (!enemy) afterTalk(play, person.id, { topic, about: intent.about, hostile: intent.tone === 'threaten' })
 }
 
 // --- Actions ---------------------------------------------------------------------
@@ -322,15 +328,18 @@ async function act(play: Play, actorId: string, intent: ActionIntent): Promise<v
       return
     }
     case 'wait': {
-      const until = /night|dark|evening|late/i.test(`${intent.item ?? ''} ${intent.summary ?? ''}`) ? 20 * 60 + 30
-        : /morning|day|dawn|tomorrow/i.test(`${intent.item ?? ''} ${intent.summary ?? ''}`) ? 8 * 60 : null
-      if (until !== null) {
-        const now = state.clock.minute
-        const already = until === 8 * 60 ? !isNightTime(now) && now >= 8 * 60 : isNightTime(now)
-        if (already) return play.system(until === 8 * 60 ? 'It is already daytime.' : 'It is already dark.')
-        const minutes = (until - now + 24 * 60) % (24 * 60)
+      const text = `${intent.item ?? ''} ${intent.summary ?? ''}`.toLowerCase()
+      const slot = SLOTS.find((entry) => text.includes(entry)) ?? (/dark|late|tonight/.test(text) ? 'night' : /day|dawn|tomorrow/.test(text) ? 'morning' : null)
+      const planned = /next|appointment|job|shift|commitment/.test(text)
+        ? state.agenda.filter((entry) => entry.status === 'planned' && minutesUntil(state, entry) > 0).sort((x, y) => minutesUntil(state, x) - minutesUntil(state, y))[0]
+        : undefined
+      const target = planned ? { day: planned.day, slot: planned.slot } : slot ? nextSlot(state, slot) : null
+      if (target) {
+        const minutes = minutesUntil(state, target)
+        if (minutes <= 0) return play.system(`It is already ${target.slot}.`)
         play.tool('advance_time', { minutes: Math.min(720, minutes) })
-        play.narrate(until === 8 * 60 ? 'You find somewhere to sit out the night. Morning comes grey and slow.' : 'You kill the hours until the streetlights come on.')
+        if (minutes > 720) play.tool('advance_time', { minutes: Math.min(720, minutes - 720) })
+        play.narrate(target.slot === 'morning' ? 'You find somewhere to sit out the night. Morning comes grey and slow.' : `You kill time until ${target.slot === 'night' ? 'the streetlights come on' : `the ${target.slot}`}.`)
         return
       }
       play.tool('advance_time', { minutes: 15 })

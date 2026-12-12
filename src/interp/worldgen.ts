@@ -38,7 +38,7 @@ Reply with ONLY one JSON object of this shape:
  "reason": "1 sentence: why the character came to town",
  "arrival": "3-4 sentences, second person, present tense: the character arriving at the start place, what they see, that they know nobody. Do not name any resident.",
  "start": "${ARRIVAL_PLACE}",
- "people": [ 8 objects like:
+ "people": [ 12 objects like:
   {
    "key": "short_unique_key",
    "name": "First Last",
@@ -55,6 +55,10 @@ Reply with ONLY one JSON object of this shape:
    "tier": "minor" | "capable" | "dangerous" (how dangerous in a fight),
    "strengths": up to 2 of ["brawn","reflex","grit","wits","insight","charm"],
    "trained": up to 4 of ${JSON.stringify(SKILL_IDS)},
+   "gender": "man" | "woman" | "nonbinary", "age": number, "orientation": "straight" | "gay" | "bi" | "ace",
+   "residence": "where they live, a few words", "social": "open" | "warm" | "charming" | "reserved" | "guarded" | "blunt" (how they treat strangers),
+   "traits": up to 2 hidden traits from ["treacherous","loyal","jealous","gossip","honest","greedy","romantic","violent","generous","lazy"],
+   "hiring": null, or a steady job they can give: { "title": "...", "place": PLACE_ID, "days": weekday numbers 0=Monday..6=Sunday, "slot": "morning" | "afternoon" | "evening" | "night", "pay": dollars per shift, "skill": one skill id },
    "weapon": one of ${WEAPON_IDS.map((entry) => `"${entry}"`).join(', ')} they carry if things turn violent,
    "faction": "tallymen" | "bureau" | "halden" | "seventh" | "none" (who they belong to, often "none"),
    "offer": null, or a job they will offer the player once they have talked a little:
@@ -67,8 +71,11 @@ Reply with ONLY one JSON object of this shape:
 }
 
 Rules:
-- Exactly 8 people, a mix of standings: at least one rich or heir, one poor or drifter, one worker, one official, one popular figure, and one criminal who seems friendly and harmless at first.
-- The friendly criminal offers a criminal job at night ("dangerous": true). At least one other person offers honest work by day ("kind": "legal"). At most 4 people have offers.
+- Exactly 12 people. Most are ordinary people with no offer and no hiring, just a life: a nurse, a student, a cook, a retired teacher. Give everyone a real profile.
+- Exactly one very open, friendly person who acts like the player's best friend from the start, with the hidden trait "treacherous".
+- At least two people are "hiring" (steady jobs with a weekly schedule). Only the friendly criminal and at most one other have a one-off "offer".
+- A mix of standings: at least one rich or heir, one poor or drifter, one worker, one official, one popular figure, and one criminal who seems friendly and harmless at first.
+- The friendly criminal offers a criminal job at night ("dangerous": true).
 - At least two different people have gossip about the friendly criminal, warning the player (e.g. "I saw you talking to him, be careful, he's in and out of jail"). Gossip must be consistent with secrets.
 - Spread homes across at least 5 different places. At least 2 people at ${ARRIVAL_PLACE} or loc_stopped_clock.
 - Plausible, grounded crime-drama people. Tone: ${tone === 'lighter' ? 'lighter and wry' : 'gritty'}. Write all text in ${language}; keys, ids and enum values stay in English.

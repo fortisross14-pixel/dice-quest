@@ -13,6 +13,7 @@ import type { CombatAction } from '../play/combat'
 import { pushLog } from '../engine/state'
 import { derivedMaxHp, derivedMaxStrain } from '../engine/character'
 import type { SkillId, TalentId } from '../engine/rules'
+import type { Slot } from '../engine/calendar'
 import { currentFighter } from '../engine/combat'
 import { KeywordInterpreter } from '../interp/keyword'
 import { AiError } from '../interp/types'
@@ -26,7 +27,7 @@ import {
 import { loadSettings, storeSettings, type Settings } from './settings'
 
 export type Screen = 'title' | 'create' | 'game'
-export type Modal = null | 'sheet' | 'inventory' | 'journal' | 'settings' | 'saves' | 'map'
+export type Modal = null | 'sheet' | 'inventory' | 'journal' | 'settings' | 'saves' | 'map' | 'agenda'
 
 /** Whether typed lines go to Claude: checking at start-up, on, off (not available / switched off), or paused after a usage limit. */
 export type AiStatus = 'checking' | 'on' | 'off' | 'paused'
@@ -87,6 +88,8 @@ interface Store {
   newGame(sheet: CharacterSheet, reason: string): Promise<void>
   combatAct(action: CombatAction): Promise<void>
   chooseTalent(id: TalentId): void
+  addNote(day: number, slot: Slot, text: string): void
+  removeNote(id: string): void
   chooseSkill(id: SkillId): void
   begin(): Promise<void>
   act(text: string): Promise<void>
@@ -353,6 +356,26 @@ export const useStore = create<Store>((set, get) => {
         set({ creating: null })
       }
       await startTurn({ kind: 'begin' })
+    },
+
+    addNote(day, slot, text) {
+      const game = get().game
+      if (!game || !text.trim()) return
+      const next = produce(game, (draft) => {
+        draft.agenda.push({ id: `note_${Date.now()}`, day, slot, title: text.trim().slice(0, 80), kind: 'note', status: 'planned' })
+      })
+      set({ game: next })
+      save(next)
+    },
+
+    removeNote(id) {
+      const game = get().game
+      if (!game) return
+      const next = produce(game, (draft) => {
+        draft.agenda = draft.agenda.filter((entry) => entry.id !== id)
+      })
+      set({ game: next })
+      save(next)
     },
 
     chooseTalent(id) {

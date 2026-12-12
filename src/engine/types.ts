@@ -1,4 +1,5 @@
 import type { AttributeId, ConditionId, DifficultyId, KnackId, SkillId, TalentId } from './rules'
+export type { SkillId } from './rules'
 
 export type ActorId = string
 export type LocationId = string
@@ -55,6 +56,8 @@ export interface Actor {
   flagsLeft?: boolean
   /** The faction they belong to, if any. */
   faction?: FactionId
+  /** The player's gender (residents keep theirs in persona.profile). */
+  gender?: Gender
   /** The player's experience, and choices owed from levelling up. */
   xp?: number
   pendingTalents?: number
@@ -77,6 +80,69 @@ export interface Encounter {
   officers: ActorId[]
 }
 
+export const GENDERS = ['man', 'woman', 'nonbinary'] as const
+export type Gender = (typeof GENDERS)[number]
+export const ORIENTATIONS = ['straight', 'gay', 'bi', 'ace'] as const
+export type Orientation = (typeof ORIENTATIONS)[number]
+export const SOCIAL_STYLES = ['open', 'warm', 'charming', 'reserved', 'guarded', 'blunt'] as const
+export type SocialStyle = (typeof SOCIAL_STYLES)[number]
+/** Hidden character traits: found out over time, by what people do and what others say. */
+export const TRAITS = ['treacherous', 'loyal', 'jealous', 'gossip', 'honest', 'greedy', 'romantic', 'violent', 'generous', 'lazy'] as const
+export type Trait = (typeof TRAITS)[number]
+
+/** Who someone is. The party learns it piece by piece (see KnownProfile). */
+export interface Profile {
+  gender: Gender
+  age: number
+  orientation: Orientation
+  /** What they do for a living. */
+  job: string
+  /** Where they live, in words: "a flat above the noodle counter". */
+  residence: string
+  social: SocialStyle
+  traits: Trait[]
+}
+
+/** What the party has found out about someone's profile. */
+export interface KnownProfile {
+  job: boolean
+  residence: boolean
+  orientation: boolean
+  social: boolean
+  traits: Trait[]
+}
+
+/** How someone feels about the player, 0 to 100 each. */
+export interface Relations {
+  personal: number
+  business: number
+  romantic: number
+}
+
+/** A line in the record of dealings with someone. */
+export interface HistoryNote {
+  day: number
+  text: string
+}
+
+/** Something another person said about someone. */
+export interface Hearsay {
+  day: number
+  from: ActorId
+  text: string
+}
+
+/** A steady job someone can give. */
+export interface JobOpening {
+  title: string
+  placeId: LocationId
+  /** Weekday numbers, 0 = Monday. */
+  days: number[]
+  slot: 'morning' | 'afternoon' | 'evening' | 'night'
+  pay: number
+  skill: SkillId
+}
+
 export const STANDINGS = ['rich', 'heir', 'poor', 'worker', 'popular', 'official', 'criminal', 'drifter'] as const
 export type Standing = (typeof STANDINGS)[number]
 
@@ -96,11 +162,20 @@ export interface Persona {
   /** What they say when asked their name. */
   intro: string
   /** What they would tell the party about other people the party has talked to. */
-  gossip: { about: ActorId; line: string; told: boolean }[]
+  gossip: { about: ActorId; line: string; told: boolean; reveals?: Trait }[]
   /** How many times the party has talked to them. */
   talks: number
   /** As a companion: 0 to 100, how they feel about the way the party behaves. */
   approval?: number
+  profile?: Profile
+  known?: KnownProfile
+  rel?: Relations
+  history?: HistoryNote[]
+  hearsay?: Hearsay[]
+  /** Dating the player. */
+  partner?: boolean
+  /** A steady job they can give the player. */
+  hiring?: JobOpening
 }
 
 /** A job someone offers: a gig, a favour or honest work. */
@@ -122,6 +197,9 @@ export interface Offer {
   /** If it goes wrong, it turns into a fight. */
   dangerous: boolean
   status: 'hidden' | 'offered' | 'accepted' | 'declined' | 'done' | 'failed' | 'missed'
+  /** The slot it is set for, decided when it is offered. */
+  day?: number
+  slot?: 'morning' | 'afternoon' | 'evening' | 'night'
   /** The day it was accepted: it must be done by the end of the next night. */
   acceptedDay?: number
 }
@@ -134,6 +212,35 @@ export interface Town {
   arrival: string
   /** Why the character came. */
   reason: string
+}
+
+/** Something in the agenda: a job, a shift, an event, a date, or the player's own note. */
+export interface Commitment {
+  id: string
+  day: number
+  slot: 'morning' | 'afternoon' | 'evening' | 'night'
+  title: string
+  placeId?: LocationId
+  kind: 'gig' | 'shift' | 'event' | 'date' | 'note'
+  refId?: string
+  status: 'planned' | 'done' | 'missed' | 'cancelled'
+}
+
+/** A steady job the player holds. */
+export interface Employment {
+  id: string
+  employerId: ActorId
+  title: string
+  placeId: LocationId
+  days: number[]
+  slot: 'morning' | 'afternoon' | 'evening' | 'night'
+  pay: number
+  skill: SkillId
+  rank: number
+  /** Days worked and days missed, for the weekly review. */
+  worked: number[]
+  missed: number[]
+  hiredDay: number
 }
 
 export interface CombatState {
@@ -290,6 +397,34 @@ export interface GameState {
   heat: Record<string, number>
   factions: Record<FactionId, FactionState>
   encounter: Encounter | null
+  agenda: Commitment[]
+  jobs: Record<string, Employment>
+  storylines: Record<string, Storyline>
 }
 
-export const SAVE_VERSION = 5
+/** Something happening in town: a wedding, an election, a crime, a deal. */
+export interface Storyline {
+  id: string
+  kind: 'wedding' | 'election' | 'crime' | 'business'
+  title: string
+  /** What the party knows, once it has heard. */
+  summary: string
+  /** Who plays which part: bride, candidate, culprit… */
+  roles: Record<string, ActorId>
+  /** When it comes to a head. */
+  day: number
+  slot: 'morning' | 'afternoon' | 'evening' | 'night'
+  placeId: LocationId
+  /** The party has heard about it. */
+  known: boolean
+  /** People who can tell the party about it. */
+  knownBy: ActorId[]
+  /** Free-form progress: votes, clues, invitations, money in. */
+  progress: Record<string, number>
+  status: 'active' | 'over'
+  outcome?: string
+  /** The party's own notes on it, shown in the journal. */
+  notes: HistoryNote[]
+}
+
+export const SAVE_VERSION = 6

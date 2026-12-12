@@ -19,7 +19,17 @@ export function migrateState(saved: GameState): GameState {
   if (state.version < 2) state = toVersion2(state)
   if (state.version < 3) state = toVersion3(state)
   if (state.version < 4) state = toVersion4(state)
-  return toVersion5(state)
+  if (state.version < 5) state = toVersion5(state)
+  return toVersion6(state)
+}
+
+/** Version 6 adds the agenda, steady jobs and storylines. */
+function toVersion6(state: GameState): GameState {
+  state.agenda = state.agenda ?? []
+  state.jobs = state.jobs ?? {}
+  state.storylines = state.storylines ?? {}
+  state.version = SAVE_VERSION
+  return state
 }
 
 /** Version 5 adds heat, factions and police stops. */
@@ -27,7 +37,7 @@ function toVersion5(state: GameState): GameState {
   state.heat = state.heat ?? {}
   state.factions = state.factions ?? freshFactions()
   state.encounter = state.encounter ?? null
-  state.version = SAVE_VERSION
+  state.version = 5
   return state
 }
 

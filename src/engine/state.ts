@@ -174,6 +174,9 @@ export function createGame(options: {
     heat: {},
     factions: freshFactions(),
     encounter: null,
+    agenda: [],
+    jobs: {},
+    storylines: {},
   }
   applyCast(state, cast, ids)
   for (const { id, spot } of spots) {

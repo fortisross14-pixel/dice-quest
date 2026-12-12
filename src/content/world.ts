@@ -266,6 +266,7 @@ export const PREMADES: Premade[] = [
     tagline: 'Fixes people. Knack: Mend.',
     sheet: {
       name: 'Dani Okafor',
+      gender: 'woman',
       concept: 'burned-out paramedic',
       description:
         'You have worked night shifts on a Saint Corvin ambulance for eleven years. You can close a wound with your hands now, and you have told nobody.',
@@ -281,6 +282,7 @@ export const PREMADES: Premade[] = [
     tagline: 'Talks his way in and out. No knack.',
     sheet: {
       name: 'Leo Marsh',
+      gender: 'man',
       concept: 'small-time con artist',
       description:
         'You sell things you do not own to people who should know better. You have no knack at all, which in this city is starting to feel like a disadvantage.',
@@ -296,6 +298,7 @@ export const PREMADES: Premade[] = [
     tagline: 'Sees what others miss. Knack: Static.',
     sheet: {
       name: 'Ines Varga',
+      gender: 'woman',
       concept: 'ex-cop turned night courier',
       description:
         'You left the force after filing a report about the Seven Minutes that nobody would sign. Now you ride packages across the city at night, and electronics misbehave when you are angry.',

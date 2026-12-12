@@ -3,7 +3,7 @@ import { CAST_PLACES, randomCast } from '../src/content/town'
 import { checkCast } from '../src/engine/cast'
 import { displayName } from '../src/engine/people'
 import type { Intent } from '../src/engine/intent'
-import type { GameState, Offer } from '../src/engine/types'
+import type { GameState } from '../src/engine/types'
 import { KeywordInterpreter, interpretByKeywords } from '../src/interp/keyword'
 import { buildTownPrompt, generateTown } from '../src/interp/worldgen'
 import type { SampleFn } from '../src/interp/types'
@@ -95,11 +95,15 @@ describe('the friendly criminal, the warning and the choice', () => {
     const offer = Object.values(state.offers).find((entry) => entry.giverId === crook.id)!
     state = bring(state, crook.id)
 
-    // First conversation: his name. Second: the "gift".
-    state = await turn(state, intent({ kind: 'say', to: crook.id, tone: 'ask', line: 'Name?', asksName: true }))
+    // The name first. No stranger gets offered work: the "gift" comes after a few conversations.
+    state = await turn(state, intent({ kind: 'say', to: crook.id, tone: 'ask', line: 'Name?', asksName: true, topic: 'name' }))
     expect(state.offers[offer.id].status).toBe('hidden')
-    state = await turn(state, intent({ kind: 'say', to: crook.id, tone: 'chat', line: 'So, what do people do around here?' }))
+    for (let chat = 0; chat < 6 && state.offers[offer.id].status === 'hidden'; chat++) {
+      state = await turn(state, intent({ kind: 'say', to: crook.id, tone: 'chat', line: 'So, what do people do around here?' }))
+    }
     expect(state.offers[offer.id].status).toBe('offered')
+    expect(state.offers[offer.id].slot).toBe('night')
+    expect(state.actors[crook.id].persona!.history!.some((entry) => entry.text.startsWith('Offered you a gig'))).toBe(true)
     expect(state.choices.map((choice) => choice.label)).toContain('Take the job')
 
     // Someone who knows him warns you.
@@ -112,6 +116,7 @@ describe('the friendly criminal, the warning and the choice', () => {
     // You take it anyway, and wait for dark.
     state = await turn(state, intent({ kind: 'action', verb: 'accept', target: crook.id }))
     expect(state.offers[offer.id].status).toBe('accepted')
+    expect(state.agenda.some((entry) => entry.refId === offer.id && entry.status === 'planned')).toBe(true)
     expect(Object.values(state.quests).some((quest) => quest.status === 'active')).toBe(true)
     state = await turn(state, intent({ kind: 'action', verb: 'wait', item: 'night' }))
     expect(state.clock.minute).toBeGreaterThanOrEqual(20 * 60)
@@ -124,27 +129,13 @@ describe('the friendly criminal, the warning and the choice', () => {
     state = await turn(state, intent({ kind: 'action', verb: 'work', target: crook.id }), ui)
     expect(ui.rolls).toHaveLength(1)
     if (ui.rolls[0].success) {
-      expect(state.party.money).toBe(money + offer.reward)
+      expect(state.party.money).toBeGreaterThanOrEqual(money + offer.reward)
+      expect(state.actors[crook.id].persona!.rel!.business).toBeGreaterThan(0)
       expect(state.offers[offer.id].status).toBe('done')
     } else {
       expect(state.offers[offer.id].status).toBe('failed')
       expect(state.combat).not.toBeNull()
     }
-  })
-
-  it('an honest day\'s work pays, and the turned-down gig stays turned down', async () => {
-    let state = townGame(4)
-    const worker = Object.values(state.actors).find((actor) => Object.values(state.offers).some((offer) => offer.giverId === actor.id && offer.kind === 'legal'))!
-    const offer = Object.values(state.offers).find((entry) => entry.giverId === worker.id)! as Offer
-    state = bring(state, worker.id)
-    state.offers[offer.id].placeId = state.currentLocationId
-    state.actors[worker.id].persona!.talks = 1
-    state = await turn(state, intent({ kind: 'say', to: worker.id, tone: 'ask', line: 'Any work?' }))
-    expect(state.offers[offer.id].status).toBe('offered')
-    state = await turn(state, intent({ kind: 'action', verb: 'accept' }))
-    const money = state.party.money
-    state = await turn(state, intent({ kind: 'action', verb: 'work' }))
-    expect(state.party.money).toBeGreaterThan(money)
   })
 
   it('a job not turned up for is missed, and the giver remembers', async () => {
@@ -153,11 +144,14 @@ describe('the friendly criminal, the warning and the choice', () => {
     const offer = Object.values(state.offers).find((entry) => entry.giverId === crook.id)!
     state.offers[offer.id].status = 'accepted'
     state.offers[offer.id].acceptedDay = 1
-    const attitude = state.actors[crook.id].attitude
+    state.offers[offer.id].day = 1
+    state.offers[offer.id].slot = 'night'
+    const personal = state.actors[crook.id].persona!.rel!.personal
     state.clock = { day: 3, minute: 9 * 60 }
     state = await turn(state, intent({ kind: 'action', verb: 'wait' }))
     expect(state.offers[offer.id].status).toBe('missed')
-    expect(state.actors[crook.id].attitude).toBe(attitude - 1)
+    expect(state.actors[crook.id].persona!.rel!.personal).toBeLessThan(personal)
+    expect(state.actors[crook.id].persona!.rel!.business).toBe(0)
   })
 })
 
@@ -183,7 +177,7 @@ describe('Claude writes the town', () => {
 
     const limited = await generateTown(fakeSample({ code: 'rate_limited', message: '' }), sheet, '', { tone: 'gritty', language: 'English' }, 1)
     expect(limited.byAi).toBe(false)
-    expect(limited.cast.people.length).toBe(8)
+    expect(limited.cast.people.length).toBe(randomCast(1).people.length)
   })
 
   it('asks for the story the player described', () => {

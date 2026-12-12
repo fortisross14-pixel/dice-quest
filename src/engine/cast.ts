@@ -5,7 +5,12 @@
 
 import { z } from 'zod'
 import { ATTRIBUTES, DIFFICULTY_IDS, SKILL_IDS } from './rules'
-import { FACTION_IDS, STANDINGS, WEAPON_IDS, type GameState, type Offer } from './types'
+import { FACTION_IDS, GENDERS, ORIENTATIONS, SOCIAL_STYLES, STANDINGS, TRAITS, WEAPON_IDS, type GameState, type Offer, type SocialStyle } from './types'
+import { SLOTS } from './calendar'
+import { attitudeFor, personalFor } from './people'
+
+/** How warm people start towards a stranger, by how they are. */
+const START_PERSONAL: Record<SocialStyle, number> = { open: 58, warm: 50, charming: 50, blunt: 40, reserved: 35, guarded: 25 }
 import { uniqueId, type NpcSpec } from './state'
 
 const text = (max: number) => z.string().trim().min(1).transform((value) => value.slice(0, max))
@@ -44,7 +49,21 @@ export const PersonSpec = z.object({
   weapon: z.enum(WEAPON_IDS).catch('fists'),
   faction: z.enum([...FACTION_IDS, 'none']).catch('none'),
   offer: OfferSpec.nullish().catch(null),
-  gossip: z.array(z.object({ about: z.string(), line: text(300) })).catch([]),
+  gossip: z.array(z.object({ about: z.string(), line: text(300), reveals: z.enum(TRAITS).optional().catch(undefined) })).catch([]),
+  gender: z.enum(GENDERS).catch('man'),
+  age: z.coerce.number().catch(35).transform((value) => Math.max(18, Math.min(90, Math.round(value)))),
+  orientation: z.enum(ORIENTATIONS).catch('straight'),
+  residence: text(120).catch('somewhere in Ropewalk'),
+  social: z.enum(SOCIAL_STYLES).catch('reserved'),
+  traits: z.array(z.enum(TRAITS)).catch([]).transform((list) => [...new Set(list)].slice(0, 3)),
+  hiring: z.object({
+    title: text(60),
+    place: z.string(),
+    days: z.array(z.coerce.number().int().min(0).max(6)).min(1).max(7),
+    slot: z.enum(SLOTS),
+    pay: z.coerce.number().transform((value) => Math.max(20, Math.min(300, Math.round(value)))),
+    skill: z.enum(SKILL_IDS),
+  }).nullish().catch(null),
 })
 
 export const CastSchema = z.object({
@@ -52,7 +71,7 @@ export const CastSchema = z.object({
   arrival: text(700),
   reason: text(240),
   start: z.string(),
-  people: z.array(PersonSpec).min(4).max(12),
+  people: z.array(PersonSpec).min(4).max(16),
 })
 
 export type PersonSpec = z.infer<typeof PersonSpec>
@@ -83,6 +102,7 @@ export function checkCast(raw: unknown, placeIds: string[]): { ok: true; cast: C
   for (const person of cast.people) {
     if (!places.has(person.home)) person.home = placeIds[cast.people.indexOf(person) % placeIds.length]
     if (person.offer && !places.has(person.offer.place)) person.offer.place = person.home
+    if (person.hiring && !places.has(person.hiring.place)) person.hiring.place = person.home
     person.gossip = person.gossip.filter((entry) => entry.about !== person.key && seenKeys.has(entry.about)).slice(0, 3)
   }
   if (cast.people.length < 4) return { ok: false, error: 'Fewer than 4 distinct people.' }
@@ -94,7 +114,7 @@ export function checkCast(raw: unknown, placeIds: string[]): { ok: true; cast: C
   if (!cast.people.some((person) => person.offer?.kind === 'criminal' || person.offer?.kind === 'shady')) {
     return { ok: false, error: 'Nobody offers a shady or criminal job.' }
   }
-  if (!cast.people.some((person) => person.offer?.kind === 'legal')) return { ok: false, error: 'Nobody offers honest work.' }
+  if (!cast.people.some((person) => person.offer?.kind === 'legal' || person.hiring)) return { ok: false, error: 'Nobody offers honest work.' }
   return { ok: true, cast }
 }
 
@@ -133,6 +153,8 @@ export function applyCast(state: GameState, cast: CastSpec, ids: Record<string, 
     actor.known = false
     actor.weapon = person.weapon
     if (person.faction !== 'none') actor.faction = person.faction
+    const rel = { personal: Math.max(5, Math.min(90, START_PERSONAL[person.social] + (personalFor(person.attitude) - 45) / 2)), business: 0, romantic: 0 }
+    actor.attitude = attitudeFor(rel.personal)
     actor.persona = {
       standing: person.standing,
       personality: person.personality,
@@ -141,8 +163,17 @@ export function applyCast(state: GameState, cast: CastSpec, ids: Record<string, 
       home: person.home,
       schedule: person.schedule,
       intro: person.intro,
-      gossip: person.gossip.map((entry) => ({ about: ids[entry.about], line: entry.line, told: false })),
+      gossip: person.gossip.map((entry) => ({ about: ids[entry.about], line: entry.line, told: false, ...(entry.reveals ? { reveals: entry.reveals } : {}) })),
       talks: 0,
+      profile: {
+        gender: person.gender, age: person.age, orientation: person.orientation, job: person.role,
+        residence: person.residence, social: person.social, traits: person.traits,
+      },
+      known: { job: false, residence: false, orientation: false, social: false, traits: [] },
+      rel,
+      history: [],
+      hearsay: [],
+      ...(person.hiring ? { hiring: { title: person.hiring.title, placeId: person.hiring.place, days: [...new Set(person.hiring.days)].sort(), slot: person.hiring.slot, pay: person.hiring.pay, skill: person.hiring.skill } } : {}),
     }
     if (person.offer) {
       const offer: Offer = {
