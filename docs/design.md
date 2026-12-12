@@ -279,9 +279,15 @@ The result is stored like any authored location.
 5. For `request_check`, the UI shows the roll and waits for the player to click "Roll". The result returns to the GM, which narrates the outcome.
 6. The loop repeats until the GM ends its turn. The draft is committed and autosaved.
 
-If anything fails mid-turn, the draft is discarded and "Try again" is offered
-(`Q-3`). Dice already rolled in that turn are kept and reused on retry, so
-retrying cannot be used to re-roll.
+A reply whose tool calls only change state (an item, money, an attitude, the
+suggested actions) ends the turn without a second request. Their results are
+sent back at the start of the next turn. Only a check, a refused call or travel
+needs an immediate follow-up, so most turns cost one request and a turn with a
+check costs two.
+
+If anything fails mid-turn, the working copy is kept and "Try again" resumes
+from the last completed step (`Q-3`); "Cancel" discards it. Dice are part of
+the state, so neither retrying nor reloading can be used to re-roll.
 
 ### 7.3 Tools
 
@@ -344,7 +350,8 @@ This is what keeps a 30-hour game consistent (`Q-4`).
 | Effort | Set explicitly: `low` for in-scene turns, `medium` for character creation, new locations and chapter summaries. To be tuned by measurement in milestone 1. |
 | Tool choice | Automatic. Current models reject forced tool calls, so the instructions say which tool fits which situation. |
 | Tool schemas | `strict: true` on every tool, and validated again with Zod before the engine acts. |
-| Refusals | `stop_reason: "refusal"` is handled explicitly: an out-of-character notice, no turn lost (`ACT-6`). The server-side fallback option is enabled where the chosen model supports it. |
+| Refusals | `stop_reason: "refusal"` is handled explicitly: an out-of-character notice, no turn lost (`ACT-6`). The server-side fallback option is requested by default. |
+| Degrading | If the service rejects the fallback option or strict schemas, the client retries without them and remembers what worked. The engine validates every tool call regardless. |
 | Caching | Breakpoints after layers 1 and 2 and at the end of the conversation. Cache hits are checked from the usage figures in development builds. |
 
 Model ids and prices live in one data file, so a new model is a one-line change.

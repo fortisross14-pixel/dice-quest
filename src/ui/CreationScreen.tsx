@@ -1,0 +1,206 @@
+import { useState } from 'react'
+import { PREMADES } from '../content/world'
+import { blankSheet, sheetLimits, validateSheet, type CharacterSheet } from '../engine/character'
+import {
+  ATTRIBUTES, ATTRIBUTE_NAMES, CREATION, KNACKS, KNACK_IDS, SKILLS, SKILL_IDS, TALENTS, TALENT_IDS,
+  baseMaxHp, baseMaxStrain,
+  type AttributeId, type KnackId,
+} from '../engine/rules'
+import { GmError } from '../gm/types'
+import { useStore } from '../store/store'
+import { signed } from './common'
+
+const VALUES = [3, 2, 1, 0, -1]
+
+function toggle<T>(list: T[], item: T): T[] {
+  return list.includes(item) ? list.filter((entry) => entry !== item) : [...list, item]
+}
+
+function SheetEditor(props: { sheet: CharacterSheet; onChange: (sheet: CharacterSheet) => void }) {
+  const { sheet, onChange } = props
+  const limits = sheetLimits(sheet.knack)
+  const set = (patch: Partial<CharacterSheet>) => onChange({ ...sheet, ...patch })
+
+  // Choosing a value swaps it with whichever attribute held it, so the six
+  // values always stay the standard set.
+  function setAttribute(id: AttributeId, value: number) {
+    const attributes = { ...sheet.attributes }
+    const other = ATTRIBUTES.find((entry) => entry !== id && attributes[entry] === value)
+    if (other) attributes[other] = attributes[id]
+    attributes[id] = value
+    set({ attributes })
+  }
+
+  const hp = baseMaxHp(sheet.attributes.grit, 1) + sheet.talents.reduce((sum, id) => sum + (TALENTS[id].maxHp ?? 0), 0)
+  const strain = sheet.knack ? baseMaxStrain(1) + sheet.talents.reduce((sum, id) => sum + (TALENTS[id].maxStrain ?? 0), 0) : 0
+
+  return (
+    <div className="card stack" data-testid="sheet-editor">
+      <div className="row">
+        <label className="field grow">
+          <span>Name</span>
+          <input type="text" value={sheet.name} maxLength={40} onChange={(event) => set({ name: event.target.value })} />
+        </label>
+        <label className="field grow">
+          <span>Who they are</span>
+          <input type="text" value={sheet.concept} maxLength={80} placeholder="e.g. night-shift locksmith" onChange={(event) => set({ concept: event.target.value })} />
+        </label>
+      </div>
+
+      <div>
+        <h3>Attributes · health {hp}{sheet.knack ? ` · strain ${strain}` : ''}</h3>
+        <div className="attr-grid">
+          {ATTRIBUTES.map((id) => (
+            <label className="field" key={id}>
+              <span>{ATTRIBUTE_NAMES[id]}</span>
+              <select value={sheet.attributes[id]} onChange={(event) => setAttribute(id, Number(event.target.value))}>
+                {VALUES.map((value) => <option key={value} value={value}>{signed(value)}</option>)}
+              </select>
+            </label>
+          ))}
+        </div>
+      </div>
+
+      <label className="field">
+        <span>Knack (optional)</span>
+        <select value={sheet.knack ?? 'none'} onChange={(event) => set({ knack: event.target.value === 'none' ? null : (event.target.value as KnackId) })}>
+          <option value="none">No knack: one more skill and two more talents</option>
+          {KNACK_IDS.map((id) => <option key={id} value={id}>{KNACKS[id].name}: {KNACKS[id].theme}</option>)}
+        </select>
+      </label>
+
+      <div>
+        <h3>Trained skills · {sheet.trained.length} of {limits.trained}</h3>
+        <div className="pick-grid">
+          {SKILL_IDS.map((id) => (
+            <button key={id} className={`pick${sheet.trained.includes(id) ? ' on' : ''}`} onClick={() => set({ trained: toggle(sheet.trained, id) })}>
+              {SKILLS[id].name} <small>{ATTRIBUTE_NAMES[SKILLS[id].attribute]}</small>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <h3>Talents · {sheet.talents.length} of {limits.talents}</h3>
+        <div className="pick-grid talents">
+          {TALENT_IDS.map((id) => (
+            <button key={id} className={`pick${sheet.talents.includes(id) ? ' on' : ''}`} title={TALENTS[id].summary} onClick={() => set({ talents: toggle(sheet.talents, id) })}>
+              {TALENTS[id].name} <small>{TALENTS[id].summary.replace(/\.$/, '')}</small>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <label className="field">
+        <span>Carrying (up to {CREATION.maxGear}, separated by commas)</span>
+        <input
+          type="text"
+          value={sheet.gear.join(', ')}
+          onChange={(event) => set({ gear: event.target.value.split(',').map((entry) => entry.trimStart()) })}
+          onBlur={() => set({ gear: sheet.gear.map((entry) => entry.trim()).filter(Boolean) })}
+        />
+      </label>
+      <label className="field">
+        <span>About them</span>
+        <textarea rows={2} value={sheet.description} maxLength={600} onChange={(event) => set({ description: event.target.value })} />
+      </label>
+      <label className="field">
+        <span>Why this story is personal</span>
+        <textarea rows={2} value={sheet.hook} maxLength={300} onChange={(event) => set({ hook: event.target.value })} />
+      </label>
+    </div>
+  )
+}
+
+export function CreationScreen() {
+  const { demo, describeCharacter, newGame, go } = useStore()
+  const [sheet, setSheet] = useState<CharacterSheet | null>(null)
+  const [picked, setPicked] = useState<number | null>(null)
+  const [description, setDescription] = useState('')
+  const [asking, setAsking] = useState(false)
+  const [error, setError] = useState('')
+
+  const cleaned = sheet ? { ...sheet, gear: sheet.gear.map((entry) => entry.trim()).filter(Boolean) } : null
+  const problems = cleaned ? validateSheet(cleaned) : []
+
+  async function ask() {
+    setAsking(true)
+    setError('')
+    try {
+      setSheet(await describeCharacter(description))
+      setPicked(null)
+    } catch (caught) {
+      const detail = caught instanceof GmError && caught.detail ? ` (${caught.detail})` : ''
+      setError((caught instanceof Error ? caught.message : 'Something went wrong.') + detail)
+    } finally {
+      setAsking(false)
+    }
+  }
+
+  return (
+    <div className="screen">
+      <div className="sheet-page">
+        <header>
+          <h1>Who are you in Saint Corvin?</h1>
+          <span className="muted">{demo ? 'Free demo: a short scripted scene, no key needed.' : 'Anyone you can describe.'}</span>
+          <button className="ghost" style={{ marginLeft: 'auto' }} onClick={() => go('title')}>Back</button>
+        </header>
+        <div className="columns">
+          <div className="stack">
+            <div className="card stack">
+              <h2>Describe your own</h2>
+              <textarea
+                rows={5}
+                placeholder="A retired stage magician who drives a taxi at night and owes money to the wrong people…"
+                value={description}
+                onChange={(event) => setDescription(event.target.value)}
+              />
+              <button className="primary" disabled={asking || description.trim().length < 10} onClick={() => void ask()}>
+                {asking ? 'The game master is writing your sheet…' : 'Create from this description'}
+              </button>
+              {demo && <div className="small muted">In the demo this always returns the same sample character.</div>}
+              {error && <div className="notice bad">{error}</div>}
+            </div>
+            <div className="card stack">
+              <h2>Or pick someone ready-made</h2>
+              {PREMADES.map((premade, index) => (
+                <button
+                  key={premade.sheet.name}
+                  className={`premade${picked === index ? ' selected' : ''}`}
+                  onClick={() => { setSheet(structuredClone(premade.sheet)); setPicked(index) }}
+                >
+                  <strong>{premade.sheet.name}</strong>
+                  <span>{premade.sheet.concept}. </span>
+                  <span className="muted">{premade.tagline}</span>
+                </button>
+              ))}
+              <button className="ghost" onClick={() => { setSheet(blankSheet()); setPicked(null) }}>Start from a blank sheet</button>
+            </div>
+          </div>
+
+          {sheet ? (
+            <div className="stack">
+              <SheetEditor sheet={sheet} onChange={setSheet} />
+              {problems.length > 0 && (
+                <div className="notice bad">
+                  {problems.map((problem) => <div key={problem}>{problem}</div>)}
+                </div>
+              )}
+              <div className="row">
+                <button className="primary" style={{ padding: '12px 28px', fontSize: 17 }} disabled={problems.length > 0} onClick={() => cleaned && void newGame(cleaned)}>
+                  Begin
+                </button>
+                <span className="muted small">You can adjust anything above first. The rules keep every character fair.</span>
+              </div>
+            </div>
+          ) : (
+            <div className="card">
+              <h2>Your character sheet appears here</h2>
+              <p className="muted">Describe someone on the left, or pick a ready-made character. You will be able to change every part of the sheet before you start.</p>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
