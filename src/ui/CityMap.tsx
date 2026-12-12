@@ -1,23 +1,19 @@
 import { useEffect, useState } from 'react'
 import { DISTRICTS } from '../content/setting'
+import { BUILDING_TYPES } from '../content/city'
+import { LOT_DOORS } from '../engine/city'
 import { formatDuration, knownPlaces } from '../engine/state'
 import type { GameState } from '../engine/types'
 
-// A schematic of Saint Corvin. Shapes are drawn by hand; only names are data.
-const SHAPES: Record<string, { points: string; label: [number, number] }> = {
-  'The Narrows': { points: '30,50 215,35 230,195 45,205', label: [130, 118] },
-  'Meridian Hill': { points: '215,35 420,45 425,190 230,195', label: [322, 112] },
-  'Glasshouse': { points: '420,45 610,60 605,200 425,190', label: [515, 122] },
-  'Lantern Row': { points: '45,205 230,195 250,335 60,330', label: [146, 262] },
-  'Ropewalk': { points: '230,195 425,190 435,345 250,335', label: [335, 264] },
-  'Saltmarsh Flats': { points: '425,190 605,200 615,330 435,345', label: [520, 264] },
-}
-
-const TRAM = '130,138 322,132 515,142 520,284 335,284 146,282 130,138'
+// Saint Corvin as its street grid: two rows of six streets, two to a district,
+// each a crossroads with its eight buildings. Buildings you know are filled in.
+const COL_X = (col: number) => 70 + col * 100
+const ROW_Y = (row: number) => 120 + row * 170
+const LOT_OFFSETS = [-38, -21, 21, 38]
 
 export function travelMinutes(game: GameState, locationId: string): number {
   const here = game.locations[game.currentLocationId]
-  return game.locations[locationId].district === here.district ? 10 : 30
+  return here.exits.includes(locationId) || game.locations[locationId].district === here.district ? 10 : 30
 }
 
 /** The city map: pick a district, then a place you know in it. */
@@ -35,7 +31,7 @@ export function CityMap(props: { game: GameState; locked: boolean; onTravel: (lo
 
   const inDistrict = places
     .filter((place) => place.district === selected)
-    .sort((a, b) => Number(b.hub) - Number(a.hub) || a.name.localeCompare(b.name))
+    .sort((a, b) => Number(!!b.grid) - Number(!!a.grid) || a.name.localeCompare(b.name))
   const summary = DISTRICTS.find((district) => district.name === selected)?.summary ?? ''
 
   return (
@@ -47,15 +43,16 @@ export function CityMap(props: { game: GameState; locked: boolean; onTravel: (lo
           <button onClick={onClose}>Close</button>
         </header>
         <div className="citymap-body">
-          <svg viewBox="0 0 640 440" aria-label="Districts of Saint Corvin">
+          <svg viewBox="0 0 640 440" aria-label="Streets of Saint Corvin">
             <rect className="sea" x="0" y="0" width="640" height="440" />
-            <polygon className="land" points="14,36 222,18 626,44 632,338 436,360 250,350 52,346 28,212" />
-            <line className="pier" x1="566" y1="334" x2="590" y2="404" />
-            <rect className="pier-end" x="581" y="398" width="18" height="14" />
-            <polyline className="tram" points={TRAM} />
+            <rect className="land" x="8" y="22" width="624" height="370" rx="18" />
             {game.districts.map((name) => {
-              const shape = SHAPES[name]
-              if (!shape) return null
+              const streets = Object.values(game.locations).filter((location) => location.grid && location.district === name)
+              if (!streets.length) return null
+              const cols = streets.map((street) => street.grid!.col)
+              const row = streets[0].grid!.row
+              const x = COL_X(Math.min(...cols)) - 48
+              const width = (Math.max(...cols) - Math.min(...cols)) * 100 + 96
               const count = places.filter((place) => place.district === name).length
               const current = name === here.district
               return (
@@ -67,16 +64,48 @@ export function CityMap(props: { game: GameState; locked: boolean; onTravel: (lo
                   aria-label={`${name}, ${count} known ${count === 1 ? 'place' : 'places'}`}
                   aria-pressed={name === selected}
                   onClick={() => setSelected(name)}
+                  onKeyDown={(event) => (event.key === 'Enter' || event.key === ' ') && setSelected(name)}
                 >
-                  <polygon points={shape.points} />
-                  <text className="name" x={shape.label[0]} y={shape.label[1]} textAnchor="middle">{name}</text>
-                  <text className="count" x={shape.label[0]} y={shape.label[1] + 20} textAnchor="middle">
+                  <rect x={x} y={ROW_Y(row) - 78} width={width} height={156} rx={12} />
+                  <text className="name" x={x + width / 2} y={ROW_Y(row) - 56} textAnchor="middle">{name}</text>
+                  <text className="count" x={x + width / 2} y={ROW_Y(row) + 70} textAnchor="middle">
                     {current ? 'You are here' : `${count} known ${count === 1 ? 'place' : 'places'}`}
                   </text>
                 </g>
               )
             })}
-            <text className="sea-label" x="330" y="412" textAnchor="middle">Corvin Sound</text>
+            {/* Roads: along each row, and across between the rows. */}
+            {[0, 1].map((row) => <line key={`r${row}`} className="road" x1={30} y1={ROW_Y(row)} x2={610} y2={ROW_Y(row)} />)}
+            {[0, 1, 2, 3, 4, 5].map((col) => <line key={`c${col}`} className="road" x1={COL_X(col)} y1={40} x2={COL_X(col)} y2={380} />)}
+            {Object.values(game.locations).filter((location) => location.grid).map((street) => {
+              const cx = COL_X(street.grid!.col)
+              const cy = ROW_Y(street.grid!.row)
+              const lots = LOT_DOORS.map((letter) => Object.entries(street.map.exits).find(([id, point]) => game.locations[id]?.building && street.map.rows[point.y]?.[point.x] === letter)?.[0])
+              return (
+                <g key={street.id} className={`street-node${street.id === here.id || game.locations[here.id].building?.street === street.id ? ' here' : ''}`}>
+                  {lots.map((id, index) => {
+                    if (!id) return null
+                    const place = game.locations[id]
+                    const known = places.some((entry) => entry.id === id)
+                    const type = BUILDING_TYPES.find((entry) => entry.id === place.building!.type)
+                    const north = index < 4
+                    return (
+                      <rect
+                        key={id}
+                        className={`lot${known ? ' known' : ''}${id === here.id ? ' here' : ''}`}
+                        x={cx + LOT_OFFSETS[index % 4] - 7} y={north ? cy - 30 : cy + 10} width={14} height={20} rx={2}
+                        style={known ? { fill: `#${(type?.colour ?? 0x8a8a8a).toString(16).padStart(6, '0')}` } : undefined}
+                      >
+                        <title>{known ? `${place.name} (${type?.sign ?? place.kind})` : 'A building you have not been into'}</title>
+                      </rect>
+                    )
+                  })}
+                  <circle className="junction" cx={cx} cy={cy} r={5} />
+                  <text className="street-name" x={cx} y={cy + 44} textAnchor="middle">{street.name}</text>
+                </g>
+              )
+            })}
+            <text className="sea-label" x="320" y="420" textAnchor="middle">Corvin Sound</text>
           </svg>
 
           <div className="citymap-side">
@@ -91,7 +120,7 @@ export function CityMap(props: { game: GameState; locked: boolean; onTravel: (lo
                   <div key={place.id} className="place">
                     <div className="grow">
                       <div className="name">{place.name}</div>
-                      <div className="small muted kind">{place.visited ? place.kind.replace('_', ' ') : 'Not visited yet'}</div>
+                      <div className="small muted kind">{place.grid ? 'Street' : `${BUILDING_TYPES.find((type) => type.id === place.building?.type)?.sign ?? place.kind.replace('_', ' ')}${place.building ? ` · ${game.locations[place.building.street]?.name ?? ''}` : ''}${place.visited ? '' : ' · not visited yet'}`}</div>
                     </div>
                     {isHere
                       ? <span className="muted small">You are here</span>
@@ -104,7 +133,7 @@ export function CityMap(props: { game: GameState; locked: boolean; onTravel: (lo
                 )
               })}
             </div>
-            <p className="small muted">Places you discover in the story are added here. Arriving somewhere is a game-master turn.</p>
+            <p className="small muted">Every street is on the map. Buildings join it once you have been inside, or once you know someone who lives or works there.</p>
           </div>
         </div>
       </div>

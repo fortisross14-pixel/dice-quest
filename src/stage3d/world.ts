@@ -8,6 +8,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { isWalkable, parseMap, type Tile } from '../engine/map'
 import type { Location, SceneObject } from '../engine/types'
 import { floorTexture } from './textures'
+import { buildingType } from '../engine/city'
 
 export const OUTDOOR = new Set(['alley', 'street', 'square', 'rooftop', 'park'])
 
@@ -126,6 +127,8 @@ export interface BuiltPlace {
   lights: { x: number; y: number; z: number; colour: number; outdoor: boolean }[]
   /** Glowing things (windows, screens): brighter at night. */
   glow: THREE.MeshStandardMaterial
+  /** Shop signs: lit at night. */
+  signs: THREE.MeshStandardMaterial[]
   /** Water surfaces, animated. */
   water: THREE.Texture | null
   outdoor: boolean
@@ -133,7 +136,15 @@ export interface BuiltPlace {
   height: number
 }
 
-export function buildPlace(here: Location): BuiltPlace {
+/** A building behind one of a street's doors. */
+export interface LotInfo {
+  x: number
+  y: number
+  name: string
+  type: string
+}
+
+export function buildPlace(here: Location, lots: LotInfo[] = []): BuiltPlace {
   const map = parseMap(here.map.rows)
   const kind = here.kind
   const outdoor = OUTDOOR.has(kind)
@@ -151,6 +162,10 @@ export function buildPlace(here: Location): BuiltPlace {
   }
   const isDoorway = (x: number, y: number) => map.tiles[y]?.[x] === 'door' && isWalkable(here, { x, y })
   const open = (t: Tile) => t !== 'wall' && t !== 'void'
+  const grid = (kind === 'street' || kind === 'square') && lots.length > 0
+  const roadAt = (x: number, y: number) => map.tiles[y]?.[x] === 'road'
+  const roadDoor = (x: number, y: number) => map.tiles[y]?.[x] === 'door' && (roadAt(x - 1, y) || roadAt(x + 1, y) || roadAt(x, y - 1) || roadAt(x, y + 1))
+  const signs: THREE.MeshStandardMaterial[] = []
   const objectAt = new Map<string, SceneObject>()
   for (const object of here.objects) if (object.pos) objectAt.set(`${object.pos.x},${object.pos.y}`, object)
 
@@ -177,7 +192,7 @@ export function buildPlace(here: Location): BuiltPlace {
         if (outdoor && kind !== 'rooftop') floorQuad(kind === 'park' ? 'grass' : 'pavement', x, y)
         continue
       }
-      if (t === 'road') floorQuad(roadName, x, y, kind === 'subway' ? -0.35 : -0.04)
+      if (t === 'road' || (roadDoor(x, y) && kind !== 'square')) floorQuad(roadName, x, y, kind === 'subway' ? -0.35 : -0.04)
       else if (t === 'grass') floorQuad('grass', x, y)
       else if (t === 'water') floorQuad('water', x, y, -0.12)
       else if (t === 'pillar' && kind === 'park') floorQuad('grass', x, y)
@@ -192,7 +207,11 @@ export function buildPlace(here: Location): BuiltPlace {
     for (let y = -4; y < H + 4; y++) {
       for (let x = -6; x < W + 6; x++) {
         if (x >= 0 && x < W && y >= 0 && y < H) continue
-        floorQuad(kind === 'park' ? 'grass' : 'pavement', x, y)
+        // Roads that leave the map carry on out of sight, so the grid reads as a grid.
+        const edge = x < 0 ? [0, y] : x >= W ? [W - 1, y] : y < 0 ? [x, 0] : [x, H - 1]
+        const inside = x >= 0 && x < W || y >= 0 && y < H
+        const roadOut = inside && (roadAt(edge[0], edge[1]) || roadDoor(edge[0], edge[1]))
+        floorQuad(roadOut ? 'asphalt' : kind === 'park' ? 'grass' : 'pavement', x, y, roadOut ? -0.04 : 0)
       }
     }
   }
@@ -216,16 +235,34 @@ export function buildPlace(here: Location): BuiltPlace {
         }
         continue
       }
-      if (above !== 'road' && above !== 'fixture') b.box(1, 0.08, 0.12, 0xb8b4ac, x + 0.5, -0.04, y + 0.06)
-      if (below !== 'road' && below !== 'fixture') b.box(1, 0.08, 0.12, 0xb8b4ac, x + 0.5, -0.04, y + 0.94)
-      let up = 0
-      let down = 0
-      for (let yy = y; tileAt(x, yy) === 'road'; yy--) up++
-      for (let yy = y + 1; tileAt(x, yy) === 'road'; yy++) down++
-      if (up === down && x % 2 === 0) b.box(0.6, 0.01, 0.08, 0xf4f0e0, x + 0.5, -0.04, y + 1)
-      // A zebra crossing in the middle of a street.
-      if (kind === 'street' && (x === 9 || x === 10)) {
-        for (let k = 0; k < 3; k++) b.box(0.18, 0.01, 0.8, 0xf4f4f0, x + 0.15 + k * 0.33, -0.04, y + 0.5)
+      const roadish = (t: Tile, tx: number, ty: number) => t === 'road' || t === 'fixture' || roadDoor(tx, ty)
+      const left = tileAt(x - 1, y)
+      const right = tileAt(x + 1, y)
+      if (!roadish(above, x, y - 1) && above !== 'void') b.box(1, 0.08, 0.12, 0xb8b4ac, x + 0.5, -0.04, y + 0.06)
+      if (!roadish(below, x, y + 1) && below !== 'void') b.box(1, 0.08, 0.12, 0xb8b4ac, x + 0.5, -0.04, y + 0.94)
+      if (!roadish(left, x - 1, y) && left !== 'void') b.box(0.12, 0.08, 1, 0xb8b4ac, x + 0.06, -0.04, y + 0.5)
+      if (!roadish(right, x + 1, y) && right !== 'void') b.box(0.12, 0.08, 1, 0xb8b4ac, x + 0.94, -0.04, y + 0.5)
+      // Which way the road runs here: along its longer stretch. Both ways at a junction.
+      const runH = (tx: number, ty: number) => { let n = 0; for (let k = tx; roadAt(k, ty); k--) n++; for (let k = tx + 1; roadAt(k, ty); k++) n++; return n }
+      const runV = (tx: number, ty: number) => { let n = 0; for (let k = ty; roadAt(tx, k); k--) n++; for (let k = ty + 1; roadAt(tx, k); k++) n++; return n }
+      const isJunction = (tx: number, ty: number) => roadAt(tx, ty) && runH(tx, ty) > 2 && runV(tx, ty) > 2
+      if (isJunction(x, y)) continue
+      const eastWest = runH(x, y) > runV(x, y)
+      // Centre lines: dashed white along a street, between its two lanes.
+      if (eastWest) {
+        let up = 0
+        let down = 0
+        for (let yy = y; roadAt(x, yy); yy--) up++
+        for (let yy = y + 1; roadAt(x, yy); yy++) down++
+        if (up === down && x % 2 === 0) b.box(0.6, 0.012, 0.08, 0xf4f0e0, x + 0.5, -0.035, y + 1)
+        if (grid && (isJunction(x + 1, y) || isJunction(x - 1, y))) for (let k = 0; k < 4; k++) b.box(0.8, 0.012, 0.13, 0xf4f4f0, x + 0.5, -0.035, y + 0.14 + k * 0.24)
+      } else {
+        let leftRun = 0
+        let rightRun = 0
+        for (let xx = x; roadAt(xx, y); xx--) leftRun++
+        for (let xx = x + 1; roadAt(xx, y); xx++) rightRun++
+        if (leftRun === rightRun && y % 2 === 0) b.box(0.08, 0.012, 0.6, 0xf4f0e0, x + 1, -0.035, y + 0.5)
+        if (grid && (isJunction(x, y + 1) || isJunction(x, y - 1))) for (let k = 0; k < 4; k++) b.box(0.13, 0.012, 0.8, 0xf4f4f0, x + 0.14 + k * 0.24, -0.035, y + 0.5)
       }
     }
   }
@@ -235,7 +272,7 @@ export function buildPlace(here: Location): BuiltPlace {
   const wallRuns: { y: number; x0: number; x1: number }[] = []
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
-      if (tileAt(x, y) !== 'wall') continue
+      if (tileAt(x, y) !== 'wall' || grid) continue
       const south = tileAt(x, y + 1)
       const north = tileAt(x, y - 1)
       const tall = open(south) && !open(north)
@@ -255,7 +292,7 @@ export function buildPlace(here: Location): BuiltPlace {
   // Tall walls include doorways in the same row, so a facade runs through them.
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
-      if (!isDoorway(x, y) || open(tileAt(x, y - 1))) continue
+      if (!isDoorway(x, y) || open(tileAt(x, y - 1)) || grid || roadDoor(x, y)) continue
       const run = wallRuns.find((r) => r.y === y && (r.x1 === x - 1 || r.x0 === x + 1))
       if (run) {
         if (run.x1 === x - 1) run.x1 = x
@@ -274,6 +311,7 @@ export function buildPlace(here: Location): BuiltPlace {
     }
   }
 
+  if (grid) buildLots(b, map.tiles, lots, isDoorway, lights, signs, W, H)
   for (const run of wallRuns) {
     if (kind === 'park') continue
     if (outdoor && kind !== 'rooftop') buildFacades(b, run, seed, isDoorway, lights, kind)
@@ -284,7 +322,7 @@ export function buildPlace(here: Location): BuiltPlace {
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
       if (!isDoorway(x, y) || !open(tileAt(x, y - 1)) && wallRuns.some((r) => r.y === y && r.x0 <= x && r.x1 >= x)) continue
-      if (kind === 'park') continue
+      if (kind === 'park' || grid || roadDoor(x, y)) continue
       const sideways = !open(tileAt(x, y - 1)) || !open(tileAt(x, y + 1)) ? false : true
       if (sideways) {
         b.box(0.1, 0.5, 0.1, pal.trim, x + 0.5, 0, y + 0.06)
@@ -349,6 +387,28 @@ export function buildPlace(here: Location): BuiltPlace {
     }
   }
 
+  // Traffic lights on the corners of a crossroads, and a street name sign.
+  if (grid && kind === 'street') {
+    for (let y = 1; y < H - 1; y++) {
+      for (let x = 1; x < W - 1; x++) {
+        if (tileAt(x, y) === 'road' || tileAt(x, y) === 'wall') continue
+        const diagonalJunction = [[1, 1], [-1, 1], [1, -1], [-1, -1]].find(([dx, dy]) => roadAt(x + dx, y + dy) && roadAt(x + dx, y) && roadAt(x, y + dy))
+        if (!diagonalJunction) continue
+        const [dx, dy] = diagonalJunction
+        const px = x + 0.5 + dx * 0.4
+        const pz = y + 0.5 + dy * 0.4
+        b.cyl(0.04, 0.05, 1.5, 0x2e3440, px, 0, pz, 6)
+        b.box(0.16, 0.42, 0.14, 0x1e2228, px, 1.3, pz)
+        b.ball(0.045, 0xff4a3a, px, 1.62, pz + 0.08, 0, 'glow')
+        b.ball(0.045, 0x4ae86a, px, 1.38, pz + 0.08, 0, 'glow')
+      }
+    }
+    const signText = here.name
+    const corner = { x: 8.1, z: 3.95 }
+    b.cyl(0.035, 0.04, 1.9, 0x2e3440, corner.x, 0, corner.z, 6)
+    signMeshes.push(textPlane(signText, 1.3, 0.24, 0x2e7a4a, 0xffffff, corner.x - 0.7, 1.82, corner.z + 0.03, 0, signs))
+  }
+
   // Street furniture: lamps along the pavement, benches and bins.
   if (outdoor && kind !== 'park') {
     for (let y = 0; y < H; y++) {
@@ -394,7 +454,222 @@ export function buildPlace(here: Location): BuiltPlace {
     mesh.receiveShadow = true
     group.add(mesh)
   }
-  return { group, lights, glow, water, outdoor, width: W, height: H }
+  for (const mesh of signMeshes.splice(0)) group.add(mesh)
+  return { group, lights, glow, water, signs, outdoor, width: W, height: H }
+}
+
+// --- Text on signs ---------------------------------------------------------------------------
+
+const signMeshes: THREE.Mesh[] = []
+const signCache = new Map<string, THREE.Texture>()
+
+function signTexture(text: string, bg: number, fg: number): THREE.Texture {
+  const key = `${text}|${bg}|${fg}`
+  const hit = signCache.get(key)
+  if (hit) return hit
+  const canvas = document.createElement('canvas')
+  canvas.width = 512
+  canvas.height = 96
+  const g = canvas.getContext('2d')!
+  g.fillStyle = `#${new THREE.Color(bg).getHexString()}`
+  g.fillRect(0, 0, 512, 96)
+  g.fillStyle = `#${new THREE.Color(fg).getHexString()}`
+  let size = 60
+  g.font = `700 ${size}px system-ui, sans-serif`
+  while (g.measureText(text).width > 480 && size > 22) {
+    size -= 2
+    g.font = `700 ${size}px system-ui, sans-serif`
+  }
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  g.fillText(text, 256, 50)
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.anisotropy = 4
+  signCache.set(key, texture)
+  return texture
+}
+
+/** A flat sign with text, standing up (flat = false) or lying on a roof. */
+function textPlane(text: string, w: number, h: number, bg: number, fg: number, x: number, y: number, z: number, rotX: number, signs: THREE.MeshStandardMaterial[]): THREE.Mesh {
+  const map = signTexture(text, bg, fg)
+  const material = new THREE.MeshStandardMaterial({ map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.15, roughness: 0.6 })
+  signs.push(material)
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), material)
+  mesh.position.set(x, y, z)
+  mesh.rotation.x = rotX
+  return mesh
+}
+
+// --- Buildings along a street ------------------------------------------------------------
+
+const SHOPFRONTS = new Set(['bar', 'cafe', 'diner', 'grocer', 'laundromat', 'pharmacy', 'club', 'theatre', 'clinic'])
+const STOREYS: Record<string, number> = { tower: 6, flats: 4, office: 4, motel: 2, house: 2, police: 3, theatre: 3 }
+
+/**
+ * Every building on a street: those on the far side as full fronts with their
+ * name over the door, those on the near side as roofs (the camera looks over
+ * them) with their name painted on top.
+ */
+function buildLots(b: Builder, tiles: Tile[][], lots: LotInfo[], isDoorway: (x: number, y: number) => boolean, lights: BuiltPlace['lights'], signs: THREE.MeshStandardMaterial[], W: number, H: number) {
+  const solid = (x: number, y: number) => tiles[y]?.[x] === 'wall' || (tiles[y]?.[x] === 'door' && lots.some((lot) => lot.x === x && lot.y === y)) || (tiles[y]?.[x] === 'door' && !isDoorway(x, y) && !['road'].includes(tiles[y + 1]?.[x] ?? '') )
+  const seen = new Set<string>()
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      if (!solid(x, y) || seen.has(`${x},${y}`)) continue
+      // One block of buildings.
+      const cells: [number, number][] = []
+      const stack: [number, number][] = [[x, y]]
+      seen.add(`${x},${y}`)
+      while (stack.length) {
+        const [cx, cy] = stack.pop()!
+        cells.push([cx, cy])
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = cx + dx
+          const ny = cy + dy
+          if (solid(nx, ny) && !seen.has(`${nx},${ny}`)) {
+            seen.add(`${nx},${ny}`)
+            stack.push([nx, ny])
+          }
+        }
+      }
+      const x0 = Math.min(...cells.map((c) => c[0]))
+      const x1 = Math.max(...cells.map((c) => c[0]))
+      const y0 = Math.min(...cells.map((c) => c[1]))
+      const y1 = Math.max(...cells.map((c) => c[1]))
+      const here = lots.filter((lot) => lot.x >= x0 && lot.x <= x1 && lot.y >= y0 && lot.y <= y1).sort((a, c) => a.x - c.x)
+      // Split the block between its doors, halfway between neighbours.
+      const parts = here.length ? here.map((lot, index) => {
+        const from = index === 0 ? x0 : Math.floor((here[index - 1].x + lot.x) / 2) + 1
+        const to = index === here.length - 1 ? x1 : Math.floor((lot.x + here[index + 1].x) / 2)
+        return { lot, from, to }
+      }) : [{ lot: null, from: x0, to: x1 }]
+      for (const part of parts) {
+        const frontSouth = !part.lot || part.lot.y === y1
+        if (frontSouth) facade(b, part.lot, part.from, part.to, y0, y1, isDoorway, lights, signs)
+        else roof(b, part.lot!, part.from, part.to, y0, y1, isDoorway, signs)
+      }
+    }
+  }
+}
+
+function facade(b: Builder, lot: LotInfo | null, x0: number, x1: number, y0: number, y1: number, isDoorway: (x: number, y: number) => boolean, lights: BuiltPlace['lights'], signs: THREE.MeshStandardMaterial[]) {
+  const type = buildingType(lot?.type)
+  const w = x1 - x0 + 1
+  const cx = x0 + w / 2
+  const z = y1 + 1
+  const typeId = type?.id ?? 'flats'
+  const colour = type?.colour ?? 0xd8d0c4
+  const awning = type?.awning ?? 0x6a6a6a
+  const storeys = STOREYS[typeId] ?? 3
+  const h = 1.5 + storeys * 1.05
+  const depth = y1 - y0 + 2
+  const dark = new THREE.Color(colour).multiplyScalar(0.78).getHex()
+  b.box(w, h, depth, colour, cx, 0, z - depth / 2)
+  b.box(w + 0.06, 0.18, depth + 0.1, dark, cx, h, z - depth / 2)
+  // Separation between neighbours.
+  b.box(0.08, h, 0.08, dark, x0 + 0.04, 0, z + 0.02)
+  // Upper floors.
+  for (let s = 0; s < storeys; s++) {
+    const wy = 1.85 + s * 1.05
+    if (typeId === 'tower' || typeId === 'office') {
+      b.box(w - 0.2, 0.7, 0.05, 0xbfe0f4, cx, wy - 0.05, z + 0.01, 0, 'glow')
+      b.box(w - 0.1, 0.08, 0.1, 0xe8ecf0, cx, wy + 0.68, z + 0.03)
+      continue
+    }
+    for (let k = 0; k < w; k++) {
+      b.box(0.46, 0.6, 0.06, 0xffe2a8, x0 + k + 0.5, wy, z + 0.01, 0, 'glow')
+      b.box(0.58, 0.07, 0.12, 0xf4f0e8, x0 + k + 0.5, wy - 0.04, z + 0.03)
+      if ((k + s) % 3 === 1 && (typeId === 'flats' || typeId === 'house')) {
+        b.box(0.6, 0.05, 0.3, 0x2e3440, x0 + k + 0.5, wy - 0.06, z + 0.15)
+        b.box(0.6, 0.26, 0.03, 0x2e3440, x0 + k + 0.5, wy, z + 0.3)
+      }
+    }
+  }
+  // Ground floor.
+  const doorX = lot ? lot.x : -1
+  for (let k = 0; k < w; k++) {
+    const tx = x0 + k
+    if (tx === doorX && isDoorway(tx, y1)) {
+      b.box(0.82, 1.2, 0.1, 0x2a2e36, tx + 0.5, 0, z - 0.03)
+      b.box(0.6, 1.04, 0.04, typeId === 'empty' ? 0x6a6a6a : 0xffd890, tx + 0.5, 0.04, z + 0.03, 0, 'glow')
+      continue
+    }
+    if (typeId === 'empty') {
+      b.box(0.86, 0.96, 0.04, 0xf0ece4, tx + 0.5, 0.22, z + 0.02)
+      b.add(new THREE.BoxGeometry(0.9, 0.08, 0.03), 0x8a6a4a, tx + 0.5, 0.7, z + 0.05, 0, 'solid', 0, 0.3)
+    } else if (SHOPFRONTS.has(typeId) || typeId === 'office' || typeId === 'police' || typeId === 'tower') {
+      b.box(0.9, 0.92, 0.04, 0xcfe8f4, tx + 0.5, 0.26, z + 0.02, 0, 'glow')
+      b.box(0.98, 0.26, 0.14, new THREE.Color(colour).multiplyScalar(0.72).getHex(), tx + 0.5, 0, z + 0.02)
+    } else if (typeId === 'workshop' || typeId === 'warehouse' || typeId === 'gym') {
+      b.box(0.94, 1.2, 0.06, 0x9aa4ae, tx + 0.5, 0, z + 0.01)
+      for (let r = 0; r < 6; r++) b.box(0.94, 0.02, 0.08, 0x7a8490, tx + 0.5, 0.12 + r * 0.19, z + 0.02)
+    } else {
+      b.box(0.5, 0.6, 0.05, 0xffe2a8, tx + 0.5, 0.5, z + 0.01, 0, 'glow')
+      b.box(0.6, 0.07, 0.12, 0xf4f0e8, tx + 0.5, 0.46, z + 0.03)
+    }
+  }
+  // Awning for shops; a small canopy over a home's door.
+  if (SHOPFRONTS.has(typeId)) {
+    for (let k = 0; k < w * 2; k++) b.add(new THREE.BoxGeometry(0.5, 0.04, 0.55), k % 2 ? awning : 0xf8f4ec, x0 + k * 0.5 + 0.25, 1.32, z + 0.22, 0, 'solid', 0.45)
+  } else if (doorX >= 0) {
+    b.box(1, 0.06, 0.4, awning, doorX + 0.5, 1.26, z + 0.18)
+  }
+  if (typeId === 'police') {
+    b.box(0.2, 0.26, 0.2, 0x3a7ae8, (doorX >= 0 ? doorX : cx) + 0.5, 1.4, z + 0.2, 0, 'glow')
+    lights.push({ x: doorX + 0.5, y: 1.5, z: z + 0.6, colour: 0x8ab0ff, outdoor: true })
+  }
+  if (typeId === 'pharmacy' || typeId === 'clinic') b.box(0.3, 0.3, 0.06, 0x3ae86a, x1 + 0.6 - 0.4, 1.55, z + 0.06, 0, 'glow')
+  // The name over the shop.
+  if (lot) {
+    const sw = Math.min(w - 0.3, 3.4)
+    signMeshes.push(textPlane(lot.name, sw, sw * 96 / 512 * 1.15, typeId === 'empty' ? 0xd8d4cc : awning, typeId === 'empty' ? 0x6a6a6a : 0xffffff, cx, 1.62, z + 0.08, 0, signs))
+    lights.push({ x: cx, y: 1.6, z: z + 0.6, colour: 0xffe0b0, outdoor: true })
+  }
+}
+
+function roof(b: Builder, lot: LotInfo, x0: number, x1: number, y0: number, y1: number, isDoorway: (x: number, y: number) => boolean, signs: THREE.MeshStandardMaterial[]) {
+  const type = buildingType(lot.type)
+  const typeId = type?.id ?? 'flats'
+  const colour = type?.colour ?? 0xd8d0c4
+  const awning = type?.awning ?? 0x6a6a6a
+  const w = x1 - x0 + 1
+  const cx = x0 + w / 2
+  const h = 0.55
+  const roofColour = new THREE.Color(colour).lerp(new THREE.Color(0x8a8e96), 0.45).getHex()
+  // The front row, with a gap for the door; then the rest of the building.
+  for (let x = x0; x <= x1; x++) {
+    if (x === lot.x && isDoorway(x, y0)) {
+      b.box(0.1, h, 0.1, colour, x + 0.06, 0, y0 + 0.5)
+      b.box(0.1, h, 0.1, colour, x + 0.94, 0, y0 + 0.5)
+      b.box(0.8, 0.015, 0.8, 0x3a3a40, x + 0.5, 0, y0 + 0.5)
+      b.box(1, 0.05, 0.42, awning, x + 0.5, h + 0.05, y0 - 0.05)
+      continue
+    }
+    b.box(1, h, 1, colour, x + 0.5, 0, y0 + 0.5)
+    b.box(1, 0.04, 1, roofColour, x + 0.5, h, y0 + 0.5)
+  }
+  const depth = y1 - y0
+  b.box(w, h, depth, colour, cx, 0, y0 + 1 + depth / 2)
+  b.box(w - 0.12, 0.04, depth - 0.06, roofColour, cx, h, y0 + 1 + depth / 2)
+  // A parapet round the roof.
+  b.box(w, 0.1, 0.08, colour, cx, h, y0 + 0.04)
+  b.box(w, 0.1, 0.08, colour, cx, h, y1 + 0.96)
+  b.box(0.08, 0.1, y1 - y0 + 1, colour, x0 + 0.04, h, (y0 + y1 + 1) / 2)
+  b.box(0.08, 0.1, y1 - y0 + 1, colour, x1 + 0.96, h, (y0 + y1 + 1) / 2)
+  // Things on the roof.
+  const r = hashLot(lot.name)
+  b.box(0.6, 0.3, 0.5, 0xc8ccd0, x0 + 0.8 + (r % 2), h, y1 - 0.2)
+  b.box(0.5, 0.04, 0.5, 0x9ad0f0, x1 - 0.6, h + 0.04, y0 + 2.3, 0, 'glass')
+  if (typeId === 'flats' || typeId === 'house' || typeId === 'motel') b.cyl(0.28, 0.28, 0.5, 0x8a6a4a, x1 - 0.7, h, y1 - 0.3, 10)
+  if (typeId === 'warehouse' || typeId === 'workshop') for (let k = 0; k < w - 1; k++) b.box(0.6, 0.12, depth - 0.6, 0xa8b0b8, x0 + 1 + k, h, y0 + 1 + depth / 2)
+  // The name, painted large on the roof so it reads from the street camera.
+  const sw = Math.min(w - 0.4, 3.4)
+  signMeshes.push(textPlane(lot.name, sw, sw * 96 / 512 * 1.15, awning, 0xffffff, cx, h + 0.08, y0 + 2.1, -Math.PI / 2, signs))
+}
+
+function hashLot(text: string): number {
+  return hash(text)
 }
 
 // --- Walls and fronts ---------------------------------------------------------------------

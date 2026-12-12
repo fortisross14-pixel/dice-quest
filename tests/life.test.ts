@@ -237,9 +237,9 @@ describe('asking for things', () => {
     while (!job.days.includes((day - 1 + 4) % 7)) day++
     state.clock = { day, minute: slotStart({ day, slot: job.slot }) - absolute(day, 0) + 30 }
     expect(now(state).slot).toBe(job.slot)
-    const money = state.party.money
     state = await turn(state, act({ verb: 'work' }))
-    expect(state.party.money).toBeGreaterThan(money)
+    // Paid for the shift (whatever else the day brings: a betrayal can follow).
+    expect(state.log.some((block) => block.kind === 'chips' && block.chips.some((chip) => chip.tone === 'good' && chip.text.startsWith('+$')))).toBe(true)
     expect(Object.values(state.jobs)[0].worked).toContain(day)
   })
 

@@ -68,8 +68,8 @@ test('cross the city on the city map, and find the same spot after a reload', as
   await expect(stage).toHaveAttribute('data-location', 'loc_gate_nine')
   await expect(page.getByTestId('story-log')).toContainText('Gate Nine · 30 min')
 
-  await page.locator('[data-tile="4,10"]').click()
-  await expect(page.getByTestId('player-token')).toHaveAttribute('data-pos', '4,10')
+  await page.locator('[data-tile="6,7"]').click()
+  await expect(page.getByTestId('player-token')).toHaveAttribute('data-pos', '6,7')
 
   // Walking is saved in the background; wait for it to land before reloading.
   await expect.poll(() => page.evaluate(() => new Promise<string>((resolve) => {
@@ -82,11 +82,11 @@ test('cross the city on the city map, and find the same spot after a reload', as
         resolve(pos ? `${pos.x},${pos.y}` : '')
       }
     }
-  }))).toBe('4,10')
+  }))).toBe('6,7')
 
   await page.reload()
   await page.getByRole('button', { name: /Continue/ }).click()
   await expect(page.getByTestId('stage')).toHaveAttribute('data-location', 'loc_gate_nine')
-  await expect(page.getByTestId('player-token')).toHaveAttribute('data-pos', '4,10')
+  await expect(page.getByTestId('player-token')).toHaveAttribute('data-pos', '6,7')
 })
 

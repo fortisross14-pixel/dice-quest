@@ -16,6 +16,7 @@ import { changeRel } from './people'
 import {
   addItem, advanceClock, buildLocation, buildNpc, formatDuration, markPresentMet, partyMembers,
   resolveActor, resolveLocation, slug, uniqueId,
+  knownPlaces,
 } from './state'
 import type { CheckSpec, Chip, GameState } from './types'
 
@@ -212,10 +213,10 @@ export const TOOLS = {
       if (!destination) return fail(`No such location: ${input.location}. Create it first with create_location.`)
       const here = state.locations[state.currentLocationId]
       if (destination.id === here.id) return ok('The party is already there.')
-      if (!here.exits.includes(destination.id) && !destination.visited && !destination.hub) {
+      if (!here.exits.includes(destination.id) && !knownPlaces(state).some((place) => place.id === destination.id)) {
         return fail(`${destination.name} is not reachable from here yet.`)
       }
-      const minutes = destination.district === here.district ? 10 : 30
+      const minutes = here.exits.includes(destination.id) || destination.district === here.district ? 10 : 30
       advanceClock(state, minutes)
       state.currentLocationId = destination.id
       destination.visited = true

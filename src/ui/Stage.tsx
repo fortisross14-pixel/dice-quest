@@ -302,7 +302,11 @@ export function Stage(props: StageProps) {
   useEffect(() => {
     const scene = sceneRef.current
     if (!scene) return
-    scene.setPlace(here, here.exits.join(','))
+    const lots = Object.entries(here.map.exits).flatMap(([id, point]) => {
+      const building = game.locations[id]?.building
+      return building ? [{ x: point.x, y: point.y, name: game.locations[id].name, type: building.type }] : []
+    })
+    scene.setPlace(here, here.exits.join(','), lots)
     scene.setTime(game.clock.minute)
   })
   useEffect(() => {
@@ -443,7 +447,7 @@ export function Stage(props: StageProps) {
             >
               <rect x={point.x + 0.04} y={point.y + 0.04} width={0.92} height={0.92} rx={0.1} />
               <path d="M0 -0.26 L0.22 0.1 L-0.22 0.1 Z" transform={`translate(${cx} ${cy})${show3d ? ` scale(1 ${1 / SQUASH})` : ''} rotate(${angle})`} />
-              {out.x === 0
+              {show3d && ids.every((id) => game.locations[id]?.building) ? null : out.x === 0
                 ? <Label x={cx} y={cy + out.y * 0.78 + 0.1} text={name} bounds={bounds} className="door" />
                 : (
                   <text

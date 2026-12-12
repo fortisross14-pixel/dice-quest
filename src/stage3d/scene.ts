@@ -6,7 +6,7 @@
 import * as THREE from 'three'
 import type { Location } from '../engine/types'
 import { animateRig, createCharacter, poseGuard, type Look, type Rig } from './people'
-import { buildPlace, type BuiltPlace } from './world'
+import { buildPlace, type BuiltPlace, type LotInfo } from './world'
 
 export const PITCH = (52 * Math.PI) / 180
 export const SQUASH = Math.sin(PITCH)
@@ -89,8 +89,8 @@ export class CityScene {
   }
 
   /** Build the place again only when it changes (a door opening counts). */
-  setPlace(here: Location, doorsKey: string) {
-    const key = `${here.id}|${doorsKey}`
+  setPlace(here: Location, doorsKey: string, lots: LotInfo[] = []) {
+    const key = `${here.id}|${doorsKey}|${lots.map((lot) => lot.name).join(',')}`
     if (key === this.placeKey) return
     this.placeKey = key
     if (this.place) {
@@ -99,7 +99,7 @@ export class CityScene {
         if (child instanceof THREE.Mesh) child.geometry.dispose()
       })
     }
-    this.place = buildPlace(here)
+    this.place = buildPlace(here, lots)
     this.scene.add(this.place.group)
     this.dirty = true
     // People who left are dropped by setPeople; positions snap on a new place.
@@ -164,6 +164,7 @@ export class CityScene {
     cam.near = 1; cam.far = 70
     cam.updateProjectionMatrix()
     place.glow.emissiveIntensity = glow
+    for (const sign of place.signs) sign.emissiveIntensity = outdoor ? (t === 'night' ? 0.75 : t === 'evening' ? 0.45 : 0.12) : 0.3
     // Night lights: the strongest few spots, spread over the place.
     const spots = place.lights.slice()
     const picked: typeof spots = []

@@ -158,9 +158,15 @@ export interface Persona {
   /** What they hide. Revealed by gossip or by finding out. */
   secret: string
   secretKnown: boolean
-  /** Where they usually are, and when. */
+  /** Where they usually are, and when: their hangout in free time. */
   home: LocationId
   schedule: 'day' | 'night' | 'any'
+  /** The building they live in. */
+  homeId?: LocationId
+  /** The building they work in; null for no job (retired, a student, out of work). */
+  workId?: LocationId | null
+  /** Their shift there: weekdays (0 = Monday) and hours, which can run past midnight. */
+  shift?: { days: number[]; from: number; to: number }
   /** What they say when asked their name. */
   intro: string
   /** What they would tell the party about other people the party has talked to. */
@@ -292,6 +298,12 @@ export interface Location {
   /** A district's main public place: reachable from anywhere on the city map. */
   hub: boolean
   map: LocationMap
+  /** A building: what it is (content/city.ts) and the street its door opens onto. */
+  building?: { type: string; street: LocationId }
+  /** A street of the grid: where it is, and which building is behind each lettered door. */
+  grid?: { col: number; row: number }
+  /** Found out about without going there (someone's home or work): on the city map. */
+  known?: boolean
 }
 
 export interface Quest {

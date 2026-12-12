@@ -43,7 +43,7 @@ Reply with ONLY one JSON object of this shape:
    "key": "short_unique_key",
    "name": "First Last",
    "look": "how a stranger would describe them, lower case, under 8 words, starting with a/an, e.g. \\"a wiry man in a leather jacket\\"",
-   "role": "what they appear to be, a few words",
+   "role": "what they appear to be, a few words: a concrete job (bartender, nurse, dock worker, shopkeeper, mechanic, clerk...) or retired, student or out of work. The game gives each person a real home and workplace in the city from it.",
    "standing": one of ${STANDINGS.map((entry) => `"${entry}"`).join(', ')},
    "personality": "1 sentence",
    "wants": "1 sentence, what they want right now",

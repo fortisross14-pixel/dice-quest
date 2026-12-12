@@ -1,3 +1,4 @@
+import { buildCity, settleTown } from './city'
 import { applyCast, castToNpcs, type CastSpec } from './cast'
 import { freshFactions } from './world'
 import { seedStorylines } from './storylines'
@@ -179,7 +180,9 @@ export function createGame(options: {
     jobs: {},
     storylines: {},
   }
+  buildCity(state)
   applyCast(state, cast, ids)
+  settleTown(state)
   seedStorylines(state)
   for (const { id, spot } of spots) {
     const actor = state.actors[id]
@@ -189,9 +192,20 @@ export function createGame(options: {
   return state
 }
 
-/** Places the party can travel to from anywhere: district hubs and places already visited. */
+/**
+ * Places the party can travel to from anywhere: every street, places already
+ * visited, and the homes and workplaces of people whose address or job the
+ * party has found out.
+ */
 export function knownPlaces(state: GameState): Location[] {
-  return Object.values(state.locations).filter((location) => location.hub || location.visited)
+  const learned = new Set<string>()
+  for (const actor of Object.values(state.actors)) {
+    const persona = actor.persona
+    if (!persona) continue
+    if (persona.homeId && persona.known?.residence) learned.add(persona.homeId)
+    if (persona.workId && persona.known?.job) learned.add(persona.workId)
+  }
+  return Object.values(state.locations).filter((location) => location.hub || location.visited || location.known || learned.has(location.id))
 }
 
 // --- Lookups -----------------------------------------------------------------

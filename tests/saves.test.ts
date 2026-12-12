@@ -118,6 +118,9 @@ describe('saves', () => {
     const state = newGame()
     await Promise.all([save(state), save({ ...state, nextLogId: 2 }), save({ ...state, nextLogId: 3 })])
     expect((await store.load(autosaveInfo(state).id))?.nextLogId).toBe(3)
-    expect(db.writes()).toBeLessThanOrEqual(4)
+    // No more writes than two saves would make: the burst is coalesced.
+    const single = fakeDb()
+    await new AccountSaveStore(single, 'u_test').put(autosaveInfo(state), state)
+    expect(db.writes()).toBeLessThanOrEqual(single.writes() * 2)
   })
 })

@@ -199,10 +199,18 @@ label.field > span { display: block; font-size: 12px; color: var(--muted); margi
 .citymap .tram { fill: none; stroke: #3a4152; stroke-width: 2; stroke-dasharray: 6 5; pointer-events: none; }
 .citymap .sea-label { font: italic 14px var(--serif); fill: #4f6a88; letter-spacing: .2em; }
 .citymap .district { cursor: pointer; outline: none; }
-.citymap .district polygon { fill: #212530; stroke: #0e1015; stroke-width: 4; transition: fill .12s; }
-.citymap .district:hover polygon, .citymap .district:focus-visible polygon { fill: #2b3040; }
-.citymap .district.selected polygon { fill: #3a3018; }
-.citymap .district .name { font: 600 19px var(--serif); fill: var(--text); pointer-events: none; }
+.citymap .district rect { fill: #212530; stroke: #0e1015; stroke-width: 3; transition: fill .12s; }
+.citymap .district:hover rect, .citymap .district:focus-visible rect { fill: #2b3040; }
+.citymap .district.selected rect { fill: #3a3018; }
+.citymap .road { stroke: #4a5266; stroke-width: 9; stroke-linecap: round; pointer-events: none; }
+.citymap .street-node { pointer-events: none; }
+.citymap .junction { fill: #6a7286; }
+.citymap .street-node.here .junction { fill: var(--accent); r: 7; }
+.citymap .street-name { font: 600 11.5px var(--sans); fill: #c9c4b6; }
+.citymap .lot { fill: #2b3040; stroke: #0e1015; stroke-width: 1.5; pointer-events: all; }
+.citymap .lot.known { stroke: #0e1015; }
+.citymap .lot.here { stroke: var(--accent); stroke-width: 2.5; }
+.citymap .district .name { font: 600 14.5px var(--serif); fill: var(--text); pointer-events: none; }
 .citymap .district .count { font: 12.5px var(--sans); fill: var(--muted); pointer-events: none; }
 .citymap .district.current .count { fill: var(--accent); font-weight: 600; }
 .citymap-side { padding: 20px 22px; display: flex; flex-direction: column; gap: 16px; border-left: 1px solid var(--line); }

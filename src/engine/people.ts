@@ -1,6 +1,7 @@
 // People as the party knows them: by name once introduced, by their look
 // before that. And where people are at each time of day.
 
+import { whereNow } from './city'
 import { placeActor } from './map'
 import type { Actor, GameState, Gender, Relations, Trait } from './types'
 
@@ -32,15 +33,10 @@ export function learnName(actor: Actor): boolean {
   return true
 }
 
-function wantsToBeHome(actor: Actor, minute: number): boolean {
-  const schedule = actor.persona?.schedule ?? 'any'
-  if (schedule === 'any') return true
-  return schedule === 'night' ? isNightTime(minute) : !isNightTime(minute)
-}
-
 /**
- * Moves people with day or night habits in and out of their usual places.
- * People in a fight, or busy with the party's job, stay put. Pass a draft.
+ * Moves people through their day: to work for their shift, home to sleep, and
+ * out to their usual haunts in between (see engine/city.ts). People in a fight,
+ * or busy with the party's job, stay put. Pass a draft.
  * Returns who arrived at and who left the party's location.
  */
 export function updateSchedules(state: GameState, keep: string[] = []): { arrived: Actor[]; left: Actor[] } {
@@ -51,12 +47,14 @@ export function updateSchedules(state: GameState, keep: string[] = []): { arrive
     const persona = actor.persona
     if (!persona || actor.kind !== 'npc' || fighting.has(actor.id) || keep.includes(actor.id)) continue
     if (actor.conditions.includes('downed') || state.flags[`gone_${actor.id}`]) continue
-    const home = wantsToBeHome(actor, state.clock.minute)
-    if (home && actor.locationId !== persona.home) {
-      placeActor(state, actor, persona.home)
-      if (persona.home === state.currentLocationId) arrived.push(actor)
-    } else if (!home && actor.locationId === persona.home) {
-      if (actor.locationId === state.currentLocationId) left.push(actor)
+    if (state.party.memberIds.includes(actor.id)) continue
+    const target = whereNow(state, actor)
+    if (target === actor.locationId) continue
+    if (actor.locationId === state.currentLocationId) left.push(actor)
+    if (target && state.locations[target]) {
+      placeActor(state, actor, target)
+      if (target === state.currentLocationId) arrived.push(actor)
+    } else {
       actor.locationId = null
       actor.pos = null
     }

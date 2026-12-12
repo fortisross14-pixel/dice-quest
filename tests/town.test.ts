@@ -56,7 +56,8 @@ describe('arriving in town', () => {
     for (const actor of Object.values(state.actors).filter((entry) => entry.kind === 'npc')) {
       expect(actor.known).toBe(false)
       expect(displayName(actor)).toBe(actor.look)
-      if (actor.persona?.schedule === 'night') expect(actor.locationId).toBeNull()
+      // Night people are not out yet: at home, or at work.
+      if (actor.persona?.schedule === 'night') expect(actor.locationId).not.toBe('loc_tallow_street')
     }
   })
 
