@@ -56,6 +56,7 @@ Reply with ONLY one JSON object of this shape:
    "strengths": up to 2 of ["brawn","reflex","grit","wits","insight","charm"],
    "trained": up to 4 of ${JSON.stringify(SKILL_IDS)},
    "weapon": one of ${WEAPON_IDS.map((entry) => `"${entry}"`).join(', ')} they carry if things turn violent,
+   "faction": "tallymen" | "bureau" | "halden" | "seventh" | "none" (who they belong to, often "none"),
    "offer": null, or a job they will offer the player once they have talked a little:
     { "kind": "legal" | "shady" | "criminal", "summary": "under 8 words", "pitch": "what they say, in quotes, 1-3 sentences; a criminal pitch should sound friendly and harmless",
       "place": PLACE_ID where it happens, "when": "day" | "night", "skill": one skill id it tests, "difficulty": "easy" | "moderate" | "hard",

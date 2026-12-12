@@ -53,6 +53,28 @@ export interface Actor {
   weapon?: WeaponId
   /** Walked out of the party once; will not join again. */
   flagsLeft?: boolean
+  /** The faction they belong to, if any. */
+  faction?: FactionId
+  /** The player's experience, and choices owed from levelling up. */
+  xp?: number
+  pendingTalents?: number
+  pendingSkills?: number
+}
+
+export const FACTION_IDS = ['tallymen', 'bureau', 'halden', 'seventh'] as const
+export type FactionId = (typeof FACTION_IDS)[number]
+
+export interface FactionState {
+  /** How the faction sees the party, -3 to +3. */
+  standing: number
+  /** How far its plan has got, 0 to 6. */
+  clock: number
+}
+
+/** Police stopping the party in a district where heat is high. */
+export interface Encounter {
+  kind: 'police'
+  officers: ActorId[]
 }
 
 export const STANDINGS = ['rich', 'heir', 'poor', 'worker', 'popular', 'official', 'criminal', 'drifter'] as const
@@ -264,6 +286,10 @@ export interface GameState {
   town: Town | null
   offers: Record<string, Offer>
   combat: CombatState | null
+  /** Police and gang attention per district, 0 to 10. */
+  heat: Record<string, number>
+  factions: Record<FactionId, FactionState>
+  encounter: Encounter | null
 }
 
-export const SAVE_VERSION = 4
+export const SAVE_VERSION = 5

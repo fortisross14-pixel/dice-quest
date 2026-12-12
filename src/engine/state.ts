@@ -1,4 +1,5 @@
 import { applyCast, castToNpcs, type CastSpec } from './cast'
+import { freshFactions } from './world'
 import { actorFromSheet, derivedMaxHp, derivedMaxStrain, type CharacterSheet } from './character'
 import { arriveParty, layoutLocation, placeActor } from './map'
 import { ATTRIBUTES, CREATION, clamp, type AttributeId, type KnackId, type SkillId } from './rules'
@@ -170,6 +171,9 @@ export function createGame(options: {
     town: null,
     offers: {},
     combat: null,
+    heat: {},
+    factions: freshFactions(),
+    encounter: null,
   }
   applyCast(state, cast, ids)
   for (const { id, spot } of spots) {

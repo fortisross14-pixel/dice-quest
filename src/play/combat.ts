@@ -12,6 +12,8 @@ import { proficiencyBonus } from '../engine/rules'
 import { advanceClock, buildNpc, markPresentMet, pushChips, pushLog, uniqueId } from '../engine/state'
 import type { Actor, CheckResult, GameState, Point } from '../engine/types'
 import type { Play } from './play'
+import { giveXp, jot } from './world'
+import { XP } from '../engine/world'
 
 export type CombatAction =
   | { type: 'move'; to: Point }
@@ -150,6 +152,8 @@ function checkEnd(play: Play): boolean {
     })
     play.narrate('It\'s over. Your heart is still hammering.')
     play.note('won_fight')
+    jot(play, `You won a fight at ${play.state.locations[play.state.currentLocationId].name}.`)
+    giveXp(play, XP.fightWon)
     play.update((draft) => {
       for (const witness of Object.values(draft.actors)) {
         if (witness.kind === 'npc' && witness.locationId === draft.currentLocationId && witness.attitude > -2 && witness.hp > 0) {
@@ -195,6 +199,7 @@ function defeat(play: Play): void {
     if (lost) pushChips(draft, [{ tone: 'bad', text: `−$${lost}` }])
   })
   play.tool('record_fact', { subject: 'Fight', fact: `${play.state.actors[play.state.playerId].name} lost a fight and woke up at home on day ${play.state.clock.day}.` })
+  jot(play, 'You lost a fight and woke up at home, robbed.')
 }
 
 /** Runs everyone's turn until it is the party's turn again, or the fight ends. */
@@ -300,6 +305,7 @@ export async function playerAction(play: Play, action: CombatAction): Promise<vo
       })
       play.narrate('You bolt through the door and don\'t stop running for two streets.')
       play.note('ran_away')
+      jot(play, 'You ran from a fight.')
       const outcome = play.tool('travel', { location: exit.id })
       if (!outcome.ok) play.system(outcome.message)
       return

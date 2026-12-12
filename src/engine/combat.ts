@@ -36,7 +36,7 @@ export function weaponOf(state: GameState, actor: Actor): WeaponId {
   if (/shotgun/.test(names)) return 'shotgun'
   if (/pistol|revolver|handgun|\bgun\b/.test(names)) return 'pistol'
   if (/\bbat\b|crowbar|pipe|baton|club/.test(names)) return 'bat'
-  if (/knife|blade|razor|switchblade/.test(names)) return 'knife'
+  if (/knife|blade|razor|switchblade|knuckle/.test(names)) return 'knife'
   return 'fists'
 }
 

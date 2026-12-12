@@ -17,7 +17,7 @@ export function classicCast(): CastSpec {
       key: npc.id!, name: npc.name, look: `someone called ${npc.name}`, role: npc.role, standing: 'worker' as const,
       personality: npc.description, wants: npc.wants, secret: 'Nothing.', home: npc.locationId!, schedule: 'any' as const,
       attitude: npc.attitude, intro: `"${npc.name}."`, description: npc.description, tier: npc.tier, strengths: npc.strengths,
-      trained: npc.trained, weapon: 'fists' as const, offer: null, gossip: [],
+      trained: npc.trained, weapon: 'fists' as const, faction: 'none' as const, offer: null, gossip: [],
     })),
   }
 }

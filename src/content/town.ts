@@ -39,6 +39,7 @@ interface Archetype {
   strengths: PersonSpec['strengths']
   trained: PersonSpec['trained']
   weapon: PersonSpec['weapon']
+  faction?: PersonSpec['faction']
   intro: string[]
 }
 
@@ -57,6 +58,7 @@ const CRIMINAL: Archetype = {
   strengths: ['charm', 'reflex'],
   trained: ['streetwise', 'deception', 'brawl', 'stealth'],
   weapon: 'knife',
+  faction: 'tallymen',
   intro: ['"{first}. Everyone round here knows me. Now you do too."'],
 }
 
@@ -121,6 +123,7 @@ const RICH: Archetype = {
   strengths: ['charm', 'wits'],
   trained: ['persuasion', 'deception', 'composure'],
   weapon: 'fists',
+  faction: 'halden',
   intro: ['"{first} {last}. You\'ll have seen the name on the hoardings."'],
 }
 
@@ -169,6 +172,7 @@ const MUSCLE: Archetype = {
   strengths: ['brawn', 'grit'],
   trained: ['brawl', 'intimidation', 'athletics', 'endurance'],
   weapon: 'bat',
+  faction: 'tallymen',
   intro: ['"{first}. That\'s all you need."'],
 }
 
@@ -198,6 +202,7 @@ function person(rng: RngState, key: string, type: Archetype, usedNames: Set<stri
     strengths: type.strengths,
     trained: type.trained,
     weapon: type.weapon,
+    faction: type.faction ?? 'none',
     offer: null,
     gossip: [],
   }
@@ -273,6 +278,12 @@ export function randomCast(seed: number, reason?: string): CastSpec {
   muscle.gossip = []
   rich.gossip = [{ about: 'official', line: `"${first(official)}? Reasonable. Everyone in this town has a price, and that one's is low."` }]
 
+  // Someone is always around when the tram drops you off.
+  for (const local of [poor, worker, popular]) {
+    const there = [crook, worker, official, popular, rich, heir, poor, muscle].filter((entry) => entry.home === ARRIVAL_PLACE && entry.schedule !== 'night')
+    if (there.length >= 2) break
+    if (local.home !== ARRIVAL_PLACE) local.home = ARRIVAL_PLACE
+  }
   const reasonText = reason?.trim() || pickFrom(rng, REASONS)
   return {
     background: 'Saint Corvin\'s old dock district, Ropewalk, is changing: warehouses burned last winter and glass towers are going up where they stood. The Tallymen run the streets at night, the police mostly let them, and everybody is waiting to see who ends up owning what.',

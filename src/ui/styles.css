@@ -319,3 +319,10 @@ label.field > span { display: block; font-size: 12px; color: var(--muted); margi
 .combat-bar .order span.now { color: var(--text); outline: 1px solid var(--accent); }
 .combat-bar .order span.foe { color: var(--bad); }
 .combat-bar .order span.out { text-decoration: line-through; opacity: .5; }
+
+/* ---------- Shops, heat, levels ---------- */
+.shop-button { margin-left: auto; white-space: nowrap; }
+.shop { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
+.shop button b { color: var(--accent); margin-left: 6px; }
+.topbar .stat.heat.bad b { color: var(--bad); }
+.topbar .level-up { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); padding: 3px 10px; font-weight: 600; }

@@ -4,6 +4,7 @@ import { formatClock, partyMembers } from '../engine/state'
 import { DisplayName } from '../engine/people'
 import { SPEED, currentFighter, isPartyTurn, nearestExit } from '../engine/combat'
 import { approvalLabel, approvalOf } from '../engine/party'
+import { HEAT_WARY, heatLabel } from '../engine/world'
 import { distance } from '../engine/map'
 import type { CheckPreview, CheckResult, GameState, LogBlock } from '../engine/types'
 import { useShownGame, useStore } from '../store/store'
@@ -26,6 +27,14 @@ function TopBar(props: { game: GameState }) {
       <div className="stat"><b>{here.name}</b> · {here.district}</div>
       <div className="stat">{formatClock(game.clock)}</div>
       <div className="stat"><b>${game.party.money}</b></div>
+      {(game.heat?.[here.district] ?? 0) > 0 && (
+        <div className={`stat heat${(game.heat[here.district] ?? 0) >= HEAT_WARY ? ' bad' : ''}`} title="How much the police and gangs are looking for you in this district. It cools a point a day.">
+          Heat <b>{game.heat[here.district]}</b>/10 · {heatLabel(game.heat[here.district])}
+        </div>
+      )}
+      {game.actors[game.playerId].pendingTalents ? (
+        <button className="stat level-up" onClick={() => openModal('sheet')}>Level up! Choose a talent</button>
+      ) : null}
       <button
         className={`stat ai-badge ${ai}`}
         title="What reads your typed lines. Click for details."

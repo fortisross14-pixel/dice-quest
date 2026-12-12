@@ -72,6 +72,22 @@ describe('arriving in town', () => {
   })
 })
 
+describe('reading who the player means', () => {
+  it('"the woman" means a woman, even if a man is closer', () => {
+    const state = townGame(4)
+    const people = Object.values(state.actors).filter((actor) => actor.kind === 'npc')
+    const man = people.find((actor) => /\bman\b/.test(actor.look ?? ''))!
+    const woman = people.find((actor) => /\bwoman\b/.test(actor.look ?? ''))!
+    for (const [actor, pos] of [[man, { x: 10, y: 8 }], [woman, { x: 15, y: 9 }]] as const) {
+      actor.locationId = state.currentLocationId
+      actor.pos = pos
+    }
+    state.actors.pc.pos = { x: 10, y: 9 }
+    expect(interpretByKeywords(state, 'punch the woman')).toMatchObject({ verb: 'attack', target: woman.id })
+    expect(interpretByKeywords(state, 'punch the guy')).toMatchObject({ verb: 'attack', target: man.id })
+  })
+})
+
 describe('the friendly criminal, the warning and the choice', () => {
   it('plays the whole story: name, gift, gossip, accept, night, the job', async () => {
     let state = townGame(4)

@@ -24,8 +24,8 @@ typed lines are read by keywords and saves stay in that browser.
 | T | A new town every game: arrive as a stranger, learn names, gossip, gigs and honest work | Built |
 | 3 | Turn-based combat | Built |
 | 4 | Companions | Built |
-| 5 | Journal depth, factions, heat, level-ups | Next |
-| 6 | Act 1 content and polish | Planned |
+| 5 | Journal, factions, heat and police, levels, shops | Built |
+| 6 | Act 1 content and polish (art comes here) | Next |
 
 ## Documents
 

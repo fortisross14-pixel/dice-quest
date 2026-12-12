@@ -14,6 +14,8 @@ import { acceptOffer, afterTalk, declineOffer, doOffer, offerOf, offerReady } fr
 import { DisplayName, displayName, isNightTime, refName } from '../engine/people'
 import { isCompanion, joinParty, leaveParty, recruitBlocker } from '../engine/party'
 import { DISMISS_LINE, JOIN_LINES, REFUSE_LINES } from '../content/companions'
+import { arrest, buy, factionShift, jot, maybePoliceStop, runFromPolice, talkToPolice } from './world'
+import { raiseHeat } from '../engine/world'
 import { isPartyTurn } from '../engine/combat'
 
 export function spec(actorId: string, skill: SkillId | 'knack', difficulty: DifficultyId, reason: string, targetId: string | null = null): CheckSpec {
@@ -79,6 +81,7 @@ export async function resolveIntent(play: Play, actorId: string, intent: Intent)
     })
     return
   }
+  if (play.state.encounter && (await policeStop(play, actorId, intent))) return
   if (await runBeat(play, actorId, intent)) return
   const fighting = !!play.state.combat
   await resolveSimple(play, actorId, intent)
@@ -134,6 +137,39 @@ export function travel(play: Play, locationId: string): boolean {
     return false
   }
   arrive(play, firstVisit)
+  maybePoliceStop(play)
+  return true
+}
+
+/** During a police stop only a few things make sense. Returns true if the intent was handled here. */
+async function policeStop(play: Play, actorId: string, intent: Intent): Promise<boolean> {
+  const officers = play.state.encounter!.officers
+  if (intent.kind === 'question' || intent.kind === 'refuse' || intent.kind === 'unclear') return false
+  if (intent.kind === 'say') {
+    await talkToPolice(play, actorId, intent.tone)
+    return true
+  }
+  if (intent.kind === 'action' && intent.verb === 'comply') {
+    play.narrate('You put your hands where they can see them.')
+    arrest(play)
+    return true
+  }
+  if (intent.kind === 'action' && (intent.verb === 'flee' || intent.verb === 'go')) {
+    await runFromPolice(play, actorId)
+    return true
+  }
+  if (intent.kind === 'action' && intent.verb === 'attack') {
+    const target = intent.target && officers.includes(intent.target) ? intent.target : officers[0]
+    play.update((draft) => {
+      draft.encounter = null
+      raiseHeat(draft, 3)
+    })
+    play.note('violence')
+    startFight(play, officers, actorId)
+    await playerAction(play, { type: 'attack', target })
+    return true
+  }
+  play.system('The officers are waiting for an answer: talk, go along with it, run, or fight.')
   return true
 }
 
@@ -236,6 +272,10 @@ async function act(play: Play, actorId: string, intent: ActionIntent): Promise<v
     case 'hunker':
       if (play.state.combat) return playerAction(play, { type: 'hunker' })
       return play.system('There is no fight to take cover from.')
+    case 'buy':
+      return buy(play, intent.item ?? intent.summary)
+    case 'comply':
+      return play.system('Nobody is asking you to.')
     case 'recruit': {
       const who = person ?? (intent.target ? undefined : presentActors(state).find((other) => other.attitude >= 1))
       if (!who) return play.system('Ask whom? Name someone who is here.')
@@ -345,6 +385,7 @@ async function act(play: Play, actorId: string, intent: ActionIntent): Promise<v
       if (!person) return play.system(thing ? `Attacking the ${thing.name.toLowerCase()} won't help. Try using or breaking it instead.` : 'Attack whom? Name someone who is here.')
       intent.flavour && play.narrate(intent.flavour)
       if (!play.state.combat) {
+        if (person.faction) factionShift(play, person.faction, -1, `you attacked ${refName(person)}`)
         play.note('violence')
         startFight(play, [person.id], actorId)
       }
@@ -378,6 +419,16 @@ async function act(play: Play, actorId: string, intent: ActionIntent): Promise<v
       flavour()
       const item = inventoryItem(state, intent.item)
       if (intent.verb === 'use' && intent.item && !item && !thing) return play.system(`You don't have ${intent.item}.`)
+      if (item && /first.?aid|bandage|medkit/i.test(item.name)) {
+        play.tool('take_item', { item: item.id, quantity: 1 })
+        play.update((draft) => {
+          const target = draft.actors[actorId]
+          target.hp = Math.min(target.maxHp, target.hp + 6)
+          target.conditions = target.conditions.filter((condition) => condition !== 'downed' && condition !== 'bleeding')
+        })
+        play.narrate('You clean the cuts and tape them shut. It stings, then it helps. (+6 health)')
+        return
+      }
       if (!intent.skill) {
         if (!intent.flavour) play.narrate(actionLine(play, 'use', 'auto', { ...values, thing: (item?.name ?? thing?.name ?? 'it').toLowerCase() }))
         return
@@ -460,5 +511,6 @@ async function recruit(play: Play, actorId: string, personId: string): Promise<v
   }
   play.speech(person.name, play.line(JOIN_LINES, {}))
   play.update((draft) => joinParty(draft, personId))
+  jot(play, `${person.name} joined you.`)
   play.log({ kind: 'chips', chips: [{ tone: 'good', text: `${person.name} joins the party` }] })
 }

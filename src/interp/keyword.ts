@@ -16,6 +16,8 @@ const VERB_PATTERNS: [Verb, RegExp][] = [
   ['sneak', /\b(sneak|creep|tiptoe|slip past)\b/],
   ['hide', /\b(hide|duck behind)\b/],
   ['search', /\b(search|rummage|look for|go through|frisk)\b/],
+  ['comply', /\b(comply|go along|surrender|come quietly|give up|hands up)\b/],
+  ['buy', /\b(buy|purchase|order|pay for)\b/],
   ['recruit', /\b(join (me|us|my party|the party)|come with me|team up|tag along|want to come along|recruit)\b/],
   ['dismiss', /\b(dismiss|leave the party|part ways|you can go home|go home now|you'?re free to go)\b/],
   ['accept', /\b(accept|i'?m in|count me in|take the (job|gig|offer|work)|deal|sounds good|i'?ll do it)\b/],
@@ -70,8 +72,12 @@ export function findPerson(state: GameState, text: string): Actor | undefined {
   if (byLook) return byLook
   const byRole = people.find((person) => words(person.role).some((word) => word.length >= 4 && lower.includes(word)))
   if (byRole) return byRole
-  if (/\b(him|her|them|that guy|this guy|the guy|the man|the woman|he|she|someone|somebody)\b/.test(lower)) {
-    return nearest(state, people.filter((person) => person.attitude < 0)) ?? nearest(state, people)
+  // "the woman", "that guy": narrow by what the player said before picking the nearest.
+  const said = /\b(woman|girl|lady|her|she)\b/.test(lower) ? /\b(woman|girl|lady)\b/ : /\b(man|guy|bloke|him|he)\b/.test(lower) ? /\b(man|guy)\b/ : null
+  const fitting = said ? people.filter((person) => said.test((person.look ?? '').toLowerCase())) : people
+  if (/\b(him|her|them|that guy|this guy|the guy|the man|the woman|he|she|someone|somebody|man|woman|guy)\b/.test(lower)) {
+    const pool = fitting.length ? fitting : people
+    return nearest(state, pool.filter((person) => person.attitude < 0)) ?? nearest(state, pool)
   }
   return undefined
 }
@@ -142,6 +148,12 @@ export function interpretByKeywords(state: GameState, text: string): Intent {
       return action('give', { target: person?.id, item: item?.name })
     case 'recruit':
       return person ? action('recruit', { target: person.id }) : unclear(state)
+    case 'comply':
+      return action('comply')
+    case 'buy': {
+      const what = lower.replace(/.*\b(buy|purchase|order|pay for)\b\s*(a|an|some|the|me a)?\s*/, '').replace(/[.!?]+$/, '').trim()
+      return action('buy', { item: what || undefined })
+    }
     case 'dismiss': {
       const companion = state.party.memberIds.map((id) => state.actors[id]).find((member) => member.id !== state.playerId && mentions(text, member.name))
         ?? state.party.memberIds.map((id) => state.actors[id]).find((member) => member.id !== state.playerId)

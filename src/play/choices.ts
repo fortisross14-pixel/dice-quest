@@ -14,6 +14,16 @@ export function suggestChoices(state: GameState): Choice[] {
   const near = <T extends { pos: { x: number; y: number } | null }>(list: T[]) =>
     [...list].sort((a, b) => (a.pos && me.pos ? distance(a.pos, me.pos) : 99) - (b.pos && me.pos ? distance(b.pos, me.pos) : 99))
 
+  // A police stop leaves only a few options.
+  if (state.encounter) {
+    const officer = state.encounter.officers[0]
+    return [
+      { label: 'Talk your way out of it', intent: { kind: 'say', to: officer, tone: 'persuade', line: 'There must be some mistake.' } },
+      { label: 'Go along with it', intent: { kind: 'action', verb: 'comply' } },
+      { label: 'Run for it', intent: { kind: 'action', verb: 'flee' } },
+    ]
+  }
+
   // Jobs first: an answer owed, a job ready, or the wait for one.
   for (const offer of Object.values(state.offers)) {
     const giver = state.actors[offer.giverId]

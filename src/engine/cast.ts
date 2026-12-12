@@ -5,7 +5,7 @@
 
 import { z } from 'zod'
 import { ATTRIBUTES, DIFFICULTY_IDS, SKILL_IDS } from './rules'
-import { STANDINGS, WEAPON_IDS, type GameState, type Offer } from './types'
+import { FACTION_IDS, STANDINGS, WEAPON_IDS, type GameState, type Offer } from './types'
 import { uniqueId, type NpcSpec } from './state'
 
 const text = (max: number) => z.string().trim().min(1).transform((value) => value.slice(0, max))
@@ -42,6 +42,7 @@ export const PersonSpec = z.object({
   strengths: z.array(z.enum(ATTRIBUTES)).catch([]).transform((list) => list.slice(0, 2)),
   trained: z.array(z.enum(SKILL_IDS)).catch([]).transform((list) => list.slice(0, 4)),
   weapon: z.enum(WEAPON_IDS).catch('fists'),
+  faction: z.enum([...FACTION_IDS, 'none']).catch('none'),
   offer: OfferSpec.nullish().catch(null),
   gossip: z.array(z.object({ about: z.string(), line: text(300) })).catch([]),
 })
@@ -85,6 +86,11 @@ export function checkCast(raw: unknown, placeIds: string[]): { ok: true; cast: C
     person.gossip = person.gossip.filter((entry) => entry.about !== person.key && seenKeys.has(entry.about)).slice(0, 3)
   }
   if (cast.people.length < 4) return { ok: false, error: 'Fewer than 4 distinct people.' }
+  // Somebody has to be around when the player arrives.
+  if (!cast.people.some((person) => person.home === cast.start && person.schedule !== 'night')) {
+    const local = cast.people.find((person) => person.schedule !== 'night' && !person.offer) ?? cast.people.find((person) => person.schedule !== 'night')
+    if (local) local.home = cast.start
+  }
   if (!cast.people.some((person) => person.offer?.kind === 'criminal' || person.offer?.kind === 'shady')) {
     return { ok: false, error: 'Nobody offers a shady or criminal job.' }
   }
@@ -126,6 +132,7 @@ export function applyCast(state: GameState, cast: CastSpec, ids: Record<string, 
     actor.look = person.look
     actor.known = false
     actor.weapon = person.weapon
+    if (person.faction !== 'none') actor.faction = person.faction
     actor.persona = {
       standing: person.standing,
       personality: person.personality,

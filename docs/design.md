@@ -309,6 +309,15 @@ As built (`engine/party.ts`): anyone friendly (attitude 1 or more) the party has
 
 Not yet: hand-written companions with their own storylines, refusing orders, and a home base to swap them at.
 
+## 6c. The living world (`WLD-*`, `CH-5`)
+
+As built (`engine/world.ts`, `play/world.ts`):
+- **Heat**, 0 to 10 per district. Violence +2, a criminal job +2, theft +1, a threat +1, a won fight +1, attacking police +3. It falls by 1 each day. At 7 or more, arriving in a place in that district brings a police stop (once a day per district): two officers hold the party until it talks (Persuasion or Deception, hard), goes along (`comply`), runs (Athletics, hard) or fights. Being arrested costs a night, a fine of $50 + $20 per point of heat, and leaves the party on Clocktower Square in the morning with heat at 2.
+- **Factions**: the Tallymen, the Bureau, Halden-Reyes and the Seventh Minute. Residents may belong to one. Each faction has a standing with the party (−3 to +3), which moves when the party attacks one of its people (−1) or does a job for one (+1), and shifts its members' attitudes with it. Each has a six-step plan; each day each plan moves on with a 60% chance, and steps 2, 4 and 6 reach the party as "word on the street" (narration, a fact and a journal line).
+- **Experience**: a job done 4, a fight won 3, a secret learned 1. Levels at 10, 25, 45, 70 and 100. Each level recalculates health and strain, and owes a talent choice; levels 3 and 5 also owe a new trained skill. The choices are made on the character sheet.
+- **Shops**: fixed lists per place (`content/shops.ts`); food heals on the spot; a criminal who likes the party sells a pistol and brass knuckles. `buy` is a verb; the scene header has a "Buy something" list. A first-aid kit heals 6 when used.
+- **Journal**: one entry per day, written as things happen: arriving, meeting people, warnings, jobs, fights, arrests, companions, levels, rumours.
+
 ## 7. The interpreter
 
 ### 7.1 Which inputs reach the AI
@@ -498,7 +507,7 @@ Pages). Step S switches them to this design before combat is built.
 | T | Generated towns: cast schema and checks, built-in generator, unknown names, personas, gossip, offers, schedules, arrival opening | Built |
 | 3 | Combat: grid, initiative, moving (6 tiles), attack with weapon range and line of sight, cover, taking cover, running away, talking enemies down, enemy turns, nerve, defeat scene | Built. Still to come: abilities, conditions in fights, surfaces |
 | 4 | Companions: recruiting from the town, approval by standing, reactions, walking out, help on rolls, control in fights | Built. Still to come: personal storylines, home base |
-| 5 | Facts and recall, journal, quests, faction clocks, heat, generated locations, level-up, shops | A long session stays consistent |
+| 5 | Day-by-day journal, heat and police stops, faction standing and plans, experience and levels, shops | Built |
 | 6 | Act 1 content, walkthrough, balance, sound, polish | Act 1 is playable start to finish |
 
 ## 14. Risks

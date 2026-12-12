@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ATTITUDE_LABELS } from '../engine/rules'
 import { DisplayName, refName } from '../engine/people'
+import { shopHere } from '../play/world'
 import { currentFighter, hitChance } from '../engine/combat'
 import type { Actor, GameState, SceneObject } from '../engine/types'
 import { useStore } from '../store/store'
@@ -57,6 +58,8 @@ export function ScenePanel(props: { game: GameState; locked: boolean; onSay: (pr
   const approach = useStore((state) => state.approach)
   const openModal = useStore((state) => state.openModal)
   const [menu, setMenu] = useState<MenuState | null>(null)
+  const [shopOpen, setShopOpen] = useState(false)
+  const shop = shopHere(game)
   const here = game.locations[game.currentLocationId]
   const night = isNight(game.clock.minute)
 
@@ -141,7 +144,24 @@ export function ScenePanel(props: { game: GameState; locked: boolean; onSay: (pr
           <h1>{here.name}</h1>
         </div>
         <p className="desc"><Folded text={here.description} limit={30} lead={22} /></p>
+        {shop.length > 0 && !game.combat && (
+          <button className="shop-button" disabled={locked} onClick={() => setShopOpen(!shopOpen)}>{shopOpen ? 'Close shop' : 'Buy something'}</button>
+        )}
       </header>
+      {shopOpen && shop.length > 0 && (
+        <div className="shop" data-testid="shop">
+          {shop.map((item) => (
+            <button
+              key={item.name}
+              disabled={locked || game.party.money < item.price}
+              title={item.description}
+              onClick={() => { setShopOpen(false); void doIntent({ kind: 'action', verb: 'buy', item: item.name }, `Buy the ${item.name.toLowerCase()}`) }}
+            >
+              {item.name} <b>${item.price}</b>
+            </button>
+          ))}
+        </div>
+      )}
       <div className="stage-wrap">
         <Stage
           game={game}

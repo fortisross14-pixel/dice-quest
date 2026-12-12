@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  ATTITUDE_LABELS, ATTRIBUTES, ATTRIBUTE_NAMES, KNACKS, SKILLS, SKILL_IDS, TALENTS, proficiencyBonus,
+  ATTITUDE_LABELS, ATTRIBUTES, ATTRIBUTE_NAMES, KNACKS, SKILLS, SKILL_IDS, TALENTS, TALENT_IDS, proficiencyBonus,
 } from '../engine/rules'
 import { partyMembers } from '../engine/state'
 import { DisplayName } from '../engine/people'
+import { FACTIONS } from '../content/factions'
+import { FACTION_IDS } from '../engine/types'
+import { heatLabel, nextLevelXp } from '../engine/world'
 import { EVENT_TEXT, LEAVE_AT, VALUES, approvalLabel, approvalOf, type PartyEvent } from '../engine/party'
 import type { Actor, GameState } from '../engine/types'
 import { useStore } from '../store/store'
@@ -21,6 +24,8 @@ export function SheetDrawer(props: { game: GameState; onClose: () => void }) {
   const member = members[Math.min(index, members.length - 1)]
   const doIntent = useStore((state) => state.doIntent)
   const busy = useStore((state) => state.busy)
+  const chooseTalent = useStore((state) => state.chooseTalent)
+  const chooseSkill = useStore((state) => state.chooseSkill)
   const companion = member.id !== props.game.playerId
   const values = member.persona ? VALUES[member.persona.standing] : {}
   const likes = Object.entries(values).filter(([, delta]) => (delta ?? 0) > 0).map(([event]) => EVENT_TEXT[event as PartyEvent].replace(/^you /, ''))
@@ -36,8 +41,33 @@ export function SheetDrawer(props: { game: GameState; onClose: () => void }) {
       )}
       <div className="section">
         <div className="serif" style={{ fontSize: 18 }}>{member.role} · level {member.level}</div>
+        {!companion && (
+          <div className="small muted">
+            Experience {member.xp ?? 0}{nextLevelXp(props.game) ? ` · next level at ${nextLevelXp(props.game)}` : ' · highest level'}
+          </div>
+        )}
         {member.description && <p className="muted" style={{ marginTop: 6 }}>{member.description}</p>}
       </div>
+      {!companion && (member.pendingTalents ?? 0) > 0 && (
+        <div className="section stack">
+          <h3>Level up · choose a new talent</h3>
+          <div className="pick-grid talents">
+            {TALENT_IDS.filter((id) => !member.talents.includes(id) && (member.knack !== null || id !== 'deep_reserves')).map((id) => (
+              <button key={id} className="pick" onClick={() => chooseTalent(id)}>{TALENTS[id].name} <small>{TALENTS[id].summary.replace(/\.$/, '')}</small></button>
+            ))}
+          </div>
+        </div>
+      )}
+      {!companion && (member.pendingSkills ?? 0) > 0 && (
+        <div className="section stack">
+          <h3>Level up · train a new skill</h3>
+          <div className="pick-grid">
+            {SKILL_IDS.filter((id) => !member.trained.includes(id)).map((id) => (
+              <button key={id} className="pick" onClick={() => chooseSkill(id)}>{SKILLS[id].name}</button>
+            ))}
+          </div>
+        </div>
+      )}
       {companion && (
         <div className="section stack">
           <h3>With you · {approvalLabel(approvalOf(member))} ({approvalOf(member)}/100)</h3>
@@ -130,7 +160,7 @@ export function InventoryDrawer(props: { game: GameState; onClose: () => void })
   )
 }
 
-type JournalTab = 'quests' | 'people' | 'places' | 'story'
+type JournalTab = 'quests' | 'people' | 'places' | 'world' | 'story'
 
 export function JournalDrawer(props: { game: GameState; onClose: () => void }) {
   const { game } = props
@@ -138,7 +168,7 @@ export function JournalDrawer(props: { game: GameState; onClose: () => void }) {
   const quests = Object.values(game.quests)
   const people = Object.values(game.actors).filter((actor) => actor.kind !== 'player' && actor.met)
   const places = Object.values(game.locations).filter((location) => location.visited)
-  const labels: Record<JournalTab, string> = { quests: 'Quests', people: 'People', places: 'Places', story: 'Story so far' }
+  const labels: Record<JournalTab, string> = { quests: 'Quests', people: 'People', places: 'Places', world: 'The city', story: 'Story so far' }
   return (
     <Drawer title="Journal" onClose={props.onClose}>
       <div className="tabs">
@@ -173,6 +203,38 @@ export function JournalDrawer(props: { game: GameState; onClose: () => void }) {
               <span className="sub">{ATTITUDE_LABELS[actor.attitude]}</span>
             </div>
           ))}
+        </div>
+      )}
+      {tab === 'world' && (
+        <div className="stack">
+          <div className="section">
+            <h3>Factions</h3>
+            <div className="list">
+              {FACTION_IDS.map((id) => {
+                const entry = game.factions?.[id] ?? { standing: 0, clock: 0 }
+                return (
+                  <div className="list-row" key={id}>
+                    <div><b>{FACTIONS[id].name}</b><div className="sub">{FACTIONS[id].summary}</div></div>
+                    <span className="sub">{entry.standing > 0 ? `like you (+${entry.standing})` : entry.standing < 0 ? `against you (${entry.standing})` : 'don\'t know you'}</span>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+          <div className="section">
+            <h3>Heat by district</h3>
+            <div className="list">
+              {game.districts.map((district) => (
+                <div className="list-row" key={district}><span>{district}</span><span className="sub">{game.heat?.[district] ?? 0}/10 · {heatLabel(game.heat?.[district] ?? 0)}</span></div>
+              ))}
+            </div>
+          </div>
+          {game.town && (
+            <div className="section">
+              <h3>Lately</h3>
+              <div className="serif">{game.town.background}</div>
+            </div>
+          )}
         </div>
       )}
       {tab === 'places' && (

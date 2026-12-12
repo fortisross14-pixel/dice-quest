@@ -6,6 +6,7 @@ import { AiError, type Interpreter } from '../interp/types'
 import { afterTurn } from './beats'
 import { playerAction, recoverOvernight, runEnemies, type CombatAction } from './combat'
 import { afterTime, companionsReact } from './social'
+import { dailyTick, heatFromEvents, jot } from './world'
 import { isPartyTurn } from '../engine/combat'
 import { suggestChoices } from './choices'
 import { Cancelled, Play, type PlayUi } from './play'
@@ -65,6 +66,7 @@ export async function runTurn(state: GameState, input: TurnInput, context: TurnC
     if (state.town) {
       play.narrate(state.town.arrival)
       arrive(play, false, true)
+      jot(play, `You arrived in Saint Corvin. ${state.town.reason}`)
     } else {
       for (const line of OPENING) play.narrate(line)
       if (state.hook) play.system(`Why this is personal: ${state.hook}`)
@@ -90,10 +92,12 @@ export async function runTurn(state: GameState, input: TurnInput, context: TurnC
 
   // A fight goes on until it is the party's turn again.
   if (play.state.combat && !isPartyTurn(play.state)) await runEnemies(play)
+  heatFromEvents(play)
   companionsReact(play)
   if (!play.state.combat) {
     afterTurn(play)
     afterTime(play)
+    dailyTick(play)
     play.update((draft) => recoverOvernight(draft))
   }
   play.update((draft) => {

@@ -8,6 +8,7 @@ import { ATTITUDE_LABELS, DIFFICULTY_IDS, KNACK_IDS, KNACKS, SKILLS, SKILL_IDS, 
 import { LOCATION_KINDS } from '../engine/tools'
 import { formatClock, knownPlaces, partyMembers, presentActors } from '../engine/state'
 import type { GameState } from '../engine/types'
+import { shopHere } from '../play/world'
 
 export interface StyleSettings {
   tone: 'gritty' | 'lighter'
@@ -21,7 +22,7 @@ Reply with only the JSON object, no other text. Use exactly one of these shapes:
 1. An action:
 {"kind":"action","verb":VERB,"target":ID,"item":ITEM,"skill":SKILL,"difficulty":DIFFICULTY,"impact":IMPACT,"summary":"...","flavour":"..."}
 - verb, one of: ${VERBS.join(', ')}.
-  attack = any violence against a person (kick, punch, "kick his ass"; for guns use skill "firearms"). steal = take something from a person. take = pick up a thing in the room. examine = look at someone or something. search = look carefully for something hidden. use = use or open an item or a thing (also "open the envelope"). give = hand an item to a person. go = move to another place (target is a place id). rest = rest ("item":"long" for a night's sleep). wait = let time pass. improvise = anything else that needs skill: climbing, hacking, picking a lock, distracting someone, throwing something. accept / decline = say yes or no to a job someone has just offered (target: who offered it). work = do a job the player has taken on, when at its place and time. hunker = take cover in a fight. flee = run away from a fight. recruit = ask someone here to join the party. dismiss = send a companion away (target: the companion).
+  attack = any violence against a person (kick, punch, "kick his ass"; for guns use skill "firearms"). steal = take something from a person. take = pick up a thing in the room. examine = look at someone or something. search = look carefully for something hidden. use = use or open an item or a thing (also "open the envelope"). give = hand an item to a person. go = move to another place (target is a place id). rest = rest ("item":"long" for a night's sleep). wait = let time pass. improvise = anything else that needs skill: climbing, hacking, picking a lock, distracting someone, throwing something. accept / decline = say yes or no to a job someone has just offered (target: who offered it). work = do a job the player has taken on, when at its place and time. hunker = take cover in a fight. flee = run away from a fight. recruit = ask someone here to join the party. dismiss = send a companion away (target: the companion). buy = buy something sold here (item: its name). comply = go along with the police during a stop.
 - target: the id in square brackets of the person, thing or place. Leave it out if there is none.
 - item: the name of an inventory item it uses, if any.
 - skill: only for improvise, use and attack with a weapon; one of: ${SKILL_IDS.join(', ')}, or "knack" for the character's uncanny ability.
@@ -104,6 +105,13 @@ export function buildDigest(state: GameState, actorId: string, style: StyleSetti
     lines.push('', 'JOBS:')
     for (const offer of offered) lines.push(`- ${offer.status === 'offered' ? 'Offered, waiting for an answer' : 'Accepted'}: "${offer.summary}" from [${offer.giverId}], at [${offer.placeId}] ${offer.when === 'night' ? 'after dark' : 'by day'}.`)
   }
+  const heat = state.heat[here.district] ?? 0
+  if (heat) lines.push('', `HEAT in ${here.district}: ${heat}/10 (how much police and gangs are looking for the party here).`)
+  const standing = Object.entries(state.factions).filter(([, entry]) => entry.standing !== 0)
+  if (standing.length) lines.push(`Factions' view of the party: ${standing.map(([id, entry]) => `${id} ${entry.standing > 0 ? '+' : ''}${entry.standing}`).join(', ')}.`)
+  const forSale = shopHere(state)
+  if (forSale.length) lines.push(`FOR SALE HERE: ${forSale.map((item) => `${item.name} $${item.price}`).join(', ')}.`)
+  if (state.encounter) lines.push('', 'POLICE STOP: two officers are holding the party. Talking is "say" to an officer (persuade or lie), going along is "comply", running is "flee", violence is "attack".')
   if (state.combat) lines.push('', 'A FIGHT IS ON. Violence is "attack"; running is "flee"; taking cover is "hunker"; talking someone down is "say" with tone "persuade" or "threaten".')
   if (here.objects.length) {
     lines.push('', 'THINGS HERE:')

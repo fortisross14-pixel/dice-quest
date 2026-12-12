@@ -48,7 +48,7 @@ describe('saves', () => {
     old.state.party.money = 77
 
     const state = importSave(JSON.stringify(old))
-    expect(state.version).toBe(4)
+    expect(state.version).toBe(5)
     expect(state.flags).toEqual({})
     expect(state.party.money).toBe(77)
     expect(state.actors.pc.pos).not.toBeNull()
@@ -70,7 +70,7 @@ describe('saves', () => {
     old.state.party.inventory.push({ id: 'item_brown_envelope', name: 'Brown envelope', description: '', quantity: 1 })
     delete old.state.flags
     const state = importSave(JSON.stringify(old))
-    expect(state.version).toBe(4)
+    expect(state.version).toBe(5)
     expect(state).not.toHaveProperty('chapter')
     expect(state).not.toHaveProperty('spend')
     expect(state.choices).toEqual([])

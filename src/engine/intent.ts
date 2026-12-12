@@ -10,7 +10,7 @@ import type { GameState } from './types'
 
 export const VERBS = [
   'attack', 'shove', 'grapple', 'steal', 'sneak', 'hide', 'examine', 'search', 'take', 'use',
-  'give', 'go', 'wait', 'rest', 'improvise', 'accept', 'decline', 'work', 'hunker', 'flee', 'recruit', 'dismiss',
+  'give', 'go', 'wait', 'rest', 'improvise', 'accept', 'decline', 'work', 'hunker', 'flee', 'recruit', 'dismiss', 'buy', 'comply',
 ] as const
 export type Verb = (typeof VERBS)[number]
 

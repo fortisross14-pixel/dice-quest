@@ -1,0 +1,223 @@
+// The world turning around the party: heat, police stops and arrests, the
+// factions' plans, experience and levels, shops, and the day-by-day journal.
+
+import { FACTIONS, FACTION_PLAN_LENGTH } from '../content/factions'
+import { SHOPS, UNDER_THE_COUNTER, type ShopItem } from '../content/shops'
+import { placeActor, arriveParty } from '../engine/map'
+import type { PartyEvent } from '../engine/party'
+import { DisplayName } from '../engine/people'
+import { nextFloat } from '../engine/rng'
+import { advanceClock, buildNpc, markPresentMet, presentActors, uniqueId } from '../engine/state'
+import { FACTION_IDS, type FactionId, type GameState } from '../engine/types'
+import { HEAT_PATROL, districtHeat, gainXp, raiseHeat, shiftFaction } from '../engine/world'
+import type { Play } from './play'
+import { spec } from './resolve'
+
+// --- The journal ---------------------------------------------------------------
+
+/** Adds a line to today's journal entry. */
+export function jot(play: Play, text: string): void {
+  play.update((draft) => {
+    const last = draft.journal[draft.journal.length - 1]
+    if (last && last.day === draft.clock.day) last.text = `${last.text} ${text}`.trim()
+    else draft.journal.push({ day: draft.clock.day, text })
+  })
+}
+
+// --- Heat ------------------------------------------------------------------------
+
+const EVENT_HEAT: Partial<Record<PartyEvent, number>> = { violence: 2, theft: 1, crime_job: 2, threat: 1, won_fight: 1 }
+
+/** Raises heat for what the party did this turn. */
+export function heatFromEvents(play: Play): void {
+  const amount = [...new Set(play.events)].reduce((sum, event) => sum + (EVENT_HEAT[event] ?? 0), 0)
+  if (!amount) return
+  const before = districtHeat(play.state)
+  let after = before
+  play.update((draft) => {
+    after = raiseHeat(draft, amount)
+  })
+  if (after !== before) {
+    const district = play.state.locations[play.state.currentLocationId].district
+    play.log({ kind: 'chips', chips: [{ tone: 'bad', text: `Heat in ${district}: ${after}/10` }] })
+  }
+}
+
+/** Police stop the party when it arrives somewhere its heat is high. Returns true if they did. */
+export function maybePoliceStop(play: Play): boolean {
+  const state = play.state
+  const district = state.locations[state.currentLocationId].district
+  const flag = `patrol_${district.replace(/\W+/g, '_').toLowerCase()}_${state.clock.day}`
+  if (districtHeat(state) < HEAT_PATROL || state.flags[flag] || state.combat || state.encounter) return false
+  const ids: string[] = []
+  play.update((draft) => {
+    draft.flags[flag] = 1
+    for (const [name, look] of [['Officer Brandt', 'a police officer in a wet raincoat'], ['Officer Lisle', 'a younger police officer with a radio']]) {
+      const id = uniqueId('npc', name, (candidate) => candidate in draft.actors)
+      const officer = buildNpc({
+        name, role: 'police officer', description: `${look[0].toUpperCase()}${look.slice(1)}.`, wants: 'To bring you in.', tier: 'capable',
+        strengths: ['grit', 'insight'], trained: ['perception', 'intimidation', 'firearms', 'athletics'], knack: null, attitude: -1, locationId: draft.currentLocationId,
+      }, id)
+      officer.look = look
+      officer.known = false
+      officer.weapon = 'pistol'
+      draft.actors[id] = officer
+      placeActor(draft, officer, draft.currentLocationId)
+      ids.push(id)
+    }
+    draft.encounter = { kind: 'police', officers: ids }
+  })
+  play.narrate('Two police officers step into your path. "You. A word." One of them already has a hand on your arm. People are describing someone who looks a lot like you.')
+  return true
+}
+
+function endEncounter(play: Play): void {
+  play.update((draft) => {
+    for (const id of draft.encounter?.officers ?? []) {
+      draft.actors[id].locationId = null
+      draft.actors[id].pos = null
+    }
+    draft.encounter = null
+  })
+}
+
+/** Talking to the police during a stop: a good story sends them away, a bad one gets you arrested. */
+export async function talkToPolice(play: Play, actorId: string, tone: string): Promise<void> {
+  const skill = tone === 'lie' ? 'deception' : tone === 'threaten' ? 'intimidation' : 'persuasion'
+  const result = await play.check(spec(actorId, skill, 'hard', 'Talk your way out of it', play.state.encounter!.officers[0]))
+  if (result.success) {
+    play.speech('Officer Brandt', '"Fine. But we\'ll be watching you."')
+    endEncounter(play)
+    play.update((draft) => {
+      raiseHeat(draft, -2)
+    })
+    jot(play, 'The police stopped you, and you talked your way out of it.')
+    return
+  }
+  play.speech('Officer Brandt', '"Nice try. Hands where I can see them."')
+  arrest(play)
+}
+
+/** Running from a stop. */
+export async function runFromPolice(play: Play, actorId: string): Promise<void> {
+  const result = await play.check(spec(actorId, 'athletics', 'hard', 'Break free and run'))
+  if (!result.success) {
+    play.narrate('You make it three steps before you are on the wet ground with a knee in your back.')
+    arrest(play)
+    return
+  }
+  const here = play.state.locations[play.state.currentLocationId]
+  endEncounter(play)
+  play.update((draft) => {
+    raiseHeat(draft, 1)
+  })
+  play.narrate('You twist free and run. Shouts behind you, then nothing.')
+  jot(play, 'You ran from the police.')
+  const exit = here.exits[0]
+  if (exit) play.tool('travel', { location: exit })
+}
+
+/** A night in the cells and a fine. */
+export function arrest(play: Play): void {
+  const fine = Math.min(play.state.party.money, 50 + 20 * districtHeat(play.state))
+  const district = play.state.locations[play.state.currentLocationId].district
+  endEncounter(play)
+  play.update((draft) => {
+    draft.combat = null
+    const minutes = ((24 * 60 + 8 * 60) - draft.clock.minute) % (24 * 60) || 24 * 60
+    advanceClock(draft, minutes)
+    draft.party.money -= fine
+    draft.heat[district] = 2
+    draft.currentLocationId = draft.locations.loc_clocktower_square ? 'loc_clocktower_square' : draft.currentLocationId
+    draft.locations[draft.currentLocationId].visited = true
+    arriveParty(draft, null)
+    markPresentMet(draft)
+  })
+  play.narrate(`A night in a holding cell that smells of bleach. In the morning a magistrate fines you $${fine} and lets you go on the courthouse steps.`)
+  if (fine) play.log({ kind: 'chips', chips: [{ tone: 'bad', text: `−$${fine} fine` }] })
+  play.tool('record_fact', { subject: 'Police', fact: `${play.state.actors[play.state.playerId].name} was arrested on day ${play.state.clock.day - 1} and fined $${fine}.` })
+  jot(play, `You were arrested and spent the night in a cell. The fine was $${fine}.`)
+}
+
+// --- Factions --------------------------------------------------------------------
+
+/** A faction's view of the party moves, with a chip. */
+export function factionShift(play: Play, faction: FactionId, step: number, why: string): void {
+  let moved = 0
+  play.update((draft) => {
+    moved = shiftFaction(draft, faction, step)
+  })
+  if (moved) play.log({ kind: 'chips', chips: [{ tone: moved > 0 ? 'good' : 'bad', text: `${FACTIONS[faction].name} ${moved > 0 ? 'like' : 'dislike'} that ${why}` }] })
+}
+
+/** Each new day: heat cools, and the factions' plans move on. */
+export function dailyTick(play: Play): void {
+  const day = play.state.clock.day
+  const last = play.state.flags.tick_day ?? 1
+  if (day <= last) return
+  const rumours: string[] = []
+  play.update((draft) => {
+    draft.flags.tick_day = day
+    for (let passed = last; passed < day; passed++) {
+      for (const district of Object.keys(draft.heat)) draft.heat[district] = Math.max(0, draft.heat[district] - 1)
+      for (const id of FACTION_IDS) {
+        const faction = draft.factions[id]
+        if (faction.clock >= FACTION_PLAN_LENGTH || nextFloat(draft.rng) > 0.6) continue
+        faction.clock += 1
+        const rumour = FACTIONS[id].rumours[faction.clock]
+        if (rumour) rumours.push(rumour)
+      }
+    }
+  })
+  for (const rumour of rumours) {
+    play.narrate(`Word on the street: ${rumour}`)
+    play.tool('record_fact', { subject: 'Rumour', fact: rumour })
+    jot(play, `Word on the street: ${rumour}`)
+  }
+}
+
+// --- Experience ------------------------------------------------------------------
+
+export function giveXp(play: Play, amount: number): void {
+  let gained: number[] = []
+  play.update((draft) => {
+    gained = gainXp(draft, amount)
+  })
+  for (const level of gained) {
+    play.log({ kind: 'chips', chips: [{ tone: 'good', text: `Level ${level}! Choose a new talent on your character sheet.` }] })
+    jot(play, `You reached level ${level}.`)
+  }
+}
+
+// --- Shops -----------------------------------------------------------------------
+
+/** What can be bought here, including from a criminal who trusts the party. */
+export function shopHere(state: GameState): ShopItem[] {
+  const items = [...(SHOPS[state.currentLocationId]?.items ?? [])]
+  const dealer = presentActors(state).find((actor) => actor.persona?.standing === 'criminal' && actor.attitude >= 1)
+  if (dealer) items.push(...UNDER_THE_COUNTER)
+  return items
+}
+
+export function buy(play: Play, itemName: string | undefined): void {
+  const items = shopHere(play.state)
+  if (!items.length) return play.system('Nobody is selling anything here.')
+  const key = (itemName ?? '').toLowerCase()
+  const item = items.find((entry) => entry.name.toLowerCase() === key) ?? items.find((entry) => key && (entry.name.toLowerCase().includes(key) || key.includes(entry.name.toLowerCase())))
+  if (!item) return play.system(`For sale here: ${items.map((entry) => `${entry.name} $${entry.price}`).join(', ')}.`)
+  if (play.state.party.money < item.price) return play.system(`${item.name} costs $${item.price}. You have $${play.state.party.money}.`)
+  play.tool('change_money', { direction: 'lose', amount: item.price, reason: item.name })
+  if (item.heal) {
+    play.update((draft) => {
+      for (const id of draft.party.memberIds) {
+        const member = draft.actors[id]
+        member.hp = Math.min(member.maxHp, member.hp + item.heal!)
+      }
+    })
+    play.narrate(`You have the ${item.name.toLowerCase()}. ${item.description} (+${item.heal} health)`)
+    return
+  }
+  const dealer = UNDER_THE_COUNTER.includes(item) ? presentActors(play.state).find((actor) => actor.persona?.standing === 'criminal' && actor.attitude >= 1) : undefined
+  if (dealer) play.speech(DisplayName(dealer), '"You didn\'t get this from me."')
+  play.tool('give_item', { name: item.name, description: item.description, quantity: 1 })
+}

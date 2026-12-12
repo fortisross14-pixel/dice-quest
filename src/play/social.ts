@@ -5,6 +5,8 @@ import { isNightTime, learnName, DisplayName, refName, updateSchedules } from '.
 import { placeActor } from '../engine/map'
 import { EVENT_TEXT, leaveParty, react, type Reaction } from '../engine/party'
 import { DISLIKES, LEAVE_LINE, LIKES } from '../content/companions'
+import { giveXp, factionShift, jot } from './world'
+import { XP } from '../engine/world'
 import type { Actor, GameState, Offer } from '../engine/types'
 import type { Play } from './play'
 import { bringTrouble, startFight } from './combat'
@@ -35,6 +37,7 @@ export function afterTalk(play: Play, personId: string, options: { asksName: boo
       learnName(draft.actors[personId])
     })
     play.log({ kind: 'system', text: `You now know them as ${person.name}.` })
+    jot(play, `You met ${person.name}, ${person.role}.`)
   }
 
   if (!options.hostile && person.attitude >= -1) {
@@ -65,6 +68,8 @@ function gossip(play: Play, personId: string, about?: string): boolean {
     if (target.persona) target.persona.secretKnown = true
   })
   play.tool('record_fact', { subject: subject.name, fact: `${person.name} warned you about ${subject.name}: ${subject.persona?.secret ?? entry.line}` })
+  jot(play, `${person.name} warned you about ${subject.name}.`)
+  giveXp(play, XP.secret)
   return true
 }
 
@@ -92,6 +97,7 @@ export function acceptOffer(play: Play, offer: Offer): void {
   })
   play.speech(giver.name, offer.kind === 'legal' ? '"Good. See you there."' : `"Knew you were all right. ${place.name}, ${whenText(offer)}. Don't be late."`)
   play.tool('update_quest', { quest: offer.summary, action: 'start', note: `${giver.name}: at ${place.name}, ${whenText(offer)}. $${offer.reward}.` })
+  jot(play, `You agreed to a job for ${giver.name}: ${offer.summary.toLowerCase()}.`)
 }
 
 export function declineOffer(play: Play, offer: Offer): void {
@@ -116,6 +122,9 @@ export async function doOffer(play: Play, actorId: string, offer: Offer): Promis
       draft.offers[offer.id].status = 'done'
     })
     play.note(offer.kind === 'legal' ? 'honest_job' : 'crime_job')
+    jot(play, `You did the job for ${giver.name} and were paid $${offer.reward}.`)
+    giveXp(play, XP.job)
+    if (giver.faction) factionShift(play, giver.faction, 1, `you did a job for ${giver.name}`)
     if (offer.kind !== 'legal') {
       play.tool('record_fact', { subject: giver.name, fact: `You did a ${offer.kind} job for ${giver.name}: ${offer.summary}.` })
     }
@@ -126,6 +135,7 @@ export async function doOffer(play: Play, actorId: string, offer: Offer): Promis
     draft.offers[offer.id].status = 'failed'
   })
   if (offer.kind !== 'legal') play.note('crime_job')
+  jot(play, `The job for ${giver.name} went wrong.`)
   play.tool('update_quest', { quest: offer.summary, action: 'fail', note: 'It went wrong.' })
   if (offer.kind === 'legal') {
     const half = Math.floor(offer.reward / 2)
@@ -179,6 +189,7 @@ export function afterTime(play: Play): void {
       draft.offers[offer.id].status = 'missed'
     })
     play.system(`You never showed up for ${refName(giver)}'s job.`)
+    jot(play, `You never showed up for ${giver.name}'s job.`)
     play.tool('update_quest', { quest: offer.summary, action: 'fail', note: 'You did not show up.' })
     play.tool('set_attitude', { actor: giver.id, change: 'worse', reason: 'Stood up' })
   }
@@ -206,6 +217,7 @@ export function companionsReact(play: Play): void {
     const name = play.state.actors[id].name
     play.speech(name, LEAVE_LINE)
     play.update((draft) => leaveParty(draft, id, true))
+    jot(play, `${name} walked out on you.`)
     play.log({ kind: 'chips', chips: [{ tone: 'bad', text: `${name} leaves the party` }] })
   }
   play.events = []

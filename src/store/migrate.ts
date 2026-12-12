@@ -1,6 +1,7 @@
 import { WORLD } from '../content/world'
 import { arriveParty, layoutLocation, placeActor } from '../engine/map'
 import { buildLocation, buildNpc } from '../engine/state'
+import { freshFactions } from '../engine/world'
 import { SAVE_VERSION, type GameState } from '../engine/types'
 
 /** The oldest save format this build can still open. */
@@ -17,7 +18,17 @@ export function migrateState(saved: GameState): GameState {
   let state = structuredClone(saved)
   if (state.version < 2) state = toVersion2(state)
   if (state.version < 3) state = toVersion3(state)
-  return toVersion4(state)
+  if (state.version < 4) state = toVersion4(state)
+  return toVersion5(state)
+}
+
+/** Version 5 adds heat, factions and police stops. */
+function toVersion5(state: GameState): GameState {
+  state.heat = state.heat ?? {}
+  state.factions = state.factions ?? freshFactions()
+  state.encounter = state.encounter ?? null
+  state.version = SAVE_VERSION
+  return state
 }
 
 /** Version 4 adds generated towns, job offers and fights. Older games keep their hand-written cast. */
@@ -25,7 +36,7 @@ function toVersion4(state: GameState): GameState {
   state.town = state.town ?? null
   state.offers = state.offers ?? {}
   state.combat = state.combat ?? null
-  state.version = SAVE_VERSION
+  state.version = 4
   return state
 }
 

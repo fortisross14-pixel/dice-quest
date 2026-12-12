@@ -11,6 +11,8 @@ import { generateTown } from '../interp/worldgen'
 import type { SampleFn } from '../interp/types'
 import type { CombatAction } from '../play/combat'
 import { pushLog } from '../engine/state'
+import { derivedMaxHp, derivedMaxStrain } from '../engine/character'
+import type { SkillId, TalentId } from '../engine/rules'
 import { currentFighter } from '../engine/combat'
 import { KeywordInterpreter } from '../interp/keyword'
 import { AiError } from '../interp/types'
@@ -84,6 +86,8 @@ interface Store {
   describeCharacter(description: string): Promise<CharacterSheet>
   newGame(sheet: CharacterSheet, reason: string): Promise<void>
   combatAct(action: CombatAction): Promise<void>
+  chooseTalent(id: TalentId): void
+  chooseSkill(id: SkillId): void
   begin(): Promise<void>
   act(text: string): Promise<void>
   choose(choice: Choice): Promise<void>
@@ -349,6 +353,38 @@ export const useStore = create<Store>((set, get) => {
         set({ creating: null })
       }
       await startTurn({ kind: 'begin' })
+    },
+
+    chooseTalent(id) {
+      const game = get().game
+      if (!game || get().busy) return
+      const next = produce(game, (draft) => {
+        const player = draft.actors[draft.playerId]
+        if (!player.pendingTalents || player.talents.includes(id)) return
+        player.talents.push(id)
+        player.pendingTalents -= 1
+        const oldMax = player.maxHp
+        player.maxHp = derivedMaxHp(player)
+        player.hp += player.maxHp - oldMax
+        const oldStrain = player.maxStrain
+        player.maxStrain = derivedMaxStrain(player)
+        player.strain += player.maxStrain - oldStrain
+      })
+      set({ game: next })
+      save(next)
+    },
+
+    chooseSkill(id) {
+      const game = get().game
+      if (!game || get().busy) return
+      const next = produce(game, (draft) => {
+        const player = draft.actors[draft.playerId]
+        if (!player.pendingSkills || player.trained.includes(id)) return
+        player.trained.push(id)
+        player.pendingSkills -= 1
+      })
+      set({ game: next })
+      save(next)
     },
 
     async combatAct(action) {
