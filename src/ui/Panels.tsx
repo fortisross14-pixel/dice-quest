@@ -310,6 +310,16 @@ export function SettingsDrawer(props: { onClose: () => void }) {
           <span>Roll dice automatically instead of waiting for my click</span>
         </label>
       </div>
+      <div className="section stack">
+        <h3>Graphics</h3>
+        <label className="field">
+          <span>Scenes</span>
+          <select value={settings.graphics} onChange={(event) => updateSettings({ graphics: event.target.value as '3d' | 'flat' })}>
+            <option value="3d">3D</option>
+            <option value="flat">Flat map (faster)</option>
+          </select>
+        </label>
+      </div>
       <div className="section">
         <h3>Saves</h3>
         <div className="small muted">

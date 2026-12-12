@@ -158,6 +158,8 @@ function PendingRollCard() {
 
 function Block(props: { block: LogBlock }) {
   const { block } = props
+  const game = useStore((state) => state.game)
+  const actors = game?.actors ?? {}
   switch (block.kind) {
     case 'player':
       return <div className="block player">{block.text}</div>
@@ -167,16 +169,18 @@ function Block(props: { block: LogBlock }) {
       return <div className="block system">{block.text}</div>
     case 'intent':
       return <div className="block intent">{block.text}</div>
-    case 'speech':
+    case 'speech': {
+      const speaker = block.speakerId ? actors[block.speakerId] : undefined
       return (
         <div className="block speech">
-          <Token name={block.speaker.startsWith('A ') || block.speaker.startsWith('An ') ? '?' : block.speaker} small />
+          <Token name={block.speaker.startsWith('A ') || block.speaker.startsWith('An ') ? '?' : block.speaker} actor={speaker} small />
           <div className="bubble">
             <span className="speaker">{block.speaker}</span>
             <Folded text={block.text} limit={70} lead={50} />
           </div>
         </div>
       )
+    }
     case 'chips':
       return (
         <div className="chips">
@@ -275,7 +279,7 @@ function ActionBar(props: { game: GameState; locked: boolean; text: string; setT
       <div className="party">
         {partyMembers(game).map((member) => (
           <button key={member.id} className="member ghost" onClick={() => openModal('sheet')} title="Open character sheet">
-            <Token name={member.name} party small />
+            <Token name={member.name} actor={member} party small />
             <div>
               <div className="name">{member.name}</div>
               {member.id !== game.playerId && <div className="bar-label"><span>{approvalLabel(approvalOf(member))}</span><span>{approvalOf(member)}</span></div>}

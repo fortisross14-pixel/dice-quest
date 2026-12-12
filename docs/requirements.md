@@ -250,7 +250,7 @@ first to slip. **Later** = after version 1.
 - **It costs nothing extra.** The AI runs on your Claude subscription. It does share your usage allowance with your normal chats, which is why the AI's job is kept small.
 - **You play it on claude.ai,** not at a GitHub Pages address like your other games. The code is still kept in the GitHub project, and a copy with the AI off also runs on GitHub Pages.
 - **The artifact is private to you** unless you share it. If you ever share it, each player uses their own Claude allowance and has their own saves.
-- **The look is a tabletop battle map.** Tokens on a drawn map, not animated characters. It reads clearly and can be built without an art team.
+- **The look is a bright, low-poly 3D city** seen from above at an angle, like The Pale Lamps. If a computer cannot draw 3D, or you choose "Flat map" in Settings, it falls back to the drawn map.
 - **The AI can misread you.** When it is unsure it asks, and every action can be undone before the dice are rolled.
 
 ## 9. Open questions
@@ -263,7 +263,7 @@ These do not block starting. My recommendation is first in each row.
 | 2 | Tone: how gritty? | Crime-drama level by default, with a lighter option in settings. |
 | 3 | Language? | English interface and story text. AI answers in the language you choose in settings. |
 | 4 | Default AI model? | The quick, light model for interpreting; the standard one for character creation. |
-| 5 | Art direction? | Decided: a low-poly look, as in other modern RPGs, in the art pass (step 6). Until then, drawn by code. |
+| 5 | Art direction? | Decided and built: low-poly 3D in the style of The Pale Lamps, a bit brighter, as a modern city. |
 
 ## 10. Build order
 

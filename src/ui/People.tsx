@@ -46,7 +46,7 @@ function Dossier(props: { game: GameState; actor: Actor }) {
   return (
     <div className="dossier">
       <header>
-        <Token name={actor.known === false ? '?' : actor.name} attitude={actor.attitude} />
+        <Token name={actor.known === false ? '?' : actor.name} attitude={actor.attitude} actor={actor} />
         <div>
           <h3>{DisplayName(actor)}</h3>
           <div className="sub">
@@ -111,7 +111,7 @@ export function PeoplePage(props: { game: GameState }) {
       <div className="people-list">
         {people.map((person) => (
           <button key={person.id} className={person.id === picked ? 'on' : ''} onClick={() => setPicked(person.id)}>
-            <Token name={person.known === false ? '?' : person.name} attitude={person.attitude} small />
+            <Token name={person.known === false ? '?' : person.name} attitude={person.attitude} actor={person} small />
             <span>{DisplayName(person)}</span>
           </button>
         ))}

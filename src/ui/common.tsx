@@ -1,12 +1,19 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import type { Actor } from '../engine/types'
+import { lookFor } from '../stage3d/people'
+import { portraitOf } from '../stage3d/portrait'
+import { useStore } from '../store/store'
 
 export function initials(name: string): string {
   const words = name.trim().split(/\s+/)
   return ((words[0]?.[0] ?? '?') + (words.length > 1 ? words[words.length - 1][0] : '')).toUpperCase()
 }
 
-export function Token(props: { name: string; attitude?: number; party?: boolean; small?: boolean }) {
+export function Token(props: { name: string; attitude?: number; party?: boolean; small?: boolean; actor?: Actor }) {
   const tone = props.party ? 'party' : `att-${props.attitude ?? 0}`
+  const graphics = useStore((state) => state.settings.graphics)
+  const picture = props.actor && graphics === '3d' ? portraitOf(lookFor(props.actor)) : null
+  if (picture) return <div className={`token portrait ${tone}${props.small ? ' small' : ''}`} aria-hidden><img src={picture} alt="" /></div>
   return <div className={`token ${tone}${props.small ? ' small' : ''}`} aria-hidden>{initials(props.name)}</div>
 }
 

@@ -4,6 +4,8 @@ export interface Settings {
   tone: 'gritty' | 'lighter'
   language: string
   autoRoll: boolean
+  /** 3D scenes, or the flat map (for slow computers). */
+  graphics: '3d' | 'flat'
 }
 
 const SETTINGS_KEY = 'dice-quest:settings'
@@ -13,6 +15,7 @@ export const DEFAULT_SETTINGS: Settings = {
   tone: 'gritty',
   language: 'English',
   autoRoll: false,
+  graphics: '3d',
 }
 
 /** Settings are a convenience kept in this browser; storage may be missing inside the artifact frame. */
@@ -24,6 +27,7 @@ export function loadSettings(): Settings {
       tone: stored.tone === 'lighter' ? 'lighter' : 'gritty',
       language: typeof stored.language === 'string' && stored.language.trim() ? stored.language : DEFAULT_SETTINGS.language,
       autoRoll: stored.autoRoll === true,
+      graphics: stored.graphics === 'flat' ? 'flat' : '3d',
     }
   } catch {
     return { ...DEFAULT_SETTINGS }

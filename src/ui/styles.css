@@ -116,6 +116,23 @@ label.field > span { display: block; font-size: 12px; color: var(--muted); margi
 .scene-foot { display: flex; justify-content: space-between; gap: 16px; padding: 7px 24px 9px; font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); background: var(--bg); }
 
 /* The map. One unit is one tile; colours come from the theme of the place. */
+.stage-box { flex: 1; min-width: 0; min-height: 0; position: relative; display: flex; }
+.stage-box .stage-3d { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 10px; display: block; }
+.stage-box .stage.three { position: absolute; inset: 0; }
+.stage.three .t-hit.walk:hover { fill: rgba(255, 255, 255, .22); }
+.stage.three .t-hit.reach { fill: rgba(70, 150, 255, .22); }
+.stage.three .t-hit.reach:hover { fill: rgba(70, 150, 255, .45); }
+.stage.three .body-hit { fill: transparent; }
+.stage.three .tok circle { fill: rgba(10, 14, 24, .16); stroke-width: .07; }
+.stage.three .tok circle.halo { fill: none; }
+.stage.three .tok.party circle { fill: rgba(224, 168, 74, .18); }
+.stage.three .thing-mark rect { fill: transparent; stroke: transparent; }
+.stage.three .thing-mark:not(.locked):hover rect, .stage.three .thing-mark:focus-visible rect { fill: rgba(255, 255, 255, .18); stroke: var(--accent); }
+.stage.three .door-mark rect { fill: rgba(224, 168, 74, .22); }
+.stage.three .path circle { fill: #fff; opacity: .85; }
+.stage.three .path circle.end { stroke: #fff; }
+.stage.three .map-label { fill: #fff; stroke: rgba(10, 12, 18, .82); }
+.stage.three .map-label.door { fill: #ffd27a; }
 .stage { flex: 1; min-width: 0; min-height: 0; width: 100%; height: 100%; user-select: none; --floor: #262a33; --grid: #1e2129; --wall: #3b4252; --wall-face: #1b1e27; --furniture: #4a5266; }
 .stage.warm { --floor: #2e2720; --grid: #251f19; --wall: #54463a; --wall-face: #231c16; --furniture: #6b5236; }
 .stage.outdoor { --floor: #2f343e; --grid: #272b34; --wall: #40465a; --wall-face: #1d2029; --furniture: #505769; }
@@ -194,6 +211,8 @@ label.field > span { display: block; font-size: 12px; color: var(--muted); margi
 .citymap .place { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; }
 .citymap .place .name { font: 600 16px var(--serif); }
 .citymap .place .kind { text-transform: capitalize; }
+.token.portrait { padding: 0; overflow: hidden; background: linear-gradient(180deg, #cfe3f0, #9cb8cc); }
+.token.portrait img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .tokens { display: flex; flex-wrap: wrap; gap: 14px; }
 .token-card {
   width: 168px; padding: 14px 10px 12px; text-align: center; background: var(--panel); border-radius: 12px;

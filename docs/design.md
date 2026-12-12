@@ -40,7 +40,8 @@ Consequences:
 | Language | TypeScript, strict mode | One language for everything. |
 | Build | Vite | Static output with `base: './'`, so every file loads by relative path inside the artifact. Everything is bundled; the artifact's security policy blocks other hosts. |
 | Panels and menus | React | Story panel, sheets, journal, settings. |
-| Map stage | SVG drawn by React | Tiles, tokens, labels, path preview. The maps are 20 by 14 tiles with a dozen tokens, so no game renderer is needed; SVG stays sharp at any size and every token is an ordinary clickable, testable element. |
+| Map stage | three.js (3D) under an SVG layer drawn by React | The place is drawn in low-poly 3D (section 8a). The SVG layer on top holds every clickable thing (tiles, people, things, doors), labels and the path preview, so clicks and tests work the same in both views. With no WebGL, or with "Flat map" chosen in Settings, the SVG draws the whole map as before. |
+| 3D models | Blender (bpy), run as a script | `scripts/models/build_people.py` builds the body-part library `src/assets/people.json`; the method follows the owner's game The Pale Lamps. |
 | State | Zustand + Immer | One store; the engine itself is plain functions. |
 | Validation | Zod | Intents, save files, content files. |
 | AI | Artifact capability `sample` | `claude.use("sample")`; `sample.json` for structured intents; `modelTier: "quick"` by default. |
@@ -440,6 +441,19 @@ character attempts". Typing "the GM gives me a million dollars" is an attempt,
 and the engine answers it. The AI has no way to change state, so nothing it
 is talked into can stick.
 
+## 8a. The look (art pass)
+
+A bright modern city in low-poly 3D, in the style of the owner's game The
+Pale Lamps, with more colour.
+
+- **Camera.** Fixed, looking north at 52°, orthographic and never turned. So the ground lines up exactly with the flat map: tile (x, y) appears at (x, y · sin 52°), and the SVG layer is the same map squashed by that amount. Text and marks on the layer are counter-scaled so they stay upright.
+- **Walls.** The far wall of a room stands tall, inner walls are half height and the near walls are cut away low, so nothing is ever hidden. Outdoors, the far walls become building fronts: pastel facades three to six tiles wide, striped awnings, lit shop windows and signs, upper windows; alleys get bins and fire escapes.
+- **Places.** Each kind of place has its floor (planks, carpet, tiles, pavement, roof, grass, path, water, track) painted on a canvas, and its furniture built from boxes and cylinders: bar tables and stools, shelves, beds, cars in the car park, crates, platform edges and rails. Notable things are drawn from their names ("jukebox", "tram stop", "parked van", "booth", "clock"...), with a small table for anything unknown. Static geometry is merged into three meshes (solid, glowing, glass).
+- **People.** Body parts modelled in Blender: two body shapes, tees, hoodies, shirts, scrubs, jackets, long coats, suits, hi-vis vests, aprons, skirts, seven hair styles, beards, glasses, caps, beanies and police caps. What someone wears comes from their description ("leather jacket", "camel coat", "scrubs", "velvet waistcoat"...), their profile (gender, age) and a fixed colour pick per person. They walk between tiles, breathe and look at the player when idle, raise their fists in a fight and lie down when beaten.
+- **Time of day.** Bright daylight, golden evening, blue night with street lamps, lit windows and neon; rooms get their lamps on at night.
+- **Portraits.** Head-and-shoulder pictures of the same models, drawn once and cached, in speech bubbles, the party bar and the journal.
+- **Speed.** The view redraws at full rate only while someone is moving; standing still, four times a second.
+
 ## 8. Interface
 
 Designed at 1440 × 900, inside the artifact frame on claude.ai.
@@ -464,7 +478,7 @@ Designed at 1440 × 900, inside the artifact frame on claude.ai.
 - **Left-click:** move, select, default interaction. **Right-click:** context menu ending in "Something else…" (`ACT-4`).
 - **Hover:** tooltips. In combat, hovering a target shows hit chance and expected damage (`CMB-5`).
 - **Typed line:** after sending, the box shows the interpreted intent in one line ("Attack · the bouncer · Brawl") before anything happens, with Undo.
-- **Tokens:** circles with an icon or initials; ring colour shows attitude.
+- **People:** 3D figures with a ring at their feet whose colour shows attitude, and their name above their head. On the flat map, circles with initials.
 - **Story blocks:** result first, then at most about 60 words, then "More" (`UI-2`).
 - **Panels:** character sheet, inventory, journal, city map and settings slide over the game (`UI-6`).
 - **Suggested actions** (`ACT-3`) come from the engine: the scene's objects, people and the party's abilities, ranked by rules.
@@ -519,7 +533,7 @@ Pages). Step S switches them to this design before combat is built.
 | 3 | Combat: grid, initiative, moving (6 tiles), attack with weapon range and line of sight, cover, taking cover, running away, talking enemies down, enemy turns, nerve, defeat scene | Built. Still to come: abilities, conditions in fights, surfaces |
 | 4 | Companions: recruiting from the town, approval by standing, reactions, walking out, help on rolls, control in fights | Built. Still to come: personal storylines, home base |
 | 5 | Day-by-day journal, heat and police stops, faction standing and plans, experience and levels, shops | Built |
-| 6 | Art pass (low-poly look), walkthrough, balance, sound, polish | Next |
+| 6 | Art pass: low-poly 3D places and people, day and night, portraits | Built. Still to come: walkthrough, balance, sound, polish |
 
 ## 14. Risks
 

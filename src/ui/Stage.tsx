@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { CityScene, HEAD_RISE, SQUASH, canDraw3d, type PersonView } from '../stage3d/scene'
+import { lookFor } from '../stage3d/people'
 import { canStop, findPath, isWalkable, key, parseMap, samePoint, type Tile } from '../engine/map'
 import { OUTDOOR_KINDS } from '../engine/prefabs'
 import { partyMembers, presentActors } from '../engine/state'
@@ -32,15 +34,29 @@ interface Bounds {
   maxY: number
 }
 
+/** How much the 3D view squashes the ground: 1 on the flat map. */
+const Squash = createContext(1)
+
+/** Keep text and marks upright when the ground is squashed for the 3D view. */
+function Upright(props: { x: number; y: number; children: ReactNode }) {
+  const squash = useContext(Squash)
+  if (squash === 1) return <>{props.children}</>
+  return <g transform={`translate(${props.x} ${props.y}) scale(1 ${1 / squash}) translate(${-props.x} ${-props.y})`}>{props.children}</g>
+}
+
+let webgl: boolean | null = null
+
 /** A map label: readable on any tile, and kept inside the drawing. */
 function Label(props: { x: number; y: number; text: string; bounds: Bounds; className?: string; size?: number }) {
   const size = props.size ?? 0.3
   const half = (props.text.length * size * 0.56) / 2
   const x = Math.min(Math.max(props.x, props.bounds.minX + half), props.bounds.maxX - half)
   return (
-    <text className={`map-label ${props.className ?? ''}`} x={x} y={props.y} fontSize={size} textAnchor="middle">
-      {props.text}
-    </text>
+    <Upright x={x} y={props.y}>
+      <text className={`map-label ${props.className ?? ''}`} x={x} y={props.y} fontSize={size} textAnchor="middle">
+        {props.text}
+      </text>
+    </Upright>
   )
 }
 
@@ -118,6 +134,8 @@ export interface ScreenPoint {
 export interface StageProps {
   game: GameState
   locked: boolean
+  /** Draw the place in 3D, with the map's marks on top. */
+  threeD?: boolean
   onPerson(at: ScreenPoint, actor: Actor): void
   onThing(at: ScreenPoint, object: SceneObject): void
   onExit(at: ScreenPoint, exitIds: string[]): void
@@ -153,6 +171,13 @@ export function Stage(props: StageProps) {
   const walk = useStore((state) => state.walk)
   const [hover, setHover] = useState<Point | null>(null)
   const [step, setStep] = useState<{ id: number; index: number } | null>(null)
+  if (webgl === null) webgl = props.threeD ? canDraw3d() : null
+  const three = !!props.threeD && !!webgl
+  const squash = three ? SQUASH : 1
+  const boxRef = useRef<HTMLDivElement>(null)
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const sceneRef = useRef<CityScene | null>(null)
+  const [failed, setFailed] = useState(false)
 
   const here = game.locations[game.currentLocationId]
   const map = parseMap(here.map.rows)
@@ -235,17 +260,81 @@ export function Stage(props: StageProps) {
   const people = presentActors(game).filter((actor) => actor.pos)
   const party = partyMembers(game).filter((member) => member.pos)
 
+  const show3d = three && !failed
+
+  // The 3D scene: made once, then fed the place, the time and where people stand.
+  useEffect(() => {
+    if (!three || failed || !canvasRef.current) return
+    let scene: CityScene
+    try {
+      scene = new CityScene(canvasRef.current)
+    } catch {
+      setFailed(true)
+      return
+    }
+    sceneRef.current = scene
+    return () => {
+      scene.dispose()
+      sceneRef.current = null
+    }
+  }, [three, failed])
+
+  const views: PersonView[] = []
+  if (show3d) {
+    const fighting = new Set(combat?.order ?? [])
+    const playerPos = shownPos(player)
+    for (const actor of [...people, ...party]) {
+      const pos = shownPos(actor)!
+      const npc = !party.includes(actor)
+      views.push({
+        id: actor.id,
+        look: lookFor(actor),
+        x: pos.x,
+        y: pos.y,
+        downed: actor.conditions.includes('downed'),
+        guard: fighting.has(actor.id),
+        ...(npc && playerPos ? { faceX: playerPos.x, faceY: playerPos.y } : {}),
+      })
+    }
+  }
+  const viewsKey = JSON.stringify(views.map((view) => [view.id, view.x, view.y, view.downed, view.guard, view.faceX, view.faceY]))
+
+  useEffect(() => {
+    const scene = sceneRef.current
+    if (!scene) return
+    scene.setPlace(here, here.exits.join(','))
+    scene.setTime(game.clock.minute)
+  })
+  useEffect(() => {
+    sceneRef.current?.setPeople(views)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewsKey, show3d])
+  useEffect(() => {
+    const box = boxRef.current
+    if (!show3d || !box) return
+    const fit = () => sceneRef.current?.setView(bounds.minX, bounds.minY, bounds.maxX - bounds.minX, bounds.maxY - bounds.minY, box.clientWidth, box.clientHeight)
+    fit()
+    const observer = new ResizeObserver(fit)
+    observer.observe(box)
+    return () => observer.disconnect()
+  }, [show3d, bounds])
+
   return (
+    <div className="stage-box" ref={boxRef}>
+    {show3d && <canvas className="stage-3d" ref={canvasRef} data-testid="stage-3d" aria-hidden="true" />}
     <svg
-      className={`stage ${theme}`}
-      viewBox={`${bounds.minX} ${bounds.minY} ${bounds.maxX - bounds.minX} ${bounds.maxY - bounds.minY}`}
+      className={`stage ${theme}${show3d ? ' three' : ''}`}
+      viewBox={`${bounds.minX} ${bounds.minY * squash} ${bounds.maxX - bounds.minX} ${(bounds.maxY - bounds.minY) * squash}`}
       onMouseLeave={() => setHover(null)}
       data-testid="stage"
       data-location={here.id}
+      data-view={show3d ? '3d' : 'flat'}
       role="group"
       aria-label={`Map of ${here.name}`}
     >
-      <g className={outdoor && isNight(game.clock.minute) ? 'tiles night' : 'tiles'}>
+    <Squash.Provider value={show3d ? SQUASH : 1}>
+    <g transform={show3d ? `scale(1 ${SQUASH})` : undefined}>
+      {!show3d && <g className={outdoor && isNight(game.clock.minute) ? 'tiles night' : 'tiles'}>
         {map.tiles.map((row, y) => row.map((_, x) => {
           const point = { x, y }
           const tile = shownTile(point)
@@ -269,7 +358,7 @@ export function Stage(props: StageProps) {
             />
           )
         }))}
-      </g>
+      </g>}
 
       {/* Walkable tiles take the clicks that move the player. */}
       <g>
@@ -298,7 +387,7 @@ export function Stage(props: StageProps) {
 
       {/* Unused fixtures are plain furniture; used ones are the things you can click. */}
       <g>
-        {map.fixtures.map((point) => {
+        {!show3d && map.fixtures.map((point) => {
           if (here.objects.some((object) => samePoint(object.pos, point))) return null
           return <rect key={key(point)} className="t-block dull" x={point.x + 0.1} y={point.y + 0.1} width={0.8} height={0.8} rx={0.12} />
         })}
@@ -321,7 +410,7 @@ export function Stage(props: StageProps) {
               {fixed
                 ? <rect x={x + 0.08} y={y + 0.08} width={0.84} height={0.84} rx={0.14} />
                 : <rect x={x + 0.26} y={y + 0.26} width={0.48} height={0.48} rx={0.08} transform={`rotate(45 ${x + 0.5} ${y + 0.5})`} />}
-              <text className="glyph" x={x + 0.5} y={y + 0.62} fontSize={0.36} textAnchor="middle">{object.name[0]?.toUpperCase()}</text>
+              {!show3d && <text className="glyph" x={x + 0.5} y={y + 0.62} fontSize={0.36} textAnchor="middle">{object.name[0]?.toUpperCase()}</text>}
               <Label x={x + 0.5} y={y + 1.26} text={shorten(object.name, 20)} bounds={bounds} />
             </g>
           )
@@ -353,13 +442,13 @@ export function Stage(props: StageProps) {
               {...open}
             >
               <rect x={point.x + 0.04} y={point.y + 0.04} width={0.92} height={0.92} rx={0.1} />
-              <path d="M0 -0.26 L0.22 0.1 L-0.22 0.1 Z" transform={`translate(${cx} ${cy}) rotate(${angle})`} />
+              <path d="M0 -0.26 L0.22 0.1 L-0.22 0.1 Z" transform={`translate(${cx} ${cy})${show3d ? ` scale(1 ${1 / SQUASH})` : ''} rotate(${angle})`} />
               {out.x === 0
                 ? <Label x={cx} y={cy + out.y * 0.78 + 0.1} text={name} bounds={bounds} className="door" />
                 : (
                   <text
                     className="map-label door" fontSize={0.3} textAnchor="middle"
-                    transform={`translate(${cx + out.x * 0.72} ${cy}) rotate(${out.x === 1 ? 90 : -90})`}
+                    transform={`translate(${cx + out.x * 0.72} ${cy})${show3d ? ` scale(1 ${1 / SQUASH})` : ''} rotate(${out.x === 1 ? 90 : -90})`}
                   >
                     {name}
                   </text>
@@ -387,9 +476,12 @@ export function Stage(props: StageProps) {
             >
               <title>{actor.known === false ? DisplayName(actor) : `${actor.name}, ${actor.role}`}{combat?.order.includes(actor.id) ? ` · health ${actor.hp}/${actor.maxHp}` : ''}</title>
               <circle r={0.4} />
-              <text className="glyph" y={0.11} fontSize={0.32} textAnchor="middle">{actor.known === false ? '?' : initials(actor.name)}</text>
-              <text className="map-label" y={0.74} fontSize={0.3} textAnchor="middle">{shorten(actor.known === false ? displayName(actor).replace(/^(a|an) /i, '') : actor.name, 18)}</text>
-              {combat?.order.includes(actor.id) && <rect className="hpbar" x={-0.4} y={-0.62} width={0.8 * Math.max(0, actor.hp) / actor.maxHp} height={0.09} />}
+              {show3d && <rect className="body-hit" x={-0.34} y={-HEAD_RISE - 0.2} width={0.68} height={HEAD_RISE + 0.5} />}
+              {!show3d && <text className="glyph" y={0.11} fontSize={0.32} textAnchor="middle">{actor.known === false ? '?' : initials(actor.name)}</text>}
+              <Upright x={0} y={show3d ? -HEAD_RISE : 0}>
+                <text className="map-label" y={show3d ? -HEAD_RISE - 0.22 : 0.74} fontSize={0.3} textAnchor="middle">{shorten(actor.known === false ? displayName(actor).replace(/^(a|an) /i, '') : actor.name, 18)}</text>
+                {combat?.order.includes(actor.id) && <rect className="hpbar" x={-0.4} y={show3d ? -HEAD_RISE - 0.14 : -0.62} width={0.8 * Math.max(0, actor.hp) / actor.maxHp} height={0.09} />}
+              </Upright>
             </g>
           )
         })}
@@ -410,13 +502,19 @@ export function Stage(props: StageProps) {
               <title>{member.id === game.playerId ? `${member.name} (you)` : `${member.name}, with you`}</title>
               <circle className="halo" r={0.47} />
               <circle r={0.4} />
-              <text className="glyph" y={0.11} fontSize={0.32} textAnchor="middle">{initials(member.name)}</text>
-              {member.id !== game.playerId && <text className="map-label" y={0.74} fontSize={0.3} textAnchor="middle">{shorten(member.name.split(' ')[0], 14)}</text>}
-              {combat && <rect className="hpbar mine" x={-0.4} y={-0.62} width={0.8 * Math.max(0, member.hp) / member.maxHp} height={0.09} />}
+              {show3d && <rect className="body-hit" x={-0.34} y={-HEAD_RISE - 0.2} width={0.68} height={HEAD_RISE + 0.5} />}
+              {!show3d && <text className="glyph" y={0.11} fontSize={0.32} textAnchor="middle">{initials(member.name)}</text>}
+              <Upright x={0} y={show3d ? -HEAD_RISE : 0}>
+                {member.id !== game.playerId && <text className="map-label" y={show3d ? -HEAD_RISE - 0.22 : 0.74} fontSize={0.3} textAnchor="middle">{shorten(member.name.split(' ')[0], 14)}</text>}
+                {combat && <rect className="hpbar mine" x={-0.4} y={show3d ? -HEAD_RISE - 0.14 : -0.62} width={0.8 * Math.max(0, member.hp) / member.maxHp} height={0.09} />}
+              </Upright>
             </g>
           )
         })}
       </g>
+    </g>
+    </Squash.Provider>
     </svg>
+    </div>
   )
 }

@@ -365,7 +365,7 @@ export type LogBlock =
   /** How the game understood a typed line, shown before anything happens. */
   | { id: number; kind: 'intent'; text: string }
   /** A person's spoken reply. */
-  | { id: number; kind: 'speech'; speaker: string; text: string }
+  | { id: number; kind: 'speech'; speaker: string; text: string; speakerId?: string }
 
 /** A suggested action the player can click: already interpreted, so it costs no AI request. */
 export interface Choice {

@@ -84,3 +84,19 @@ test('cross the city on the city map, and find the same spot after a reload', as
   await expect(page.getByTestId('stage')).toHaveAttribute('data-location', 'loc_gate_nine')
   await expect(page.getByTestId('player-token')).toHaveAttribute('data-pos', '4,10')
 })
+
+test('places are drawn in 3D, and Settings can switch to the flat map', async ({ page }) => {
+  await startDemo(page)
+  const stage = page.getByTestId('stage')
+  await expect(stage).toHaveAttribute('data-view', '3d')
+  await expect(page.getByTestId('stage-3d')).toBeVisible()
+  // The canvas really has a picture on it: a flat colour would compress to almost nothing.
+  await page.waitForTimeout(600)
+  const picture = await page.getByTestId('stage-3d').screenshot()
+  expect(picture.length).toBeGreaterThan(40_000)
+
+  await page.getByRole('button', { name: 'Settings' }).first().click()
+  await page.getByLabel('Scenes').selectOption('flat')
+  await expect(stage).toHaveAttribute('data-view', 'flat')
+  await expect(page.getByTestId('stage-3d')).toHaveCount(0)
+})

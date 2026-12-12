@@ -54,6 +54,7 @@ export function ScenePanel(props: { game: GameState; locked: boolean; onSay: (pr
   const { game, locked, onSay } = props
   const doIntent = useStore((state) => state.doIntent)
   const combatAct = useStore((state) => state.combatAct)
+  const graphics = useStore((state) => state.settings.graphics)
   const travelTo = useStore((state) => state.travelTo)
   const approach = useStore((state) => state.approach)
   const openModal = useStore((state) => state.openModal)
@@ -166,6 +167,7 @@ export function ScenePanel(props: { game: GameState; locked: boolean; onSay: (pr
         <Stage
           game={game}
           locked={locked}
+          threeD={graphics === '3d'}
           onPerson={onPerson}
           onThing={onThing}
           onExit={onExit}

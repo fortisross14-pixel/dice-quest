@@ -55,7 +55,12 @@ export class Play {
   }
 
   speech(speaker: string, text: string): void {
-    if (text.trim()) this.log({ kind: 'speech', speaker, text: text.trim() })
+    if (!text.trim()) return
+    // Who said it, for their portrait: someone here first, then anyone by that name.
+    const named = (actor: GameState['actors'][string]) => actor.name === speaker || (actor.known === false && !!actor.look && actor.look.toLowerCase() === speaker.toLowerCase())
+    const actors = Object.values(this.state.actors)
+    const who = actors.find((actor) => actor.locationId === this.state.currentLocationId && named(actor)) ?? actors.find(named)
+    this.log({ kind: 'speech', speaker, text: text.trim(), ...(who ? { speakerId: who.id } : {}) })
   }
 
   system(text: string): void {
