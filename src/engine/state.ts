@@ -77,7 +77,10 @@ export function buildNpc(spec: NpcSpec, id: string): Actor {
     attributes[attribute] = spec.strengths.includes(attribute) ? tier.strong : tier.base
   }
   const base = { attributes, level: tier.level, talents: [], knack: spec.knack }
-  const maxHp = derivedMaxHp(base)
+  // Toughness: a capable person fights like a level 2 but has a level 1's health,
+  // so a brawl with one takes a handful of hits (tests/balance.test.ts). Only the
+  // dangerous get the full health of their level.
+  const maxHp = derivedMaxHp(spec.tier === 'dangerous' ? base : { ...base, level: 1 })
   const maxStrain = derivedMaxStrain(base)
   return {
     ...base,

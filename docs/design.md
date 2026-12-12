@@ -463,6 +463,18 @@ Pale Lamps, with more colour.
 - **Portraits.** Head-and-shoulder pictures of the same models, drawn once and cached, in speech bubbles, the party bar and the journal.
 - **Speed.** The view redraws at full rate only while someone is moving; standing still, four times a second.
 
+## 8b. Game style, devices and the skills audit
+
+- **Look.** A night-city HUD (`src/ui/theme.css`): framed glass panels, chunky buttons with depth that press down, a condensed display face (Barlow Condensed) for titles, labels and numbers and Inter for reading, both bundled (`src/ui/fonts.css`). Line icons (`src/ui/icons.tsx`) on every menu entry and HUD pill. The die is a gold d20 that tumbles, lands with an overshoot pop and bursts on a natural 20 or 1; the result reads SUCCESS or FAILURE with an icon, never colour alone.
+- **Devices.** Laptop landscape (designed at 1440 × 900, works down to about 1000 wide: nav labels drop first) and phone portrait (390 × 844). On a phone: a compact HUD with time, money and health, and a Menu button with big tiles for every screen; the map is a close-up (tiles at least 34 px) that follows the party with a dead zone, with a Whole map button; the story below; suggestions in one sideways-scrolling row; a short input. Drawers and the city map go full screen, a tap menu becomes a bottom sheet, safe areas are respected and touch targets are at least 44 px.
+- **Skills.** Eight skills from awesome-gamedev-agent-skills are in `.claude/skills` (UI/UX, game feel, input, performance, saves, RPG, three.js setup, three.js lighting). Audit and fixes:
+  - UI/UX: focus goes into every drawer and menu and stays there (Tab wraps, Escape closes, focus returns); visible focus ring; no colour-only signals (enemies get ⚔, results get ✓/✗); decorative glyphs are hidden from screen readers.
+  - Game feel: dice tumble and pop; a short shake of the map and a rising number when someone is hurt; a "Reduce motion" setting, and the system's reduced-motion preference is honoured.
+  - Input: shortcuts M, C, I, A, J, S, O open the screens, "/" jumps to the input; ignored while typing.
+  - Performance and three.js: pixel ratio capped at 1.5, PCF shadows (PCFSoft is deprecated), `THREE.Timer` instead of the deprecated `Clock`, materials and person meshes disposed when a place or person goes, redraws only while something moves.
+  - Saves: a save from a newer version is refused with a message instead of half-loaded.
+  - RPG: `tests/balance.test.ts` prints hits-to-kill. Capable toughs had a level 2's health (21) and took 8 punches; they now have a level 1's health (14, about 6 punches or 4 stabs). Players go down after 4 to 6 punches, and in about 2 shots.
+
 ## 8. Interface
 
 Designed at 1440 × 900, inside the artifact frame on claude.ai.

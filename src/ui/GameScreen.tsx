@@ -11,49 +11,118 @@ import { distance } from '../engine/map'
 import type { CheckPreview, CheckResult, GameState, LogBlock } from '../engine/types'
 import { useShownGame, useStore } from '../store/store'
 import { Folded, Token, signed } from './common'
+import { Icon, type IconName } from './icons'
 import { CityMap } from './CityMap'
 import { InventoryDrawer, JournalDrawer, SavesDrawer, SettingsDrawer, SheetDrawer } from './Panels'
 import { ScenePanel } from './ScenePanel'
 
+/** True on a phone-sized screen (the layout switch in theme.css). */
+function useNarrow(): boolean {
+  const query = '(max-width: 760px)'
+  const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.(query).matches)
+  useEffect(() => {
+    const list = window.matchMedia?.(query)
+    if (!list) return
+    const update = () => setNarrow(list.matches)
+    list.addEventListener('change', update)
+    return () => list.removeEventListener('change', update)
+  }, [])
+  return narrow
+}
+
 // --- Top bar -------------------------------------------------------------------
+
+const MENU: { modal: 'map' | 'sheet' | 'inventory' | 'agenda' | 'journal' | 'saves' | 'settings'; label: string; icon: IconName; key: string }[] = [
+  { modal: 'map', label: 'City map', icon: 'map', key: 'M' },
+  { modal: 'sheet', label: 'Character', icon: 'person', key: 'C' },
+  { modal: 'inventory', label: 'Inventory', icon: 'bag', key: 'I' },
+  { modal: 'agenda', label: 'Agenda', icon: 'calendar', key: 'A' },
+  { modal: 'journal', label: 'Journal', icon: 'book', key: 'J' },
+  { modal: 'saves', label: 'Saves', icon: 'save', key: 'S' },
+  { modal: 'settings', label: 'Settings', icon: 'gear', key: 'O' },
+]
 
 function TopBar(props: { game: GameState }) {
   const { game } = props
   const ai = useStore((state) => state.ai)
   const saveProblem = useStore((state) => state.saveProblem)
   const openModal = useStore((state) => state.openModal)
+  const [menu, setMenu] = useState(false)
   const here = game.locations[game.currentLocationId]
+  const player = game.actors[game.playerId]
+  const heat = game.heat?.[here.district] ?? 0
   return (
     <div className="topbar">
-      <div className="brand">Dice <span>Quest</span></div>
+      <div className="brand"><Icon name="spark" size={18} /> Dice <span>Quest</span></div>
       <div className="place"><b>{here.name}</b><span>{here.district}</span></div>
-      <div className="pill" title={formatClock(game.clock)}><b>{clockLabel(game)}</b> {formatTime(game.clock.minute)}<span>day {game.clock.day}</span></div>
-      <div className="pill money"><b>${game.party.money}</b></div>
-      {(game.heat?.[here.district] ?? 0) > 0 && (
-        <div className={`stat heat${(game.heat[here.district] ?? 0) >= HEAT_WARY ? ' bad' : ''}`} title="How much the police and gangs are looking for you in this district. It cools a point a day.">
-          Heat <b>{game.heat[here.district]}</b>/10 · {heatLabel(game.heat[here.district])}
+      <div className="pill time" title={formatClock(game.clock)}><Icon name="clock" size={16} /><b>{clockLabel(game)}</b> <span className="hide-narrow">{formatTime(game.clock.minute)} · day {game.clock.day}</span></div>
+      <div className="pill money" title="Money"><Icon name="coin" size={16} /><b>${game.party.money}</b></div>
+      {/* On a phone the party bar moves up here: health at a glance. */}
+      <button className="pill hp only-narrow" onClick={() => openModal('sheet')} title="Health" aria-label={`Health ${player.hp} of ${player.maxHp}`}>
+        <Icon name="heart" size={16} /><b>{player.hp}</b><span>/{player.maxHp}</span>
+      </button>
+      {heat > 0 && (
+        <div className={`stat heat${heat >= HEAT_WARY ? ' bad' : ''}`} title="How much the police and gangs are looking for you in this district. It cools a point a day.">
+          <Icon name="flame" size={16} /><span className="hide-narrow">Heat</span> <b>{heat}</b>/10<span className="hide-narrow"> · {heatLabel(heat)}</span>
         </div>
       )}
-      {game.actors[game.playerId].pendingTalents ? (
-        <button className="stat level-up" onClick={() => openModal('sheet')}>Level up! Choose a talent</button>
+      {player.pendingTalents ? (
+        <button className="stat level-up" onClick={() => openModal('sheet')}><Icon name="star" size={16} /> <span>Level up!</span></button>
       ) : null}
       <button
-        className={`stat ai-badge ${ai}`}
+        className={`stat ai-badge ${ai} hide-narrow`}
         title="What reads your typed lines. Click for details."
         onClick={() => openModal('settings')}
       >
-        {ai === 'on' ? 'AI on' : ai === 'checking' ? 'AI…' : ai === 'paused' ? 'AI paused' : 'AI off'}
+        <Icon name="ai" size={16} />{ai === 'on' ? 'AI on' : ai === 'checking' ? 'AI…' : ai === 'paused' ? 'AI paused' : 'AI off'}
       </button>
       {saveProblem && <div className="stat bad" title={saveProblem}>Save issue</div>}
-      <nav>
-        <button onClick={() => openModal('map')}>City map</button>
-        <button onClick={() => openModal('sheet')}>Character</button>
-        <button onClick={() => openModal('inventory')}>Inventory</button>
-        <button onClick={() => openModal('agenda')}>Agenda</button>
-        <button onClick={() => openModal('journal')}>Journal</button>
-        <button onClick={() => openModal('saves')}>Saves</button>
-        <button onClick={() => openModal('settings')}>Settings</button>
+      <nav className="hud-nav" aria-label="Game menu">
+        {MENU.map((item) => (
+          <button key={item.modal} onClick={() => openModal(item.modal)} title={`${item.label} (${item.key})`} aria-label={item.label} aria-keyshortcuts={item.key}>
+            <Icon name={item.icon} /><span>{item.label}</span>
+          </button>
+        ))}
       </nav>
+      <button className="menu-button" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu(true)}><Icon name="menu" size={22} /></button>
+      {menu && <GameMenu game={game} onClose={() => setMenu(false)} />}
+    </div>
+  )
+}
+
+/** The phone's game menu: big tiles for every screen, and the status that no longer fits the bar. */
+function GameMenu(props: { game: GameState; onClose: () => void }) {
+  const { game, onClose } = props
+  const ai = useStore((state) => state.ai)
+  const openModal = useStore((state) => state.openModal)
+  const quitToTitle = useStore((state) => state.quitToTitle)
+  const first = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    first.current?.focus()
+    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+  return (
+    <div className="overlay center" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+      <div className="game-menu panel" role="dialog" aria-label="Menu">
+        <header>
+          <h2>Menu</h2>
+          <button className="icon-button" aria-label="Close" onClick={onClose}><Icon name="close" /></button>
+        </header>
+        <div className="menu-tiles">
+          {MENU.map((item, index) => (
+            <button key={item.modal} ref={index === 0 ? first : undefined} onClick={() => { onClose(); openModal(item.modal) }}>
+              <Icon name={item.icon} size={28} /><span>{item.label}</span>
+            </button>
+          ))}
+        </div>
+        <div className="menu-status">
+          <span><Icon name="clock" size={16} /> {formatClock(game.clock)}</span>
+          <span><Icon name="ai" size={16} /> {ai === 'on' ? 'Claude reads what you type' : ai === 'paused' ? 'AI paused for now' : 'AI off: keywords only'}</span>
+        </div>
+        <button className="ghost" onClick={() => { onClose(); quitToTitle() }}>Quit to title</button>
+      </div>
     </div>
   )
 }
@@ -93,10 +162,12 @@ function RollOutcome(props: { result: CheckResult }) {
   return (
     <>
       <div className="body">
-        <div className="die">{result.die}</div>
+        <div className={`die landed${result.die === 20 ? ' crit' : result.die === 1 ? ' fumble' : ''}`}>{result.die}</div>
         <div className="sum">
-          <div>{result.die} {signed(result.bonus)} = <b>{result.total}</b> <span className="muted">against {result.target}</span></div>
-          <div className={`grade ${result.success ? 'success' : 'failure'}`}>{GRADE_LABELS[result.grade]}</div>
+          <div className={`grade ${result.success ? 'success' : 'failure'}`}>
+            <Icon name={result.success ? 'check' : 'cross'} size={18} /> {GRADE_LABELS[result.grade]}
+          </div>
+          <div>{result.die} {signed(result.bonus)} = <b>{result.total}</b> <span className="muted">needed {result.target}</span></div>
         </div>
         <button className="link small" style={{ marginLeft: 'auto' }} onClick={() => setWhy(!why)}>{why ? 'Hide' : 'Why this number?'}</button>
       </div>
@@ -133,7 +204,7 @@ function PendingRollCard() {
 
   if (!pending) return null
   return (
-    <div className="roll pending" data-testid="pending-roll">
+    <div className={`roll pending${result && settled ? (result.success ? ' won' : ' lost') : ''}`} data-testid="pending-roll">
       <RollHead roll={pending.preview} />
       {result && settled ? (
         <RollOutcome result={result} />
@@ -142,7 +213,7 @@ function PendingRollCard() {
           <div className={`die${result ? ' rolling' : ''}`}>{result ? face : '?'}</div>
           {result ? <span className="muted">Rolling…</span> : (
             <>
-              <button className="primary" onClick={rollNow}>Roll the die</button>
+              <button className="primary roll-button" onClick={rollNow}>Roll the die</button>
               <button className="ghost" onClick={cancelRoll}>Don't do it</button>
               <span className="muted small">You add {signed(pending.preview.bonus)}</span>
             </>
@@ -267,6 +338,7 @@ function ActionBar(props: { game: GameState; locked: boolean; text: string; setT
   const ai = useStore((state) => state.ai)
   const openModal = useStore((state) => state.openModal)
   const started = game.log.length > 0
+  const narrow = useNarrow()
 
   function send() {
     if (locked || !text.trim()) return
@@ -307,7 +379,7 @@ function ActionBar(props: { game: GameState; locked: boolean; text: string; setT
         <textarea
           ref={inputRef}
           aria-label="What do you do?"
-          placeholder={game.combat ? 'In a fight: "throw the chair at him", "tell them to back off"… or use the map.' : ai === 'on' ? 'Do or ask anything… "Kick that guy\'s ass!", "Is the bartender lying?" Then press Enter.' : 'Type what you do: "what\'s your name?", "anything going on?", "buy noodles", "go to the Stopped Clock".'}
+          placeholder={narrow ? (game.combat ? 'What do you do in the fight?' : 'What do you do?') : game.combat ? 'In a fight: "throw the chair at him", "tell them to back off"… or use the map.' : ai === 'on' ? 'Do or ask anything… "Kick that guy\'s ass!", "Is the bartender lying?" Then press Enter.' : 'Type what you do: "what\'s your name?", "anything going on?", "buy noodles", "go to the Stopped Clock".'}
           value={text}
           disabled={!started}
           onChange={(event) => setText(event.target.value)}
@@ -387,6 +459,28 @@ export function GameScreen() {
   useEffect(() => {
     if (restoredText) setText(restoredText)
   }, [restoredText])
+
+  // Keyboard shortcuts, when the player is not typing: a letter opens a screen, "/" goes to the input.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null
+      if (event.ctrlKey || event.metaKey || event.altKey) return
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) return
+      if (event.key === '/') {
+        event.preventDefault()
+        inputRef.current?.focus()
+        return
+      }
+      if (useStore.getState().modal) return
+      const item = MENU.find((entry) => entry.key === event.key.toUpperCase())
+      if (item) {
+        event.preventDefault()
+        openModal(item.modal)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [openModal])
 
   if (!game) return null
   const locked = busy || error !== null || game.log.length === 0

@@ -14,7 +14,9 @@ export const OLDEST_SAVE_VERSION = 1
  * cost ledger, and adds story flags. Version 4 adds generated towns, offers and fights.
  */
 export function migrateState(saved: GameState): GameState {
-  if (saved.version >= SAVE_VERSION) return saved
+  // A save from a newer build is refused, never half-loaded: fields this build does not know would be lost.
+  if (saved.version > SAVE_VERSION) throw new Error('This save comes from a newer version of Dice Quest. Reload the page to get the latest version, then try again.')
+  if (saved.version === SAVE_VERSION) return saved
   let state = structuredClone(saved)
   if (state.version < 2) state = toVersion2(state)
   if (state.version < 3) state = toVersion3(state)

@@ -60,7 +60,8 @@ describe('a fight, start to finish', () => {
     const endings = new Set<string>()
     for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
       let state = await turn(besidePike(seed), attackPike)
-      expect(state.combat).not.toBeNull()
+      // A fight can be over on the first blow (a lucky hit, or he gives up at once).
+      expect(state.log.some((block) => block.kind === 'roll')).toBe(true)
       for (let round = 0; round < 40 && state.combat; round++) {
         const pike = state.actors.npc_desmond_pike
         const canHit = state.combat && !state.combat.acted && pike.hp > 0 && state.combat.enemies.includes(pike.id)

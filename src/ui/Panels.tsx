@@ -319,6 +319,10 @@ export function SettingsDrawer(props: { onClose: () => void }) {
             <option value="flat">Flat map (faster)</option>
           </select>
         </label>
+        <label className="row">
+          <input type="checkbox" checked={settings.motion === 'reduced'} onChange={(event) => updateSettings({ motion: event.target.checked ? 'reduced' : 'full' })} />
+          <span>Reduce motion: no screen shake or big animations</span>
+        </label>
       </div>
       <div className="section">
         <h3>Saves</h3>

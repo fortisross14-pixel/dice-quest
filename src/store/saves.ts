@@ -1,7 +1,7 @@
 import Dexie, { type Table } from 'dexie'
 import { z } from 'zod'
 import { formatClock } from '../engine/state'
-import { SAVE_VERSION, type GameState } from '../engine/types'
+import type { GameState } from '../engine/types'
 import type { DbApi } from '../platform/claude'
 import { OLDEST_SAVE_VERSION, migrateState } from './migrate'
 
@@ -178,7 +178,7 @@ export function coalescing(store: SaveStore): (state: GameState) => Promise<void
 // --- Export and import ---------------------------------------------------------
 
 const ImportedState = z.looseObject({
-  version: z.number().min(OLDEST_SAVE_VERSION).max(SAVE_VERSION),
+  version: z.number().min(OLDEST_SAVE_VERSION),
   campaignId: z.string(),
   rng: z.object({ seed: z.number() }),
   clock: z.object({ day: z.number(), minute: z.number() }),

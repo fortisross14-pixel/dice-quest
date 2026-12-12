@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Icon } from './icons'
 import type { Actor } from '../engine/types'
 import { lookFor } from '../stage3d/people'
 import { portraitOf } from '../stage3d/portrait'
@@ -21,18 +22,58 @@ export function signed(value: number): string {
   return value >= 0 ? `+${value}` : `−${Math.abs(value)}`
 }
 
-export function Drawer(props: { title: string; onClose: () => void; children: ReactNode }) {
+/**
+ * Keeps keyboard focus inside a modal: focuses its first control on open, wraps
+ * Tab at the ends, closes on Escape, and gives focus back to where it was.
+ */
+export function useModalFocus(ref: React.RefObject<HTMLElement | null>, onClose: () => void) {
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && props.onClose()
+    const before = document.activeElement as HTMLElement | null
+    const box = ref.current
+    const focusable = () => [...(box?.querySelectorAll<HTMLElement>('button:not([disabled]), [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])') ?? [])]
+    focusable()[0]?.focus()
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation()
+        onClose()
+        return
+      }
+      if (event.key !== 'Tab' || !box) return
+      const items = focusable()
+      if (!items.length) return
+      const first = items[0]
+      const last = items[items.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      } else if (!box.contains(document.activeElement)) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  })
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      before?.focus?.()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+}
+
+export function Drawer(props: { title: string; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLElement>(null)
+  const close = useRef(props.onClose)
+  close.current = props.onClose
+  useModalFocus(ref, () => close.current())
   return (
     <div className="overlay" onMouseDown={(event) => event.target === event.currentTarget && props.onClose()}>
-      <aside className="drawer" role="dialog" aria-label={props.title}>
+      <aside className="drawer panel" role="dialog" aria-modal="true" aria-label={props.title} ref={ref}>
         <header>
           <h2>{props.title}</h2>
-          <button onClick={props.onClose}>Close</button>
+          <button className="icon-button" onClick={props.onClose} aria-label="Close" title="Close (Esc)"><Icon name="close" /></button>
         </header>
         <div className="content">{props.children}</div>
       </aside>

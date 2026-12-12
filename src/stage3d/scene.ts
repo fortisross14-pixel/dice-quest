@@ -5,7 +5,7 @@
 
 import * as THREE from 'three'
 import type { Location } from '../engine/types'
-import { animateRig, createCharacter, poseGuard, type Look, type Rig } from './people'
+import { animateRig, createCharacter, personMaterial, poseGuard, type Look, type Rig } from './people'
 import { buildPlace, type BuiltPlace, type LotInfo } from './world'
 
 export const PITCH = (52 * Math.PI) / 180
@@ -61,7 +61,8 @@ export class CityScene {
   private placeKey = ''
   private people = new Map<string, Person>()
   private lamps: THREE.PointLight[] = []
-  private clock = new THREE.Clock()
+  // THREE.Clock is deprecated since r183; Timer pauses cleanly while the tab is hidden.
+  private timer = new THREE.Timer()
   private time: TimeOfDay = 'day'
   private frame = 0
   private dirty = true
@@ -70,9 +71,11 @@ export class CityScene {
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, preserveDrawingBuffer: false })
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+    // Pixel ratio is a fill-rate budget: phones report 3, which is nine times the pixels.
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
     this.renderer.shadowMap.enabled = true
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    // PCF is soft since r182 (PCFSoftShadowMap only falls back to it, with a warning).
+    this.renderer.shadowMap.type = THREE.PCFShadowMap
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
     this.renderer.toneMappingExposure = 1.05
     this.scene.add(this.hemi, this.sun, this.sun.target)
@@ -85,6 +88,7 @@ export class CityScene {
       this.lamps.push(lamp)
       this.scene.add(lamp)
     }
+    this.timer.connect(document)
     this.renderer.setAnimationLoop(() => this.tick())
   }
 
@@ -96,7 +100,12 @@ export class CityScene {
     if (this.place) {
       this.scene.remove(this.place.group)
       this.place.group.traverse((child) => {
-        if (child instanceof THREE.Mesh) child.geometry.dispose()
+        if (!(child instanceof THREE.Mesh)) return
+        child.geometry.dispose()
+        // Materials made for this place; the people's shared material and cached sign
+        // and floor textures stay.
+        const material = child.material as THREE.Material
+        if (material !== personMaterial) material.dispose()
       })
     }
     this.place = buildPlace(here, lots)
@@ -217,6 +226,7 @@ export class CityScene {
     for (const [id, person] of this.people) {
       if (keep.has(id)) continue
       this.scene.remove(person.rig.root)
+      disposeRig(person.rig)
       this.people.delete(id)
       this.dirty = true
     }
@@ -225,6 +235,7 @@ export class CityScene {
       let person = this.people.get(view.id)
       if (person && person.lookKey !== lookKey) {
         this.scene.remove(person.rig.root)
+        disposeRig(person.rig)
         this.people.delete(view.id)
         person = undefined
       }
@@ -251,8 +262,8 @@ export class CityScene {
 
   private tick() {
     if (this.disposed) return
-    this.clock.getDelta()
-    const t = this.clock.elapsedTime
+    this.timer.update()
+    const t = this.timer.getElapsed()
     this.frame++
     // Redraw at full speed only while someone moves; standing about, a few
     // times a second is enough for breathing and water, and spares slow computers.
@@ -308,8 +319,16 @@ export class CityScene {
   dispose() {
     this.disposed = true
     this.renderer.setAnimationLoop(null)
+    this.timer.dispose()
     this.renderer.dispose()
   }
+}
+
+/** A person's meshes are built for them alone; the material is shared and kept. */
+function disposeRig(rig: Rig): void {
+  rig.root.traverse((child) => {
+    if (child instanceof THREE.Mesh) child.geometry.dispose()
+  })
 }
 
 function turnTowards(from: number, to: number, amount: number): number {

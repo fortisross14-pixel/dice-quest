@@ -6,6 +6,8 @@ export interface Settings {
   autoRoll: boolean
   /** 3D scenes, or the flat map (for slow computers). */
   graphics: '3d' | 'flat'
+  /** Screen shake and big animations; 'reduced' turns them off. */
+  motion: 'full' | 'reduced'
 }
 
 const SETTINGS_KEY = 'dice-quest:settings'
@@ -16,6 +18,7 @@ export const DEFAULT_SETTINGS: Settings = {
   language: 'English',
   autoRoll: false,
   graphics: '3d',
+  motion: 'full',
 }
 
 /** Settings are a convenience kept in this browser; storage may be missing inside the artifact frame. */
@@ -28,6 +31,7 @@ export function loadSettings(): Settings {
       language: typeof stored.language === 'string' && stored.language.trim() ? stored.language : DEFAULT_SETTINGS.language,
       autoRoll: stored.autoRoll === true,
       graphics: stored.graphics === 'flat' ? 'flat' : '3d',
+      motion: stored.motion === 'reduced' ? 'reduced' : 'full',
     }
   } catch {
     return { ...DEFAULT_SETTINGS }

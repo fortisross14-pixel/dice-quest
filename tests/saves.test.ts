@@ -26,6 +26,12 @@ describe('saves', () => {
     expect(() => importSave(JSON.stringify(broken))).toThrow('damaged')
   })
 
+  it('refuses a save from a newer version of the game, with a message', () => {
+    const newer = JSON.parse(exportSave(newGame()))
+    newer.state.version += 1
+    expect(() => importSave(JSON.stringify(newer))).toThrow('newer version')
+  })
+
   it('brings a save from before maps existed up to date', () => {
     // Rebuild what a version 1 save looked like: no maps, no positions, no hubs.
     const old = JSON.parse(exportSave(newGame()))

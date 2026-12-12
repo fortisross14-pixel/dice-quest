@@ -250,6 +250,7 @@ first to slip. **Later** = after version 1.
 - **It costs nothing extra.** The AI runs on your Claude subscription. It does share your usage allowance with your normal chats, which is why the AI's job is kept small.
 - **You play it on claude.ai,** not at a GitHub Pages address like your other games. The code is still kept in the GitHub project, and a copy with the AI off also runs on GitHub Pages.
 - **The artifact is private to you** unless you share it. If you ever share it, each player uses their own Claude allowance and has their own saves.
+- **It plays on a laptop and on a phone held upright.** On the phone, the map is a close-up that follows you, and every screen is in the Menu.
 - **The look is a bright, low-poly 3D city** seen from above at an angle, like The Pale Lamps. If a computer cannot draw 3D, or you choose "Flat map" in Settings, it falls back to the drawn map.
 - **The AI can misread you.** When it is unsure it asks, and every action can be undone before the dice are rolled.
 

@@ -9,6 +9,7 @@ import { SPEED, isPartyTurn, reachable } from '../engine/combat'
 import type { Actor, GameState, Point, SceneObject } from '../engine/types'
 import { useStore } from '../store/store'
 import { initials } from './common'
+import { Icon } from './icons'
 
 const STEP_MS = 85
 
@@ -203,7 +204,7 @@ export function Stage(props: StageProps) {
     return () => clearInterval(timer)
   }, [walk])
 
-  const bounds = useMemo<Bounds>(() => {
+  const full = useMemo<Bounds>(() => {
     const box = { minX: map.width, minY: map.height, maxX: 0, maxY: 0 }
     map.tiles.forEach((row, y) => row.forEach((tile, x) => {
       if (tile === 'void') return
@@ -214,6 +215,7 @@ export function Stage(props: StageProps) {
     }))
     return { minX: box.minX - 0.9, minY: box.minY - 0.9, maxX: box.maxX + 0.9, maxY: box.maxY + 0.9 }
   }, [map])
+
 
   const shownPos = (actor: Actor): Point | null => {
     if (walk && step && step.id === walk.id && walk.actorId === actor.id) return walk.path[step.index] ?? actor.pos
@@ -235,6 +237,39 @@ export function Stage(props: StageProps) {
   }
 
   const combat = game.combat
+  // On a narrow screen the map is a close-up that follows the party, with a
+  // dead zone so it only moves when they near its edge. "Whole map" shows all.
+  const [boxSize, setBoxSize] = useState({ w: 0, h: 0 })
+  const [whole, setWhole] = useState(false)
+  const centre = useRef<{ x: number; y: number } | null>(null)
+  // Tiles are kept at least this big on screen (touch targets); a smaller box shows a close-up.
+  const squashNow = props.threeD ? SQUASH : 1
+  const fullW = full.maxX - full.minX
+  const fullH = full.maxY - full.minY
+  const fitTile = boxSize.w > 0 ? Math.min(boxSize.w / fullW, boxSize.h / (fullH * squashNow)) : 99
+  const narrowBox = boxSize.w > 0 && fitTile < 30
+  const closeUp = narrowBox && !whole
+  const followed = (combat && isPartyTurn(game) ? game.actors[combat.order[combat.turn]] : player)
+  const followPos = (followed && shownPos(followed)) ?? player.pos
+  let bounds = full
+  if (closeUp && followPos) {
+    const tile = 34
+    const width = Math.min(fullW, boxSize.w / tile)
+    const height = Math.min(fullH, boxSize.h / (tile * squashNow))
+    const follow = (current: number | null, target: number, size: number, low: number, high: number) => {
+      let c = current ?? target
+      const dead = Math.max(0.5, size / 2 - 2.5)
+      if (target - c > dead) c = target - dead
+      if (c - target > dead) c = target + dead
+      return Math.min(Math.max(c, low + size / 2), high - size / 2)
+    }
+    const cx = follow(centre.current?.x ?? null, followPos.x + 0.5, width, full.minX, full.maxX)
+    const cy = follow(centre.current?.y ?? null, followPos.y + 0.5, height, full.minY, full.maxY)
+    centre.current = { x: cx, y: cy }
+    bounds = { minX: cx - width / 2, maxX: cx + width / 2, minY: cy - height / 2, maxY: cy + height / 2 }
+  } else {
+    centre.current = null
+  }
   const myTurn = !!combat && isPartyTurn(game) && !locked
   const mover = myTurn && combat ? game.actors[combat.order[combat.turn]] : player
   const reach = useMemo(
@@ -313,18 +348,60 @@ export function Stage(props: StageProps) {
     sceneRef.current?.setPeople(views)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewsKey, show3d])
+  // Watch the box's size: it decides the close-up, and the 3D camera follows it.
+  useEffect(() => {
+    const box = boxRef.current
+    if (!box) return
+    const measure = () => setBoxSize((size) => (size.w === box.clientWidth && size.h === box.clientHeight ? size : { w: box.clientWidth, h: box.clientHeight }))
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(box)
+    return () => observer.disconnect()
+  }, [])
+  const viewKey = `${bounds.minX},${bounds.minY},${bounds.maxX},${bounds.maxY}`
   useEffect(() => {
     const box = boxRef.current
     if (!show3d || !box) return
-    const fit = () => sceneRef.current?.setView(bounds.minX, bounds.minY, bounds.maxX - bounds.minX, bounds.maxY - bounds.minY, box.clientWidth, box.clientHeight)
-    fit()
-    const observer = new ResizeObserver(fit)
-    observer.observe(box)
-    return () => observer.disconnect()
-  }, [show3d, bounds])
+    sceneRef.current?.setView(bounds.minX, bounds.minY, bounds.maxX - bounds.minX, bounds.maxY - bounds.minY, box.clientWidth, box.clientHeight)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [show3d, viewKey, boxSize])
+
+  // Feedback on hits: a number rising from whoever was hurt, and a short shake
+  // when it was one of the party (not with reduced motion).
+  const motion = useStore((state) => state.settings.motion)
+  const lastHp = useRef(new Map<string, number>())
+  const [floats, setFloats] = useState<{ key: number; x: number; y: number; text: string; good: boolean }[]>([])
+  const [shake, setShake] = useState(0)
+  const hpKey = Object.values(game.actors).map((actor) => `${actor.id}:${actor.hp}`).join(',')
+  useEffect(() => {
+    const seen = lastHp.current
+    const added: typeof floats = []
+    let partyHit = false
+    for (const actor of Object.values(game.actors)) {
+      const before = seen.get(actor.id)
+      seen.set(actor.id, actor.hp)
+      if (before === undefined || actor.hp === before || actor.locationId !== game.currentLocationId || !actor.pos) continue
+      const change = actor.hp - before
+      added.push({ key: Math.random(), x: actor.pos.x + 0.5, y: actor.pos.y + 0.5, text: change > 0 ? `+${change}` : `${change}`, good: change > 0 })
+      if (change < 0 && game.party.memberIds.includes(actor.id)) partyHit = true
+    }
+    if (added.length) {
+      setFloats((list) => [...list, ...added])
+      const keys = new Set(added.map((entry) => entry.key))
+      setTimeout(() => setFloats((list) => list.filter((entry) => !keys.has(entry.key))), 1300)
+    }
+    const reduced = motion === 'reduced' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    if (partyHit && !reduced) setShake((n) => n + 1)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hpKey])
 
   return (
-    <div className="stage-box" ref={boxRef}>
+    <div className={`stage-box${shake ? ` shake-${shake % 2}` : ''}`} ref={boxRef}>
+    {narrowBox && (
+      <button className="map-zoom" onClick={() => setWhole(!whole)} aria-label={whole ? 'Close-up' : 'Whole map'} title={whole ? 'Close-up' : 'Whole map'}>
+        <Icon name={whole ? 'expand' : 'shrink'} size={18} />
+      </button>
+    )}
     {show3d && <canvas className="stage-3d" ref={canvasRef} data-testid="stage-3d" aria-hidden="true" />}
     <svg
       className={`stage ${theme}${show3d ? ' three' : ''}`}
@@ -483,7 +560,7 @@ export function Stage(props: StageProps) {
               {show3d && <rect className="body-hit" x={-0.34} y={-HEAD_RISE - 0.2} width={0.68} height={HEAD_RISE + 0.5} />}
               {!show3d && <text className="glyph" y={0.11} fontSize={0.32} textAnchor="middle">{actor.known === false ? '?' : initials(actor.name)}</text>}
               <Upright x={0} y={show3d ? -HEAD_RISE : 0}>
-                <text className="map-label" y={show3d ? -HEAD_RISE - 0.22 : 0.74} fontSize={0.3} textAnchor="middle">{shorten(actor.known === false ? displayName(actor).replace(/^(a|an) /i, '') : actor.name, 18)}</text>
+                <text className="map-label" y={show3d ? -HEAD_RISE - 0.22 : 0.74} fontSize={0.3} textAnchor="middle">{combat?.enemies.includes(actor.id) ? '⚔ ' : actor.attitude <= -2 ? '⚠ ' : ''}{shorten(actor.known === false ? displayName(actor).replace(/^(a|an) /i, '') : actor.name, 18)}</text>
                 {combat?.order.includes(actor.id) && <rect className="hpbar" x={-0.4} y={show3d ? -HEAD_RISE - 0.14 : -0.62} width={0.8 * Math.max(0, actor.hp) / actor.maxHp} height={0.09} />}
               </Upright>
             </g>
@@ -515,6 +592,13 @@ export function Stage(props: StageProps) {
             </g>
           )
         })}
+      </g>
+      <g className="floats" aria-hidden="true">
+        {floats.map((entry) => (
+          <Upright key={entry.key} x={entry.x} y={entry.y - (show3d ? HEAD_RISE : 0.5)}>
+            <text className={`float-number${entry.good ? ' good' : ''}`} x={entry.x} y={entry.y - (show3d ? HEAD_RISE : 0.5)} fontSize={0.5} textAnchor="middle">{entry.text}</text>
+          </Upright>
+        ))}
       </g>
     </g>
     </Squash.Provider>

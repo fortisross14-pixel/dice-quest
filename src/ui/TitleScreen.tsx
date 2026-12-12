@@ -11,6 +11,7 @@ export function TitleScreen() {
   return (
     <div className="screen title-screen">
       <div className="title-card">
+        <div className="title-logo die" aria-hidden="true">20</div>
         <h1>Dice <span>Quest</span></h1>
         <p className="tagline">Be anyone. Try anything. Saint Corvin will answer.</p>
         <div className="title-menu">
