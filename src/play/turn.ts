@@ -1,0 +1,86 @@
+import { OPENING } from '../content/setting'
+import type { Intent } from '../engine/intent'
+import { presentActors } from '../engine/state'
+import type { GameState } from '../engine/types'
+import { AiError, type Interpreter } from '../interp/types'
+import { afterTurn } from './beats'
+import { suggestChoices } from './choices'
+import { Cancelled, Play, type PlayUi } from './play'
+import { describeIntent, resolveIntent, travel } from './resolve'
+
+export type TurnInput =
+  | { kind: 'begin' }
+  | { kind: 'text'; actorId: string; text: string }
+  | { kind: 'intent'; actorId: string; intent: Intent; label?: string }
+  | { kind: 'travel'; locationId: string }
+
+export interface TurnContext {
+  ui: PlayUi
+  /** The AI interpreter, or null when the AI is off. */
+  interpreter: Interpreter | null
+  /** Word matching: used when the AI is off, unavailable, or as the best guess. */
+  fallback: Interpreter
+  /** Use the fallback even if the AI is on (the player chose "Use best guess"). */
+  forceFallback?: boolean
+  signal?: AbortSignal
+  /** Told when the AI has to be switched off for a while. */
+  onAiUnavailable(error: AiError): void
+}
+
+/** The AI failed in a way the player can retry. Nothing has happened in the game yet. */
+export class InterpretFailed extends Error {
+  constructor(message: string, readonly code: string) {
+    super(message)
+    this.name = 'InterpretFailed'
+  }
+}
+
+async function interpret(state: GameState, actorId: string, text: string, context: TurnContext): Promise<{ intent: Intent; guessed: boolean }> {
+  const ai = context.forceFallback ? null : context.interpreter
+  if (ai) {
+    try {
+      return { intent: await ai.interpret(state, actorId, text, context.signal), guessed: false }
+    } catch (error) {
+      if (!(error instanceof AiError)) throw error
+      if (error.kind === 'cancelled') throw new Cancelled()
+      if (error.kind === 'failed') throw new InterpretFailed(error.message, error.code)
+      context.onAiUnavailable(error)
+    }
+  }
+  return { intent: await context.fallback.interpret(state, actorId, text), guessed: !!ai || !!context.forceFallback }
+}
+
+/** Plays one turn and returns the new state. Throws Cancelled or InterpretFailed with nothing changed. */
+export async function runTurn(state: GameState, input: TurnInput, context: TurnContext): Promise<GameState> {
+  const play = new Play(state, context.ui)
+  play.update((draft) => {
+    draft.choices = []
+  })
+
+  if (input.kind === 'begin') {
+    for (const line of OPENING) play.narrate(line)
+    if (state.hook) play.system(`Why this is personal: ${state.hook}`)
+  } else if (input.kind === 'travel') {
+    travel(play, input.locationId)
+  } else {
+    let intent: Intent
+    let guessed = false
+    if (input.kind === 'text') {
+      play.log({ kind: 'player', text: input.text.trim() })
+      ;({ intent, guessed } = await interpret(play.state, input.actorId, input.text, context))
+    } else {
+      intent = input.intent
+      if (input.label) play.log({ kind: 'player', text: input.label })
+    }
+    if (input.kind === 'text') play.log({ kind: 'intent', text: `${describeIntent(play.state, intent)}${guessed ? ' (best guess)' : ''}` })
+    await resolveIntent(play, input.actorId, intent)
+    if (intent.kind === 'unclear') return play.state
+  }
+
+  afterTurn(play)
+  play.update((draft) => {
+    draft.choices = suggestChoices(draft)
+    for (const person of presentActors(draft)) person.met = true
+  })
+  return play.state
+}

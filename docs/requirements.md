@@ -216,12 +216,11 @@ first to slip. **Later** = after version 1.
 - Phones. Tablets may work but are not a target.
 - Store releases.
 - AI-written narration. Story text comes from written-in-advance lines with details filled in.
-- A copy on GitHub Pages. Possible later, running with the AI off.
 
 ## 8. Things you should know
 
 - **It costs nothing extra.** The AI runs on your Claude subscription. It does share your usage allowance with your normal chats, which is why the AI's job is kept small.
-- **You play it on claude.ai,** not at a GitHub Pages address like your other games. The code is still kept in the GitHub project.
+- **You play it on claude.ai,** not at a GitHub Pages address like your other games. The code is still kept in the GitHub project, and a copy with the AI off also runs on GitHub Pages.
 - **The artifact is private to you** unless you share it. If you ever share it, each player uses their own Claude allowance and has their own saves.
 - **The look is a tabletop battle map.** Tokens on a drawn map, not animated characters. It reads clearly and can be built without an art team.
 - **The AI can misread you.** When it is unsure it asks, and every action can be undone before the dice are rolled.

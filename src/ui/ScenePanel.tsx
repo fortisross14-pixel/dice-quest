@@ -49,7 +49,7 @@ function ContextMenu(props: { menu: MenuState; onClose: () => void }) {
 /** The left side of the game: where you are, and the map you walk around on. */
 export function ScenePanel(props: { game: GameState; locked: boolean; onSay: (prefix: string) => void }) {
   const { game, locked, onSay } = props
-  const act = useStore((state) => state.act)
+  const doIntent = useStore((state) => state.doIntent)
   const travelTo = useStore((state) => state.travelTo)
   const approach = useStore((state) => state.approach)
   const openModal = useStore((state) => state.openModal)
@@ -62,7 +62,7 @@ export function ScenePanel(props: { game: GameState; locked: boolean; onSay: (pr
     setMenu({ ...at, title, sub, items })
   }
 
-  /** Walk over first, then do it: the walk plays while the game master answers. */
+  /** Walk over first, then do it. */
   const near = (target: { pos: Actor['pos'] }, run: () => void) => () => {
     if (target.pos) approach(target.pos)
     run()
@@ -70,10 +70,10 @@ export function ScenePanel(props: { game: GameState; locked: boolean; onSay: (pr
 
   function onPerson(at: ScreenPoint, actor: Actor) {
     open(at, actor.name, `${actor.role} · ${ATTITUDE_LABELS[actor.attitude]}`, [
-      { label: 'Talk', run: near(actor, () => void act(`I walk over and talk to ${actor.name}.`)) },
-      { label: 'Examine', run: () => void act(`I take a careful look at ${actor.name}.`) },
-      { label: 'Steal from', run: near(actor, () => void act(`I try to lift something from ${actor.name} without being noticed.`)) },
-      { label: 'Attack', run: near(actor, () => void act(`I attack ${actor.name}.`)) },
+      { label: 'Talk', run: near(actor, () => void doIntent({ kind: 'say', to: actor.id, tone: 'chat', line: '' }, `Talk to ${actor.name}`)) },
+      { label: 'Examine', run: () => void doIntent({ kind: 'action', verb: 'examine', target: actor.id }, `Look at ${actor.name}`) },
+      { label: 'Steal from', run: near(actor, () => void doIntent({ kind: 'action', verb: 'steal', target: actor.id }, `Steal from ${actor.name}`)) },
+      { label: 'Attack', run: near(actor, () => void doIntent({ kind: 'action', verb: 'attack', target: actor.id }, `Attack ${actor.name}`)) },
       { label: 'Something else…', run: near(actor, () => onSay(`To ${actor.name}: `)) },
     ])
   }
@@ -81,9 +81,9 @@ export function ScenePanel(props: { game: GameState; locked: boolean; onSay: (pr
   function onThing(at: ScreenPoint, object: SceneObject) {
     const name = object.name.toLowerCase()
     open(at, object.name, object.description, [
-      { label: 'Examine', run: () => void act(`I examine the ${name}.`) },
-      { label: 'Use', run: near(object, () => void act(`I use the ${name}.`)) },
-      { label: 'Take', run: near(object, () => void act(`I try to take the ${name}.`)) },
+      { label: 'Examine', run: () => void doIntent({ kind: 'action', verb: 'examine', target: object.id }, `Look at the ${name}`) },
+      { label: 'Search', run: near(object, () => void doIntent({ kind: 'action', verb: 'search', target: object.id }, `Search the ${name}`)) },
+      { label: 'Take', run: near(object, () => void doIntent({ kind: 'action', verb: 'take', target: object.id }, `Take the ${name}`)) },
       { label: 'Something else…', run: near(object, () => onSay(`With the ${name}: `)) },
     ])
   }
@@ -97,7 +97,7 @@ export function ScenePanel(props: { game: GameState; locked: boolean; onSay: (pr
     if (places.length === 1) {
       items.push({
         label: 'Look first',
-        run: () => void act(`Before going, I look towards ${places[0].name} and check who and what is there.`),
+        run: () => void doIntent({ kind: 'action', verb: 'examine', target: places[0].id }, `Look towards ${places[0].name}`),
       })
     }
     const first = places[0]

@@ -141,43 +141,20 @@ export type LogBlock =
   | { id: number; kind: 'roll'; result: CheckResult }
   | { id: number; kind: 'chips'; chips: Chip[] }
   | { id: number; kind: 'system'; text: string }
+  /** How the game understood a typed line, shown before anything happens. */
+  | { id: number; kind: 'intent'; text: string }
+  /** A person's spoken reply. */
+  | { id: number; kind: 'speech'; speaker: string; text: string }
 
-/** One message of the live game-master conversation, in the Claude Messages API shape. */
-export interface ChapterMessage {
-  role: 'user' | 'assistant'
-  content: unknown
-}
-
-export interface PendingToolResult {
-  tool_use_id: string
-  content: string
-  is_error: boolean
-}
-
-export interface ChapterState {
-  number: number
-  /** Frozen at chapter start so the cached prompt prefix stays byte-identical. */
-  campaignBlock: string
-  messages: ChapterMessage[]
-  /** Results owed to the game master for tool calls in its last reply. */
-  pendingToolResults: PendingToolResult[]
-  /** Size of the last request, used to decide when to close the chapter. */
-  lastInputTokens: number
-}
-
-export interface SpendLedger {
-  inputTokens: number
-  cacheWriteTokens: number
-  cacheReadTokens: number
-  outputTokens: number
-  usd: number
-  turns: number
+/** A suggested action the player can click: already interpreted, so it costs no AI request. */
+export interface Choice {
+  label: string
+  intent: import('./intent').Intent
 }
 
 export interface GameState {
   version: number
   campaignId: string
-  demo: boolean
   rng: RngState
   clock: { day: number; minute: number }
   playerId: ActorId
@@ -192,9 +169,9 @@ export interface GameState {
   hook: string
   log: LogBlock[]
   nextLogId: number
-  choices: string[]
-  chapter: ChapterState
-  spend: SpendLedger
+  choices: Choice[]
+  /** Story progress markers set by authored beats. */
+  flags: Record<string, number>
 }
 
-export const SAVE_VERSION = 2
+export const SAVE_VERSION = 3

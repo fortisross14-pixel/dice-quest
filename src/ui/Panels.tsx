@@ -1,13 +1,11 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   ATTITUDE_LABELS, ATTRIBUTES, ATTRIBUTE_NAMES, KNACKS, SKILLS, SKILL_IDS, TALENTS, proficiencyBonus,
 } from '../engine/rules'
 import { partyMembers } from '../engine/state'
 import type { Actor, GameState } from '../engine/types'
-import { MODELS, formatUsd } from '../gm/pricing'
 import { useStore } from '../store/store'
 import { Drawer, Token, signed } from './common'
-import { KeyForm } from './KeyScreen'
 
 function skillBonus(actor: Actor, id: (typeof SKILL_IDS)[number]): number {
   const talent = actor.talents.reduce((sum, talentId) => sum + (TALENTS[talentId].skillBonus?.[id] ?? 0), 0)
@@ -70,6 +68,8 @@ export function SheetDrawer(props: { game: GameState; onClose: () => void }) {
 
 export function InventoryDrawer(props: { game: GameState; onClose: () => void }) {
   const { party } = props.game
+  const doIntent = useStore((state) => state.doIntent)
+  const busy = useStore((state) => state.busy)
   return (
     <Drawer title="Inventory" onClose={props.onClose}>
       <div className="list-row"><span>Money</span><b>${party.money}</b></div>
@@ -79,7 +79,15 @@ export function InventoryDrawer(props: { game: GameState; onClose: () => void })
           {party.inventory.map((item) => (
             <div className="list-row" key={item.id}>
               <div><b>{item.name}</b>{item.description && <div className="sub">{item.description}</div>}</div>
-              {item.quantity > 1 && <b>×{item.quantity}</b>}
+              <div className="row">
+                {item.quantity > 1 && <b>×{item.quantity}</b>}
+                <button
+                  disabled={busy || props.game.log.length === 0}
+                  onClick={() => { props.onClose(); void doIntent({ kind: 'action', verb: 'use', item: item.name }, `Use the ${item.name.toLowerCase()}`) }}
+                >
+                  Use
+                </button>
+              </div>
             </div>
           ))}
           {party.inventory.length === 0 && <div className="muted">Nothing of note.</div>}
@@ -161,36 +169,37 @@ export function JournalDrawer(props: { game: GameState; onClose: () => void }) {
   )
 }
 
+export function AiExplainer() {
+  const { ai, aiNote, retryAi } = useStore()
+  const text = {
+    checking: 'Checking whether Claude is available…',
+    on: 'Claude reads what you type and turns it into an action, or answers your question in a line. It uses the quick model on your Claude plan: no key, no extra cost. Clicks, moving and dice never use it.',
+    off: 'The AI is off. Typed lines are read by matching keywords, and every action is also on the menus and buttons.',
+    paused: 'The AI is paused for a few minutes. Typed lines are read by keywords until then.',
+  }[ai]
+  return (
+    <div className="stack">
+      <div>{text}</div>
+      {aiNote && ai !== 'on' && <div className="small muted">{aiNote}</div>}
+      {(ai === 'paused') && <button onClick={retryAi}>Try the AI again now</button>}
+    </div>
+  )
+}
+
 export function SettingsDrawer(props: { onClose: () => void }) {
-  const { settings, updateSettings, sessionUsd } = useStore()
-  const model = MODELS.find((entry) => entry.id === settings.model)
+  const { settings, updateSettings, aiRequests, saveWhere } = useStore()
   return (
     <Drawer title="Settings" onClose={props.onClose}>
-      <div className="section">
-        <h3>Game master key</h3>
-        <KeyForm />
-      </div>
       <div className="section stack">
-        <h3>AI model</h3>
-        <select value={settings.model} onChange={(event) => updateSettings({ model: event.target.value })}>
-          {MODELS.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
-        </select>
-        <div className="small muted">{model?.note}</div>
-      </div>
-      <div className="section stack">
-        <h3>Spending</h3>
-        <div className="list">
-          <div className="list-row"><span>This session</span><b>{formatUsd(sessionUsd)}</b></div>
-          <div className="list-row"><span>All time on this browser</span><b>{formatUsd(settings.lifetimeUsd)}</b></div>
-        </div>
-        <label className="field">
-          <span>Pause and ask me when a session reaches (US dollars)</span>
-          <input
-            type="number" min={0.5} step={0.5} value={settings.sessionLimitUsd}
-            onChange={(event) => updateSettings({ sessionLimitUsd: Math.max(0.5, Number(event.target.value) || 0.5) })}
-          />
+        <h3>AI</h3>
+        <label className="row">
+          <input type="checkbox" checked={settings.useAi} onChange={(event) => updateSettings({ useAi: event.target.checked })} />
+          <span>Let Claude read what I type</span>
         </label>
-        <div className="small muted">These figures are estimates from token counts. Your Claude Console shows the real charges.</div>
+        <AiExplainer />
+        <div className="list">
+          <div className="list-row"><span>AI requests this session</span><b>{aiRequests}</b></div>
+        </div>
       </div>
       <div className="section stack">
         <h3>Story</h3>
@@ -202,7 +211,7 @@ export function SettingsDrawer(props: { onClose: () => void }) {
           </select>
         </label>
         <label className="field">
-          <span>Narration language</span>
+          <span>Language of AI answers</span>
           <input type="text" value={settings.language} onChange={(event) => updateSettings({ language: event.target.value })} onBlur={(event) => !event.target.value.trim() && updateSettings({ language: 'English' })} />
         </label>
         <label className="row">
@@ -210,25 +219,31 @@ export function SettingsDrawer(props: { onClose: () => void }) {
           <span>Roll dice automatically instead of waiting for my click</span>
         </label>
       </div>
+      <div className="section">
+        <h3>Saves</h3>
+        <div className="small muted">
+          {saveWhere === 'account' ? 'Kept in your Claude account, private to you.' : saveWhere === 'browser' ? 'Kept in this browser only. Export a file to keep a copy.' : 'Checking…'}
+        </div>
+      </div>
     </Drawer>
   )
 }
 
 export function SavesDrawer(props: { onClose: () => void; inGame?: boolean }) {
-  const { saves, saveNow, load, remove, exportCurrent, importFile, quitToTitle, busy } = useStore()
+  const { saves, saveNow, load, remove, exportCurrent, importFile, quitToTitle, busy, saveWhere, refreshSaves } = useStore()
+  useEffect(() => {
+    void refreshSaves()
+  }, [refreshSaves])
   const [name, setName] = useState('')
   const [message, setMessage] = useState('')
   const file = useRef<HTMLInputElement>(null)
 
-  function download() {
-    const text = exportCurrent()
-    if (!text) return
-    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
-    const link = document.createElement('a')
-    link.href = url
-    link.download = 'dice-quest-save.json'
-    link.click()
-    URL.revokeObjectURL(url)
+  async function download() {
+    try {
+      if (await exportCurrent()) setMessage('Exported.')
+    } catch {
+      setMessage('The file was not saved.')
+    }
   }
 
   async function onFile(event: React.ChangeEvent<HTMLInputElement>) {
@@ -247,13 +262,13 @@ export function SavesDrawer(props: { onClose: () => void; inGame?: boolean }) {
       {props.inGame && (
         <div className="section stack">
           <h3>This game</h3>
-          <div className="small muted">The game saves itself after every turn. Use these for extra copies.</div>
+          <div className="small muted">The game saves itself after every turn{saveWhere === 'account' ? ', to your Claude account' : ', in this browser'}. Use these for extra copies.</div>
           <div className="row">
             <input type="text" placeholder="Name this save" value={name} maxLength={40} onChange={(event) => setName(event.target.value)} />
-            <button className="primary" disabled={busy} style={{ whiteSpace: 'nowrap' }} onClick={() => { void saveNow(name); setName(''); setMessage('Saved.') }}>Save now</button>
+            <button className="primary" disabled={busy} style={{ whiteSpace: 'nowrap' }} onClick={() => { void saveNow(name).then(() => setMessage('Saved.'), () => setMessage('That save did not go through. Try again.')); setName('') }}>Save now</button>
           </div>
           <div className="row">
-            <button onClick={download}>Export to a file</button>
+            <button onClick={() => void download()}>Export to a file</button>
             <button disabled={busy} onClick={quitToTitle}>Quit to title</button>
           </div>
         </div>
@@ -266,7 +281,7 @@ export function SavesDrawer(props: { onClose: () => void; inGame?: boolean }) {
             <div className="list-row" key={save.id}>
               <div><b>{save.name}</b><div className="sub">{save.summary}</div><div className="sub">{new Date(save.updatedAt).toLocaleString()}</div></div>
               <div className="row">
-                <button disabled={busy} onClick={() => void load(save.id)}>Load</button>
+                <button disabled={busy} onClick={() => void load(save.id).catch((error: unknown) => setMessage(error instanceof Error ? error.message : 'That save could not be loaded.'))}>Load</button>
                 <button className="danger" onClick={() => void remove(save.id)}>Delete</button>
               </div>
             </div>

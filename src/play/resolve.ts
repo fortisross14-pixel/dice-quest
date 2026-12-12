@@ -1,0 +1,368 @@
+// Plays out an intent: picks the check, rolls it, applies the consequences
+// and writes the story lines. Nothing here calls the AI.
+
+import { ACTION_LINES, ATTACK_AFTERMATH, GREETINGS, NOTHING_TO_SEE, TONE_RESULTS, UNKNOWN_ANSWER, type Outcome } from '../content/lines'
+import { NPC_LINES } from '../content/people'
+import { resolveTarget, type ActionIntent, type Intent, type SayIntent, type SimpleIntent } from '../engine/intent'
+import { DIFFICULTY, type DifficultyId, type SkillId } from '../engine/rules'
+import { markPresentMet, presentActors } from '../engine/state'
+import type { Actor, CheckResult, CheckSpec, GameState } from '../engine/types'
+import { runBeat } from './beats'
+import type { Play } from './play'
+
+export function spec(actorId: string, skill: SkillId | 'knack', difficulty: DifficultyId, reason: string, targetId: string | null = null): CheckSpec {
+  return { actorId, skill, difficulty, advantage: 'none', targetId, helperId: null, reason }
+}
+
+/** The closest rung of the difficulty ladder to a target number. */
+export function ladderFor(target: number): DifficultyId {
+  let best: DifficultyId = 'moderate'
+  for (const [id, entry] of Object.entries(DIFFICULTY) as [DifficultyId, { target: number }][]) {
+    if (Math.abs(entry.target - target) < Math.abs(DIFFICULTY[best].target - target)) best = id
+  }
+  return best
+}
+
+function firstName(actor: Actor): string {
+  return actor.name.split(/\s+/)[0]
+}
+
+function outcomeOf(result: CheckResult): Outcome {
+  return result.grade
+}
+
+/** Picks the outcome line, falling back from a critical to the plain grade. */
+function actionLine(play: Play, verb: string, outcome: Outcome, values: Record<string, string>): string {
+  const lines = ACTION_LINES[verb] ?? ACTION_LINES.improvise
+  const fallback: Outcome = outcome === 'critical_success' ? 'success' : outcome === 'critical_failure' ? 'failure' : outcome
+  return play.line(lines[outcome] ?? lines[fallback], values)
+}
+
+/** Describes an intent in a few words, for the line shown before anything happens. */
+export function describeIntent(state: GameState, intent: Intent): string {
+  const name = (id?: string) => {
+    if (!id) return ''
+    const ref = resolveTarget(state, id)
+    if (!ref) return id
+    if (ref.type === 'person') return state.actors[ref.id].name
+    if (ref.type === 'place') return state.locations[ref.id].name
+    return state.locations[state.currentLocationId].objects.find((object) => object.id === ref.id)?.name ?? id
+  }
+  switch (intent.kind) {
+    case 'action': {
+      const verb = intent.verb === 'improvise' ? intent.summary || 'Try something' : intent.verb[0].toUpperCase() + intent.verb.slice(1)
+      return [verb, name(intent.target), intent.item].filter(Boolean).join(' · ')
+    }
+    case 'say': {
+      const tone = { chat: 'Talk to', ask: 'Ask', persuade: 'Persuade', lie: 'Lie to', threaten: 'Threaten' }[intent.tone]
+      return `${tone} · ${name(intent.to)}`
+    }
+    case 'question': return 'Question'
+    case 'new_place': return `Look for · ${intent.name}`
+    case 'refuse': return 'Not possible'
+    case 'unclear': return 'Not sure what you mean'
+  }
+}
+
+/** Runs one intent for one party member. */
+export async function resolveIntent(play: Play, actorId: string, intent: Intent): Promise<void> {
+  if (intent.kind === 'unclear') {
+    play.system('Not sure what you mean. Did you mean one of these?')
+    play.update((draft) => {
+      draft.choices = intent.options.map((option) => ({ label: option.label, intent: option.intent }))
+    })
+    return
+  }
+  if (await runBeat(play, actorId, intent)) return
+  await resolveSimple(play, actorId, intent)
+}
+
+async function resolveSimple(play: Play, actorId: string, intent: SimpleIntent): Promise<void> {
+  switch (intent.kind) {
+    case 'question':
+      play.narrate(intent.answer || UNKNOWN_ANSWER.replace('{actor}', play.state.actors[actorId].name))
+      return
+    case 'refuse':
+      play.system(intent.reason)
+      return
+    case 'say':
+      await talk(play, actorId, intent)
+      return
+    case 'new_place': {
+      const created = play.tool('create_location', {
+        name: intent.name, kind: intent.placeKind, district: intent.district,
+        description: intent.description, objects: intent.objects,
+      })
+      if (!created.ok) return play.system(created.message)
+      const id = /\[(loc_[^\]]+)\]/.exec(created.message)?.[1]
+      if (id) travel(play, id)
+      return
+    }
+    case 'action':
+      await act(play, actorId, intent)
+  }
+}
+
+// --- Travel and arrival ----------------------------------------------------------
+
+export function arrive(play: Play, first: boolean): void {
+  const here = play.state.locations[play.state.currentLocationId]
+  play.narrate(first ? here.description : `Back at ${here.name}.`)
+  const people = presentActors(play.state)
+  if (people.length) play.narrate(`Here: ${people.map((person) => `${person.name}, ${person.role}`).join('; ')}.`)
+}
+
+export function travel(play: Play, locationId: string): boolean {
+  const firstVisit = !play.state.locations[locationId]?.visited
+  const outcome = play.tool('travel', { location: locationId })
+  if (!outcome.ok) {
+    play.system(outcome.message)
+    return false
+  }
+  arrive(play, firstVisit)
+  return true
+}
+
+// --- Talking ---------------------------------------------------------------------
+
+const TONE_SKILL: Record<string, SkillId> = { persuade: 'persuasion', lie: 'deception', threaten: 'intimidation' }
+
+export function fallbackReply(state: GameState, person: Actor): string {
+  const authored = NPC_LINES[person.id]
+  if (authored) {
+    const lines = authored.filter((line) => !line.when || line.when(state))
+    if (lines.length) return lines[(state.nextLogId + state.clock.minute) % lines.length].text
+  }
+  const greetings = GREETINGS[person.attitude] ?? GREETINGS[0]
+  return greetings[(state.nextLogId + state.clock.minute) % greetings.length]
+}
+
+async function talk(play: Play, actorId: string, intent: SayIntent): Promise<void> {
+  const person = play.state.actors[intent.to]
+  play.update((draft) => markPresentMet(draft))
+  const skill = TONE_SKILL[intent.tone]
+  if (!skill) {
+    play.speech(person.name, intent.reply || fallbackReply(play.state, person))
+    return
+  }
+  const difficulty: DifficultyId = intent.tone === 'threaten' && person.level >= 4 ? 'hard' : 'moderate'
+  const reason = { persuade: 'Talk them round', lie: 'Make them believe it', threaten: 'Make them back down' }[intent.tone as 'persuade']
+  const result = await play.check(spec(actorId, skill, difficulty, reason, person.id))
+  const values = { target: person.name }
+  const lines = TONE_RESULTS[intent.tone]
+  if (result.success) {
+    play.speech(person.name, intent.reply || play.line(lines.success, values))
+    if (intent.tone === 'persuade' && result.grade === 'critical_success') play.tool('set_attitude', { actor: person.id, change: 'better', reason: 'Won over' })
+    if (intent.tone === 'threaten') play.tool('set_attitude', { actor: person.id, change: 'worse', reason: 'Threatened' })
+  } else {
+    play.speech(person.name, intent.replyFail || play.line(lines.failure, values))
+    if (intent.tone !== 'persuade' || result.grade === 'critical_failure') {
+      play.tool('set_attitude', { actor: person.id, change: 'worse', reason: 'It went badly' })
+    }
+  }
+}
+
+// --- Actions ---------------------------------------------------------------------
+
+function thingAt(state: GameState, id?: string) {
+  return id ? state.locations[state.currentLocationId].objects.find((object) => object.id === id) : undefined
+}
+
+function personAt(state: GameState, id?: string): Actor | undefined {
+  const actor = id ? state.actors[id] : undefined
+  return actor && actor.locationId === state.currentLocationId && !state.party.memberIds.includes(actor.id) ? actor : undefined
+}
+
+function inventoryItem(state: GameState, ref?: string) {
+  if (!ref) return undefined
+  const key = ref.trim().toLowerCase()
+  return state.party.inventory.find((item) => item.id === key || item.name.toLowerCase() === key)
+    ?? state.party.inventory.find((item) => item.name.toLowerCase().includes(key) || key.includes(item.name.toLowerCase()))
+}
+
+async function act(play: Play, actorId: string, intent: ActionIntent): Promise<void> {
+  const state = play.state
+  const actor = state.actors[actorId]
+  const person = personAt(state, intent.target)
+  const thing = thingAt(state, intent.target)
+  const here = state.locations[state.currentLocationId]
+  const values: Record<string, string> = {
+    actor: actor.name, target: person?.name ?? thing?.name ?? '', thing: thing?.name.toLowerCase() ?? intent.item ?? 'it',
+    place: here.name, item: intent.item ?? 'something',
+  }
+  const flavour = () => intent.flavour && play.narrate(intent.flavour)
+
+  switch (intent.verb) {
+    case 'go': {
+      if (!intent.target) return play.system('Where to? Click a door, or open the city map.')
+      travel(play, intent.target)
+      return
+    }
+    case 'examine': {
+      flavour()
+      if (person) play.narrate(`${person.name}, ${person.role}. ${person.description}`)
+      else if (thing) play.narrate(thing.description || NOTHING_TO_SEE)
+      else if (intent.target && state.locations[intent.target]) {
+        const place = state.locations[intent.target]
+        play.narrate(place.visited ? `${place.name}: ${place.description}` : `${place.name}, in ${place.district}. You haven't been there yet.`)
+      } else {
+        arrive(play, true)
+      }
+      if (thing) play.setFlag(`seen_${thing.id}`)
+      return
+    }
+    case 'search': {
+      flavour()
+      const detail = thing?.description ?? person?.description ?? here.description
+      const result = await play.check(spec(actorId, 'perception', intent.difficulty ?? 'moderate', `Search ${thing?.name ?? person?.name ?? here.name}`))
+      play.narrate(actionLine(play, 'search', outcomeOf(result), { ...values, detail: `${detail} Nothing else is hidden there.` }))
+      return
+    }
+    case 'wait': {
+      play.tool('advance_time', { minutes: 15 })
+      play.narrate(actionLine(play, 'wait', 'auto', values))
+      return
+    }
+    case 'rest': {
+      const long = /long|sleep|night/i.test(`${intent.item ?? ''} ${intent.summary ?? ''}`)
+      const rested = play.tool('rest', { kind: long ? 'long' : 'short' })
+      play.narrate(rested.ok ? (long ? 'You sleep, badly at first and then deeply.' : 'You sit for a while and let your heart rate come down.') : rested.message)
+      return
+    }
+    case 'give': {
+      const item = inventoryItem(state, intent.item)
+      if (!person) return play.system('Give it to whom? Name someone who is here.')
+      if (!item) return play.system(`You don't have ${intent.item ? `"${intent.item}"` : 'that'}.`)
+      play.tool('take_item', { item: item.id, quantity: 1 })
+      play.narrate(actionLine(play, 'give', 'auto', { ...values, item: item.name.toLowerCase() }))
+      if (person.attitude < 2) play.tool('set_attitude', { actor: person.id, change: 'better', reason: 'A gift' })
+      return
+    }
+    case 'take': {
+      if (person) return steal(play, actorId, intent, person)
+      if (!thing) return play.system('Take what? Name something that is here.')
+      flavour()
+      const watchers = presentActors(state).filter((other) => other.attitude < 2)
+      if (watchers.length) {
+        const result = await play.check(spec(actorId, 'sleight_of_hand', intent.difficulty ?? 'moderate', `Take the ${thing.name.toLowerCase()} unnoticed`))
+        if (!result.success) {
+          play.narrate(actionLine(play, 'take', outcomeOf(result), values))
+          play.tool('set_attitude', { actor: watchers[0].id, change: 'worse', reason: 'Caught taking things' })
+          return
+        }
+        play.narrate(actionLine(play, 'take', 'success', values))
+      } else {
+        play.narrate(actionLine(play, 'take', 'auto', values))
+      }
+      play.tool('give_item', { name: thing.name, description: thing.description, quantity: 1 })
+      play.update((draft) => {
+        const location = draft.locations[draft.currentLocationId]
+        location.objects = location.objects.filter((object) => object.id !== thing.id)
+      })
+      return
+    }
+    case 'steal': {
+      if (!person) return play.system('Steal from whom? Name someone who is here.')
+      return steal(play, actorId, intent, person)
+    }
+    case 'attack':
+      if (!person) return play.system(thing ? `Attacking the ${thing.name.toLowerCase()} won't help. Try using or breaking it instead.` : 'Attack whom? Name someone who is here.')
+      return attack(play, actorId, intent, person)
+    case 'shove':
+    case 'grapple': {
+      if (!person) return play.system(`${intent.verb === 'shove' ? 'Shove' : 'Grab'} whom? Name someone who is here.`)
+      flavour()
+      const target = 10 + person.attributes.brawn + (person.trained.includes('athletics') ? 2 : 0)
+      const result = await play.check(spec(actorId, 'athletics', intent.difficulty ?? ladderFor(target), `${intent.verb === 'shove' ? 'Shove' : 'Grab hold of'} ${person.name}`, person.id))
+      play.narrate(actionLine(play, intent.verb, outcomeOf(result), values))
+      if (result.success) play.tool('set_condition', { actor: person.id, condition: intent.verb === 'shove' ? 'prone' : 'grappled', change: 'add' })
+      if (person.attitude > -2) play.tool('set_attitude', { actor: person.id, change: 'worse', reason: 'Manhandled' })
+      return
+    }
+    case 'sneak':
+    case 'hide': {
+      flavour()
+      const result = await play.check(spec(actorId, 'stealth', intent.difficulty ?? 'moderate', intent.verb === 'hide' ? 'Stay out of sight' : 'Move unseen'))
+      play.narrate(actionLine(play, intent.verb, outcomeOf(result), values))
+      return
+    }
+    case 'use':
+    case 'improvise': {
+      flavour()
+      const item = inventoryItem(state, intent.item)
+      if (intent.verb === 'use' && intent.item && !item && !thing) return play.system(`You don't have ${intent.item}.`)
+      if (!intent.skill) {
+        if (!intent.flavour) play.narrate(actionLine(play, 'use', 'auto', { ...values, thing: (item?.name ?? thing?.name ?? 'it').toLowerCase() }))
+        return
+      }
+      const result = await play.check(spec(actorId, intent.skill, intent.difficulty ?? 'moderate', intent.summary || 'Pull it off', person?.id ?? null))
+      play.narrate(actionLine(play, 'improvise', outcomeOf(result), values))
+      if (person && result.success && intent.impact && intent.impact !== 'none') {
+        harm(play, person, result.grade === 'critical_success' && intent.impact !== 'major' ? (intent.impact === 'minor' ? 'solid' : 'major') : intent.impact)
+        afterViolence(play, person)
+      }
+      return
+    }
+  }
+}
+
+function harm(play: Play, person: Actor, impact: 'minor' | 'solid' | 'major'): void {
+  play.tool('apply_effect', { actor: person.id, effect: 'damage', impact, reason: 'Hit' })
+}
+
+/** The person hit turns hostile; hurt badly, they run; everyone watching remembers. */
+function afterViolence(play: Play, target: Actor): void {
+  const person = play.state.actors[target.id]
+  if (person.attitude > -2) play.tool('set_attitude', { actor: person.id, change: 'much_worse', reason: 'Attacked' })
+  if (person.hp === 0) {
+    play.narrate(play.line(ATTACK_AFTERMATH.downed, { target: person.name }))
+  } else if (person.hp <= person.maxHp / 2) {
+    play.narrate(play.line(ATTACK_AFTERMATH.flees, { target: person.name }))
+    play.tool('set_actor_location', { actor: person.id, location: 'away' })
+    play.tool('record_fact', { subject: person.name, fact: `${person.name} ran from a fight with ${play.state.actors[play.state.playerId].name} at ${play.state.locations[play.state.currentLocationId].name}.` })
+  }
+  const fightFlag = `fight_${play.state.currentLocationId}`
+  if (!play.flag(fightFlag)) {
+    play.setFlag(fightFlag)
+    const witnesses = presentActors(play.state).filter((other) => other.id !== person.id && other.attitude > -2)
+    if (witnesses.length) {
+      play.narrate(play.line(ATTACK_AFTERMATH.witnesses, {}))
+      for (const witness of witnesses) play.tool('set_attitude', { actor: witness.id, change: 'worse', reason: 'Saw the fight' })
+    }
+  }
+}
+
+async function attack(play: Play, actorId: string, intent: ActionIntent, person: Actor): Promise<void> {
+  const actor = play.state.actors[actorId]
+  const armed = intent.skill === 'firearms'
+  const skill: SkillId = intent.skill && intent.skill !== 'knack' ? intent.skill : 'brawl'
+  const defense = 10 + person.attributes.reflex
+  intent.flavour && play.narrate(intent.flavour)
+  const result = await play.check(spec(actorId, skill, intent.difficulty ?? ladderFor(defense), intent.summary || `Hit ${person.name}`, person.id))
+  play.narrate(actionLine(play, 'attack', outcomeOf(result), { actor: actor.name, target: person.name }))
+  if (result.success) {
+    const impact = result.grade === 'critical_success' ? (armed ? 'major' : 'solid') : armed ? 'solid' : 'minor'
+    harm(play, person, impact)
+  } else {
+    play.tool('apply_effect', { actor: actorId, effect: 'damage', impact: result.grade === 'critical_failure' ? 'solid' : 'minor', reason: `${firstName(person)} hits back` })
+  }
+  afterViolence(play, person)
+}
+
+async function steal(play: Play, actorId: string, intent: ActionIntent, person: Actor): Promise<void> {
+  intent.flavour && play.narrate(intent.flavour)
+  const what = intent.item || `${firstName(person)}'s wallet`
+  const target = 10 + person.attributes.insight + (person.trained.includes('perception') ? 2 : 0)
+  const result = await play.check(spec(actorId, 'sleight_of_hand', intent.difficulty ?? ladderFor(target + 2), `Lift ${what} from ${person.name}`, person.id))
+  const values = { actor: play.state.actors[actorId].name, target: person.name, item: what }
+  play.narrate(actionLine(play, 'steal', outcomeOf(result), values))
+  if (result.success) {
+    if (/wallet/i.test(what)) {
+      play.tool('change_money', { direction: 'gain', amount: 20 + ((play.state.nextLogId * 37) % 60), reason: 'Lifted a wallet' })
+    } else {
+      play.tool('give_item', { name: what, description: `Taken from ${person.name}.`, quantity: 1 })
+    }
+  } else {
+    play.tool('set_attitude', { actor: person.id, change: result.grade === 'critical_failure' ? 'much_worse' : 'worse', reason: 'Caught stealing' })
+  }
+}

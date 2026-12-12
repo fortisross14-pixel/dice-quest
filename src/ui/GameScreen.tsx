@@ -2,9 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { GRADE_LABELS } from '../engine/checks'
 import { formatClock, partyMembers } from '../engine/state'
 import type { CheckPreview, CheckResult, GameState, LogBlock } from '../engine/types'
-import { formatUsd } from '../gm/pricing'
 import { useShownGame, useStore } from '../store/store'
-import { Dialog, Folded, Token, signed } from './common'
+import { Folded, Token, signed } from './common'
 import { CityMap } from './CityMap'
 import { InventoryDrawer, JournalDrawer, SavesDrawer, SettingsDrawer, SheetDrawer } from './Panels'
 import { ScenePanel } from './ScenePanel'
@@ -13,8 +12,8 @@ import { ScenePanel } from './ScenePanel'
 
 function TopBar(props: { game: GameState }) {
   const { game } = props
-  const sessionUsd = useStore((state) => state.sessionUsd)
-  const limit = useStore((state) => state.settings.sessionLimitUsd)
+  const ai = useStore((state) => state.ai)
+  const saveProblem = useStore((state) => state.saveProblem)
   const openModal = useStore((state) => state.openModal)
   const here = game.locations[game.currentLocationId]
   return (
@@ -23,9 +22,14 @@ function TopBar(props: { game: GameState }) {
       <div className="stat"><b>{here.name}</b> · {here.district}</div>
       <div className="stat">{formatClock(game.clock)}</div>
       <div className="stat"><b>${game.party.money}</b></div>
-      <div className="stat" title="Estimated cost of AI turns since you opened the page">
-        {game.demo ? 'Demo · free' : <>Session <b>{formatUsd(sessionUsd)}</b> of {formatUsd(limit)}</>}
-      </div>
+      <button
+        className={`stat ai-badge ${ai}`}
+        title="What reads your typed lines. Click for details."
+        onClick={() => openModal('settings')}
+      >
+        {ai === 'on' ? 'AI on' : ai === 'checking' ? 'AI…' : ai === 'paused' ? 'AI paused' : 'AI off'}
+      </button>
+      {saveProblem && <div className="stat bad" title={saveProblem}>Save issue</div>}
       <nav>
         <button onClick={() => openModal('map')}>City map</button>
         <button onClick={() => openModal('sheet')}>Character</button>
@@ -91,6 +95,7 @@ function PendingRollCard() {
   const autoRoll = useStore((state) => state.settings.autoRoll)
   const rollNow = useStore((state) => state.rollNow)
   const finishRoll = useStore((state) => state.finishRoll)
+  const cancelRoll = useStore((state) => state.cancelRoll)
   const [face, setFace] = useState(20)
   const [settled, setSettled] = useState(false)
   const result = pending?.result ?? null
@@ -122,6 +127,7 @@ function PendingRollCard() {
           {result ? <span className="muted">Rolling…</span> : (
             <>
               <button className="primary" onClick={rollNow}>Roll the die</button>
+              <button className="ghost" onClick={cancelRoll}>Don't do it</button>
               <span className="muted small">You add {signed(pending.preview.bonus)}</span>
             </>
           )}
@@ -143,6 +149,10 @@ function Block(props: { block: LogBlock }) {
       return <div className="block narration"><Folded text={block.text} limit={130} lead={70} /></div>
     case 'system':
       return <div className="block system">{block.text}</div>
+    case 'intent':
+      return <div className="block intent">{block.text}</div>
+    case 'speech':
+      return <div className="block speech"><span className="speaker">{block.speaker}</span> <Folded text={block.text} limit={70} lead={50} /></div>
     case 'chips':
       return (
         <div className="chips">
@@ -161,36 +171,35 @@ function Block(props: { block: LogBlock }) {
 
 function StoryPanel(props: { game: GameState }) {
   const { game } = props
-  const streaming = useStore((state) => state.streaming)
   const status = useStore((state) => state.status)
   const pendingRoll = useStore((state) => state.pendingRoll)
   const error = useStore((state) => state.error)
   const busy = useStore((state) => state.busy)
   const retry = useStore((state) => state.retry)
+  const useBestGuess = useStore((state) => state.useBestGuess)
   const cancelTurn = useStore((state) => state.cancelTurn)
   const begin = useStore((state) => state.begin)
   const end = useRef<HTMLDivElement>(null)
 
   useLayoutEffect(() => {
     end.current?.scrollIntoView({ block: 'end' })
-  }, [game.log.length, streaming, status, pendingRoll, error])
+  }, [game.log.length, status, pendingRoll, error])
 
   return (
     <section className="story" aria-label="Story">
       <div className="story-log" data-testid="story-log">
         {game.log.map((block) => <Block key={block.id} block={block} />)}
-        {streaming && <div className="block narration caret">{streaming}</div>}
         <PendingRollCard />
-        {status && !streaming && !pendingRoll && <div className="thinking">{status}</div>}
+        {status && !pendingRoll && <div className="thinking">{status}</div>}
         {error && (
           <div className="notice bad stack" role="alert">
             <div><b>{error.message}</b></div>
-            {error.detail && <div className="small muted">{error.detail}</div>}
             <div className="row">
               <button className="primary" onClick={() => void retry()}>Try again</button>
-              <button onClick={cancelTurn}>Cancel this turn</button>
+              {error.canGuess && <button onClick={() => void useBestGuess()}>Use the keyword reading</button>}
+              <button onClick={cancelTurn}>Cancel</button>
             </div>
-            <div className="small muted">Nothing has been lost. Dice already rolled this turn stay as they are.</div>
+            <div className="small muted">Nothing has happened in the game yet.</div>
           </div>
         )}
         {game.log.length === 0 && !busy && !error && (
@@ -210,6 +219,10 @@ function StoryPanel(props: { game: GameState }) {
 function ActionBar(props: { game: GameState; locked: boolean; text: string; setText: (text: string) => void; inputRef: React.RefObject<HTMLTextAreaElement | null> }) {
   const { game, locked, text, setText, inputRef } = props
   const act = useStore((state) => state.act)
+  const choose = useStore((state) => state.choose)
+  const reading = useStore((state) => state.status !== null && state.pendingRoll === null)
+  const cancelTurn = useStore((state) => state.cancelTurn)
+  const ai = useStore((state) => state.ai)
   const openModal = useStore((state) => state.openModal)
   const started = game.log.length > 0
 
@@ -241,7 +254,7 @@ function ActionBar(props: { game: GameState; locked: boolean; text: string; setT
       </div>
       <div className="choices" data-testid="choices">
         {game.choices.map((choice) => (
-          <button key={choice} disabled={locked} onClick={() => void act(choice)}>{choice}</button>
+          <button key={choice.label} disabled={locked} onClick={() => void choose(choice)}>{choice.label}</button>
         ))}
         {game.choices.length === 0 && <span className="muted small">{locked ? '' : started ? 'Type what you do, or click something in the scene.' : ''}</span>}
       </div>
@@ -249,7 +262,7 @@ function ActionBar(props: { game: GameState; locked: boolean; text: string; setT
         <textarea
           ref={inputRef}
           aria-label="What do you do?"
-          placeholder="Do anything… describe what you say or do, then press Enter."
+          placeholder={ai === 'on' ? 'Do or ask anything… "Kick that guy\'s ass!", "Is the bartender lying?" Then press Enter.' : 'Type what you do: "talk to Mara", "look at the jukebox", "go to Tallow Street".'}
           value={text}
           disabled={!started}
           onChange={(event) => setText(event.target.value)}
@@ -260,7 +273,11 @@ function ActionBar(props: { game: GameState; locked: boolean; text: string; setT
             }
           }}
         />
-        <button className="primary" disabled={locked || !text.trim()} onClick={send}>Do it</button>
+        {reading ? (
+          <button onClick={cancelTurn}>Stop</button>
+        ) : (
+          <button className="primary" disabled={locked || !text.trim()} onClick={send}>Do it</button>
+        )}
       </div>
     </div>
   )
@@ -275,10 +292,6 @@ export function GameScreen() {
   const travelTo = useStore((state) => state.travelTo)
   const busy = useStore((state) => state.busy)
   const error = useStore((state) => state.error)
-  const limitHit = useStore((state) => state.limitHit)
-  const sessionUsd = useStore((state) => state.sessionUsd)
-  const raiseLimit = useStore((state) => state.raiseLimit)
-  const dismissLimit = useStore((state) => state.dismissLimit)
   const restoredText = useStore((state) => state.restoredText)
   const [text, setText] = useState('')
   const inputRef = useRef<HTMLTextAreaElement>(null)
@@ -318,18 +331,6 @@ export function GameScreen() {
         />
       )}
 
-      {limitHit && (
-        <Dialog title="Session spending limit reached">
-          <p>
-            This session has used about <b>{formatUsd(sessionUsd)}</b> of AI time, which is the limit you set.
-            Your game is saved.
-          </p>
-          <div className="row">
-            <button className="primary" onClick={() => void raiseLimit()}>Allow $2 more and continue</button>
-            <button onClick={dismissLimit}>Stop here</button>
-          </div>
-        </Dialog>
-      )}
     </div>
   )
 }

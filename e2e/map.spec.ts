@@ -1,13 +1,13 @@
 import { expect, test, type Page } from '@playwright/test'
 
-// Walking, doors and the city map, played in the free demo with the mouse only.
+// Walking, doors and the city map, played with the mouse only and no AI.
 
 async function startDemo(page: Page) {
   await page.goto('./')
-  await page.getByRole('button', { name: 'Try the free demo' }).click()
+  await page.getByRole('button', { name: 'New game' }).click()
   await page.getByRole('button', { name: /Dani Okafor/ }).click()
   await page.getByRole('button', { name: 'Begin', exact: true }).click()
-  await expect(page.getByTestId('choices').getByRole('button')).toHaveCount(3)
+  await expect(page.getByTestId('choices').getByRole('button').first()).toBeVisible()
 }
 
 function distance(a: string, b: string): number {
@@ -31,7 +31,7 @@ test('walk around a place, act on a thing, leave by a door', async ({ page }) =>
   expect(await story.innerText()).toBe(before)
 
   // Acting on a thing walks the character over to it first.
-  await page.getByRole('button', { name: 'Jukebox' }).click()
+  await page.getByRole('button', { name: 'Jukebox', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Something else…' }).click()
   await expect(page.getByLabel('What do you do?')).toHaveValue('With the jukebox: ')
   const beside = await player.getAttribute('data-pos')
@@ -59,10 +59,9 @@ test('cross the city on the city map, and find the same spot after a reload', as
   const stage = page.getByTestId('stage')
   await expect(stage).toHaveAttribute('data-location', 'loc_gate_nine')
   await expect(page.getByTestId('story-log')).toContainText('Gate Nine · 30 min')
-  await expect(page.getByRole('button', { name: 'Rosalind Achebe' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Rosalind Achebe', exact: true })).toBeVisible()
 
-  // The map is locked until the game master has described the arrival and the turn is saved.
-  await expect(page.getByRole('button', { name: 'Rosalind Achebe' })).not.toHaveClass(/locked/)
+  await expect(page.getByRole('button', { name: 'Rosalind Achebe', exact: true })).not.toHaveClass(/locked/)
   await page.locator('[data-tile="4,10"]').click()
   await expect(page.getByTestId('player-token')).toHaveAttribute('data-pos', '4,10')
 

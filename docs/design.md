@@ -463,7 +463,8 @@ CI runs the four AI-free layers on every push and fails the build if any fail.
 
 - GitHub Actions on every push to `main`: install, type-check, test, build. The built `dist/` is kept as a workflow artifact.
 - An artifact on claude.ai cannot be published from GitHub Actions. After each finished change on `main`, Claude builds `dist/` and publishes it to the same artifact with `publish_files` (mode `replace`), then declares its capabilities (`sample`, `db`, `user`, `downloads`, `ui`). The artifact's slug is recorded in the README.
-- The artifact is private to the owner until they share it from claude.ai.
+- The artifact is private to the owner until they share it from claude.ai. It is https://claude.ai/artifact/YLZmfB7N7BbUTyUFQcB9LW (slug `fdc6a013-af06-4136-a5c7-b388df1198ab`).
+- The same build is also deployed to GitHub Pages by the workflow. There `window.claude` is absent, so it runs with the keyword interpreter and saves in IndexedDB.
 
 ## 13. Milestones
 

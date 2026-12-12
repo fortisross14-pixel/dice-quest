@@ -6,7 +6,6 @@ import {
   baseMaxHp, baseMaxStrain,
   type AttributeId, type KnackId,
 } from '../engine/rules'
-import { GmError } from '../gm/types'
 import { useStore } from '../store/store'
 import { signed } from './common'
 
@@ -113,7 +112,8 @@ function SheetEditor(props: { sheet: CharacterSheet; onChange: (sheet: Character
 }
 
 export function CreationScreen() {
-  const { demo, describeCharacter, newGame, go } = useStore()
+  const { describeCharacter, newGame, go, canDescribe } = useStore()
+  const aiReady = useStore((state) => state.ai === 'on') && canDescribe()
   const [sheet, setSheet] = useState<CharacterSheet | null>(null)
   const [picked, setPicked] = useState<number | null>(null)
   const [description, setDescription] = useState('')
@@ -130,8 +130,7 @@ export function CreationScreen() {
       setSheet(await describeCharacter(description))
       setPicked(null)
     } catch (caught) {
-      const detail = caught instanceof GmError && caught.detail ? ` (${caught.detail})` : ''
-      setError((caught instanceof Error ? caught.message : 'Something went wrong.') + detail)
+      setError(caught instanceof Error ? caught.message : 'Something went wrong.')
     } finally {
       setAsking(false)
     }
@@ -142,7 +141,7 @@ export function CreationScreen() {
       <div className="sheet-page">
         <header>
           <h1>Who are you in Saint Corvin?</h1>
-          <span className="muted">{demo ? 'Free demo: a short scripted scene, no key needed.' : 'Anyone you can describe.'}</span>
+          <span className="muted">Anyone you can describe.</span>
           <button className="ghost" style={{ marginLeft: 'auto' }} onClick={() => go('title')}>Back</button>
         </header>
         <div className="columns">
@@ -155,10 +154,10 @@ export function CreationScreen() {
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
               />
-              <button className="primary" disabled={asking || description.trim().length < 10} onClick={() => void ask()}>
-                {asking ? 'The game master is writing your sheet…' : 'Create from this description'}
+              <button className="primary" disabled={!aiReady || asking || description.trim().length < 10} onClick={() => void ask()}>
+                {asking ? 'Claude is writing your sheet…' : 'Create from this description'}
               </button>
-              {demo && <div className="small muted">In the demo this always returns the same sample character.</div>}
+              {!aiReady && <div className="small muted">This needs the AI, which is off right now. Pick a ready-made character or start from a blank sheet.</div>}
               {error && <div className="notice bad">{error}</div>}
             </div>
             <div className="card stack">

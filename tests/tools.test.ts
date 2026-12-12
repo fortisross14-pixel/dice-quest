@@ -1,36 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { TOOL_NAMES, applyTool, checkSpecFromInput } from '../src/engine/tools'
-import { GM_TOOLS } from '../src/gm/toolDefs'
+import { applyTool, checkSpecFromInput } from '../src/engine/tools'
 import { newGame } from './helpers'
-
-describe('tool schemas', () => {
-  const forbidden = ['$schema', 'minimum', 'maximum', 'minLength', 'maxLength', 'pattern', 'format', 'default']
-
-  function walk(node: unknown, visit: (object: Record<string, unknown>) => void): void {
-    if (Array.isArray(node)) return node.forEach((entry) => walk(entry, visit))
-    if (node && typeof node === 'object') {
-      visit(node as Record<string, unknown>)
-      Object.values(node).forEach((entry) => walk(entry, visit))
-    }
-  }
-
-  it('defines every tool once, in a stable order', () => {
-    expect(GM_TOOLS.map((tool) => tool.name)).toEqual(TOOL_NAMES)
-    expect(new Set(TOOL_NAMES).size).toBe(TOOL_NAMES.length)
-  })
-
-  it('uses only closed objects with every field required and no unsupported keywords', () => {
-    for (const tool of GM_TOOLS) {
-      walk(tool.input_schema, (node) => {
-        for (const key of forbidden) expect(node, `${tool.name} has ${key}`).not.toHaveProperty(key)
-        if (node.type === 'object') {
-          expect(node.additionalProperties, tool.name).toBe(false)
-          expect([...(node.required as string[])].sort(), tool.name).toEqual(Object.keys(node.properties as object).sort())
-        }
-      })
-    }
-  })
-})
 
 describe('tool handlers', () => {
   it('rejects unknown tools and malformed input', () => {

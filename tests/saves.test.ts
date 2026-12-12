@@ -1,7 +1,8 @@
 import 'fake-indexeddb/auto'
 import { describe, expect, it } from 'vitest'
 import { applyTool } from '../src/engine/tools'
-import { autosave, exportSave, importSave, listSaves, loadSave, saveManual } from '../src/store/saves'
+import { AccountSaveStore, BrowserSaveStore, autosaveInfo, coalescing, exportSave, importSave, manualInfo } from '../src/store/saves'
+import { fakeDb } from './helpers'
 import { newGame } from './helpers'
 
 describe('saves', () => {
@@ -47,7 +48,8 @@ describe('saves', () => {
     old.state.party.money = 77
 
     const state = importSave(JSON.stringify(old))
-    expect(state.version).toBe(2)
+    expect(state.version).toBe(3)
+    expect(state.flags).toEqual({})
     expect(state.party.money).toBe(77)
     expect(state.actors.pc.pos).not.toBeNull()
     expect(state.actors.npc_mara_voss.pos).toEqual(newGame().actors.npc_mara_voss.pos)
@@ -58,14 +60,62 @@ describe('saves', () => {
     expect(state.actors.npc_rosalind_achebe.pos).not.toBeNull()
   })
 
-  it('keeps one autosave per campaign and lists newest first', async () => {
+  it('brings a save from the API-key version up to date', () => {
+    const old = JSON.parse(exportSave(newGame()))
+    old.state.version = 2
+    old.state.demo = false
+    old.state.chapter = { number: 1, campaignBlock: 'x', messages: [{ role: 'user', content: 'hi' }], pendingToolResults: [], lastInputTokens: 0 }
+    old.state.spend = { usd: 1.2 }
+    old.state.choices = ['Open the envelope']
+    old.state.party.inventory.push({ id: 'item_brown_envelope', name: 'Brown envelope', description: '', quantity: 1 })
+    delete old.state.flags
+    const state = importSave(JSON.stringify(old))
+    expect(state.version).toBe(3)
+    expect(state).not.toHaveProperty('chapter')
+    expect(state).not.toHaveProperty('spend')
+    expect(state.choices).toEqual([])
+    expect(state.flags.envelope_given).toBe(1)
+  })
+
+  for (const [where, make] of [
+    ['this browser', () => new BrowserSaveStore()],
+    ['the Claude account', () => new AccountSaveStore(fakeDb(), 'u_test')],
+  ] as const) {
+    it(`keeps one autosave per campaign and lists newest first, in ${where}`, async () => {
+      const store = make()
+      const state = newGame()
+      await store.put(autosaveInfo(state), state)
+      await store.put(autosaveInfo(state), state)
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      await store.put(manualInfo(state, 'Before the bar fight'), state)
+      const saves = await store.list()
+      expect(saves.map((save) => save.kind).sort()).toEqual(['auto', 'manual'])
+      expect(saves[0].name).toBe('Before the bar fight')
+      expect(saves[0].summary).toContain('Dani Okafor')
+      expect(await store.load(saves[0].id)).toEqual(state)
+      await store.remove(saves[0].id)
+      expect(await store.list()).toHaveLength(1)
+    })
+  }
+
+  it('splits a large save into pieces in the account and reads it back', async () => {
+    const db = fakeDb()
+    const store = new AccountSaveStore(db, 'u_test')
     const state = newGame()
-    await autosave(state)
-    await autosave(state)
-    await saveManual(state, 'Before the bar fight')
-    const saves = await listSaves()
-    expect(saves.map((save) => save.kind).sort()).toEqual(['auto', 'manual'])
-    expect(saves[0].summary).toContain('Dani Okafor')
-    expect(await loadSave(saves[0].id)).toEqual(state)
+    for (let index = 0; index < 400; index++) state.facts.push({ id: `fact_${index}`, subject: 'x', text: 'y'.repeat(600), day: 1 })
+    await store.put(autosaveInfo(state), state)
+    expect(db.paths().filter((path) => path.includes('/chunks/')).length).toBeGreaterThan(1)
+    expect(db.largest()).toBeLessThan(256 * 1024)
+    expect(await store.load(autosaveInfo(state).id)).toEqual(state)
+  })
+
+  it('makes one write for a burst of autosaves', async () => {
+    const db = fakeDb()
+    const store = new AccountSaveStore(db, 'u_test')
+    const save = coalescing(store)
+    const state = newGame()
+    await Promise.all([save(state), save({ ...state, nextLogId: 2 }), save({ ...state, nextLogId: 3 })])
+    expect((await store.load(autosaveInfo(state).id))?.nextLogId).toBe(3)
+    expect(db.writes()).toBeLessThanOrEqual(4)
   })
 })

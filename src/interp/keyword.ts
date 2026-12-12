@@ -1,0 +1,154 @@
+// Reads a typed line with simple word matching, no AI. Used when the AI is off
+// or unavailable, as the "best guess" when it fails, and in tests.
+
+import type { Intent, SimpleIntent, Tone, Verb } from '../engine/intent'
+import { distance } from '../engine/map'
+import { presentActors } from '../engine/state'
+import type { Actor, GameState } from '../engine/types'
+import { suggestChoices } from '../play/choices'
+import type { Interpreter } from './types'
+
+const VERB_PATTERNS: [Verb, RegExp][] = [
+  ['attack', /\b(kick|punch|hit|attack|fight|stab|shoot|beat|smack|slap|headbutt|deck|clobber|ass)\b/],
+  ['steal', /\b(steal|pick ?pockets?|lift|swipe|pinch|nick)\b/],
+  ['shove', /\b(shove|push)\b/],
+  ['grapple', /\b(grab|grapple|tackle|restrain|pin)\b/],
+  ['sneak', /\b(sneak|creep|tiptoe|slip past)\b/],
+  ['hide', /\b(hide|duck behind|take cover)\b/],
+  ['search', /\b(search|rummage|look for|go through|frisk)\b/],
+  ['give', /\b(give|hand|offer)\b/],
+  ['rest', /\b(rest|sleep|nap|lie down)\b/],
+  ['wait', /\b(wait|stay put|hang around)\b/],
+  ['go', /\b(go to|go into|walk to|head to|head for|leave|exit|travel to|run to|go outside|go back)\b/],
+  ['take', /\b(take|pick up|pocket)\b/],
+  ['use', /\b(use|open|turn on|switch on|play|unlock|read)\b/],
+  ['examine', /\b(look|examine|inspect|study|watch|observe|check|eye)\b/],
+]
+
+const SAY_PATTERN = /\b(say|tell|ask|talk|chat|speak|greet|chat up|shout|whisper|yell|call out)\b|^["“']|["”]$/
+const TONE_PATTERNS: [Tone, RegExp][] = [
+  ['threaten', /\b(threaten|intimidate|or else|or i'll|scare)\b/],
+  ['lie', /\b(lie|pretend|claim|bluff|fake|pose as|i'm a cop|i am a cop)\b/],
+  ['persuade', /\b(convince|persuade|please|beg|bribe|talk .* into|reason with)\b/],
+  ['ask', /\b(ask|who|what|where|why|how|when)\b|\?/],
+]
+const QUESTION_START = /^(who|what|where|why|how|when|is|are|do|does|did|can|could|was|were|which)\b/
+
+function words(text: string): string[] {
+  return text.toLowerCase().split(/[^a-z0-9']+/).filter((word) => word.length >= 3)
+}
+
+function mentions(text: string, name: string): boolean {
+  const lower = text.toLowerCase()
+  if (lower.includes(name.toLowerCase())) return true
+  return words(name).some((word) => !['the', 'and', 'old'].includes(word) && new RegExp(`\\b${word}\\b`).test(lower))
+}
+
+function nearest(state: GameState, people: Actor[]): Actor | undefined {
+  const me = state.actors[state.playerId].pos
+  return [...people].sort((a, b) => (a.pos && me ? distance(a.pos, me) : 99) - (b.pos && me ? distance(b.pos, me) : 99))[0]
+}
+
+/** The person a line is about: by name, by role word, or "him/her/that guy" for the nearest. */
+export function findPerson(state: GameState, text: string): Actor | undefined {
+  const people = presentActors(state)
+  const byName = people.find((person) => mentions(text, person.name))
+  if (byName) return byName
+  const lower = text.toLowerCase()
+  const byRole = people.find((person) => words(person.role).some((word) => word.length >= 4 && lower.includes(word)))
+  if (byRole) return byRole
+  if (/\b(him|her|them|that guy|this guy|the guy|the man|the woman|he|she|someone|somebody)\b/.test(lower)) {
+    return nearest(state, people.filter((person) => person.attitude < 0)) ?? nearest(state, people)
+  }
+  return undefined
+}
+
+function findThing(state: GameState, text: string) {
+  return state.locations[state.currentLocationId].objects.find((object) => mentions(text, object.name))
+}
+
+function findPlace(state: GameState, text: string) {
+  const here = state.locations[state.currentLocationId]
+  const candidates = [...here.exits.map((id) => state.locations[id]), ...Object.values(state.locations).filter((place) => place.hub || place.visited)]
+  if (/\b(outside|street|out)\b/.test(text.toLowerCase()) && !candidates.some((place) => mentions(text, place.name))) {
+    return state.locations[here.exits[0]]
+  }
+  return candidates.find((place) => place && place.id !== here.id && mentions(text, place.name))
+}
+
+function findItem(state: GameState, text: string) {
+  return state.party.inventory.find((item) => mentions(text, item.name))
+}
+
+export function interpretByKeywords(state: GameState, text: string): Intent {
+  const lower = text.toLowerCase().trim()
+  const person = findPerson(state, text)
+  const thing = findThing(state, text)
+  const item = findItem(state, text)
+  const verb = VERB_PATTERNS.find(([, pattern]) => pattern.test(lower))?.[0]
+
+  // Talking: quotes, a speech verb, or a question aimed at someone here.
+  const toned = TONE_PATTERNS.slice(0, 3).some(([, pattern]) => pattern.test(lower))
+  const speaking = SAY_PATTERN.test(lower) || toned || (person && (lower.endsWith('?') || QUESTION_START.test(lower)))
+  if (speaking && person && verb !== 'attack' && verb !== 'steal') {
+    const tone = TONE_PATTERNS.find(([, pattern]) => pattern.test(lower))?.[0] ?? 'chat'
+    return { kind: 'say', to: person.id, tone, line: text.trim().slice(0, 200) }
+  }
+  if (!verb && (lower.endsWith('?') || QUESTION_START.test(lower))) {
+    const about = thing?.description ?? person?.description
+    return { kind: 'question', answer: about ?? '' }
+  }
+
+  const action = (v: Verb, extra: Partial<SimpleIntent & { kind: 'action' }> = {}): Intent => ({ kind: 'action', verb: v, ...extra })
+  switch (verb) {
+    case 'attack': {
+      const target = person ?? nearest(state, presentActors(state))
+      return target ? action('attack', { target: target.id, skill: /\bshoot\b/.test(lower) ? 'firearms' : undefined }) : unclear(state)
+    }
+    case 'steal':
+    case 'shove':
+    case 'grapple': {
+      if (verb === 'grapple' && thing && !person) return action('take', { target: thing.id })
+      const target = person ?? nearest(state, presentActors(state))
+      return target ? action(verb, { target: target.id }) : unclear(state)
+    }
+    case 'give':
+      return action('give', { target: person?.id, item: item?.name })
+    case 'go': {
+      const place = findPlace(state, text)
+      return place ? action('go', { target: place.id }) : unclear(state)
+    }
+    case 'take':
+      return thing || person ? action('take', { target: thing?.id ?? person?.id }) : unclear(state)
+    case 'use':
+      return item || thing ? action('use', { item: item?.name, target: thing?.id }) : unclear(state)
+    case 'examine':
+    case 'search': {
+      if (item && !thing && !person) return action('use', { item: item.name })
+      const place = !thing && !person ? findPlace(state, text) : undefined
+      return action(verb, { target: thing?.id ?? person?.id ?? place?.id, item: item?.name })
+    }
+    case undefined: {
+      if (person && lower.split(/\s+/).length > 2) return { kind: 'say', to: person.id, tone: 'chat', line: text.trim().slice(0, 200) }
+      if (thing) return action('examine', { target: thing.id })
+      const place = findPlace(state, text)
+      if (place) return action('go', { target: place.id })
+      return unclear(state)
+    }
+    default:
+      return action(verb, { target: person?.id ?? thing?.id })
+  }
+}
+
+function unclear(state: GameState): Intent {
+  const options = suggestChoices(state).slice(0, 3)
+  if (options.length === 0) return { kind: 'refuse', reason: 'Not sure what you mean. Try naming a person, a thing or a place that is here.' }
+  return { kind: 'unclear', options: options.map((choice) => ({ label: choice.label, intent: choice.intent as SimpleIntent })) }
+}
+
+export class KeywordInterpreter implements Interpreter {
+  readonly name = 'keyword' as const
+  async interpret(state: GameState, _actorId: string, text: string): Promise<Intent> {
+    return interpretByKeywords(state, text)
+  }
+}

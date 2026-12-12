@@ -9,11 +9,32 @@ export const OLDEST_SAVE_VERSION = 1
 /**
  * Brings a save from an earlier build up to date. Version 1 had no maps:
  * version 2 gives every place a layout, everyone a position, and adds the
- * district hubs.
+ * district hubs. Version 3 drops the AI game master's conversation and the
+ * cost ledger, and adds story flags.
  */
 export function migrateState(saved: GameState): GameState {
   if (saved.version >= SAVE_VERSION) return saved
-  const state = structuredClone(saved)
+  let state = structuredClone(saved)
+  if (state.version < 2) state = toVersion2(state)
+  return toVersion3(state)
+}
+
+function toVersion3(state: GameState): GameState {
+  const old = state as GameState & { chapter?: unknown; spend?: unknown; demo?: unknown }
+  delete old.chapter
+  delete old.spend
+  delete old.demo
+  state.choices = []
+  state.flags = state.flags ?? {}
+  const has = (name: string) => state.party.inventory.some((item) => item.name.toLowerCase() === name)
+  if (has('brown envelope') || has('stopped wristwatch')) state.flags.envelope_given = 1
+  if (has('stopped wristwatch')) state.flags.envelope_opened = 1
+  if (state.facts.some((fact) => /stutter/i.test(fact.text))) state.flags.stutter = 1
+  state.version = SAVE_VERSION
+  return state
+}
+
+function toVersion2(state: GameState): GameState {
 
   for (const location of Object.values(state.locations)) {
     location.hub = WORLD.locations.find((spec) => spec.id === location.id)?.hub ?? false
@@ -32,6 +53,6 @@ export function migrateState(saved: GameState): GameState {
     }
   }
   arriveParty(state, null)
-  state.version = SAVE_VERSION
+  state.version = 2
   return state
 }

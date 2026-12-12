@@ -94,6 +94,10 @@ label.field > span { display: block; font-size: 12px; color: var(--muted); margi
 .topbar .brand span { color: var(--accent); }
 .topbar .stat { color: var(--muted); font-size: 14px; white-space: nowrap; }
 .topbar .stat b { color: var(--text); font-weight: 600; }
+.topbar .ai-badge { padding: 3px 10px; border-radius: 999px; font-size: 13px; background: var(--panel-2); }
+.topbar .ai-badge.on { color: var(--good); border-color: #2f5a42; }
+.topbar .ai-badge.paused { color: var(--accent); }
+.topbar .stat.bad { color: var(--bad); }
 .topbar nav { margin-left: auto; display: flex; gap: 6px; }
 .topbar nav button { padding: 5px 11px; font-size: 14px; }
 
@@ -223,6 +227,10 @@ label.field > span { display: block; font-size: 12px; color: var(--muted); margi
 .block.narration { font: 17.5px/1.58 var(--serif); white-space: pre-wrap; }
 .block.player { color: var(--muted); font-style: italic; padding-left: 12px; border-left: 2px solid var(--line); }
 .block.system { color: var(--muted); font-size: 14px; background: var(--panel-2); border-radius: 8px; padding: 8px 12px; }
+.block.intent { font-size: 13px; color: var(--accent); letter-spacing: .02em; padding-left: 12px; }
+.block.intent::before { content: '→ '; }
+.block.speech { font: 17.5px/1.58 var(--serif); padding-left: 12px; border-left: 2px solid var(--accent); }
+.block.speech .speaker { font: 600 13px var(--sans); color: var(--accent); text-transform: uppercase; letter-spacing: .06em; margin-right: 6px; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { font-size: 13px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel-2); }
 .chip.good { color: var(--good); border-color: #2f5b43; }

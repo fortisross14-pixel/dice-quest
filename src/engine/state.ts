@@ -124,7 +124,6 @@ export function createGame(options: {
   world: WorldContent
   seed: number
   campaignId: string
-  demo: boolean
 }): GameState {
   const { sheet, world } = options
   const player = actorFromSheet(sheet, 'pc')
@@ -150,7 +149,6 @@ export function createGame(options: {
   const state: GameState = {
     version: SAVE_VERSION,
     campaignId: options.campaignId,
-    demo: options.demo,
     rng: { seed: options.seed | 0 },
     clock: { day: 1, minute: 21 * 60 + 40 },
     playerId: player.id,
@@ -166,8 +164,7 @@ export function createGame(options: {
     log: [],
     nextLogId: 1,
     choices: [],
-    chapter: { number: 1, campaignBlock: '', messages: [], pendingToolResults: [], lastInputTokens: 0 },
-    spend: { inputTokens: 0, cacheWriteTokens: 0, cacheReadTokens: 0, outputTokens: 0, usd: 0, turns: 0 },
+    flags: {},
   }
   for (const { id, spot } of spots) {
     const actor = state.actors[id]
@@ -228,8 +225,12 @@ export function partyMembers(state: GameState): Actor[] {
 
 // --- Small mutations (pass a draft) --------------------------------------------
 
+/** How much story the game keeps. Older lines drop off; the journal keeps the important parts. */
+export const LOG_LIMIT = 300
+
 export function pushLog(state: GameState, block: DistributiveOmit<LogBlock, 'id'>): void {
   state.log.push({ ...block, id: state.nextLogId++ } as LogBlock)
+  if (state.log.length > LOG_LIMIT) state.log.splice(0, state.log.length - LOG_LIMIT)
 }
 
 type DistributiveOmit<T, K extends keyof T> = T extends unknown ? Omit<T, K> : never

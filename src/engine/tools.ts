@@ -1,5 +1,6 @@
-// The game master's moves. Each is a strict input shape plus a handler that
-// checks the request against the rules before changing anything.
+// The engine's moves. Each is a strict input shape plus a handler that checks
+// the request against the rules before changing anything. Story beats and the
+// intent resolver change the world only through these.
 //
 // Schemas use only plain types and enums, with every field required, so they
 // stay valid under strict tool use. "none" stands in for an absent reference.
@@ -90,15 +91,6 @@ export const TOOLS = {
     description:
       'Ask the engine for a skill check when an attempt is uncertain and failure would be interesting. The engine rolls in front of the player and returns the result. Call it on its own and wait for the result before narrating the outcome. The engine adds attitude and help bonuses itself.',
     schema: CheckInput,
-  }),
-
-  offer_choices: tool({
-    description: 'Suggest 2 to 4 short, distinct actions the player could take next. Call this at the end of every turn.',
-    schema: z.object({ choices: z.array(z.string()).describe('Each under 60 characters, written as an action.') }),
-    handler(state, input) {
-      state.choices = input.choices.map((choice) => choice.trim().slice(0, 80)).filter(Boolean).slice(0, 4)
-      return ok('Shown to the player.')
-    },
   }),
 
   create_npc: tool({
