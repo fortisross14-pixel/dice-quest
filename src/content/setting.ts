@@ -2,12 +2,12 @@
 // the factions is an editing job.
 
 export const DISTRICTS: { name: string; summary: string }[] = [
-  { name: 'Ropewalk', summary: 'Old docks and rope sheds turned into bars, workshops and cheap flats. Tallymen ground.' },
-  { name: 'Meridian Hill', summary: 'City hall, the courts, the Bureau, and the clock tower nobody has dared restart.' },
-  { name: 'Glasshouse', summary: 'Finance and tech towers. The Halden-Reyes campus takes up four blocks of it.' },
-  { name: 'The Narrows', summary: 'Dense old housing, street markets, stairs instead of streets, tunnels underneath.' },
-  { name: 'Saltmarsh Flats', summary: 'Container port, rail yards, motels, and the Tidehouse out on the breakwater.' },
-  { name: 'Lantern Row', summary: 'Theatres, clubs, all-night food, and the meeting halls of the Seventh Minute.' },
+  { name: 'The Narrows', summary: 'The university quarter: a college, a library, bookshops, student flats and a pub on every corner, up and down old stairs.' },
+  { name: 'Meridian Hill', summary: 'The centre: city hall, offices, the department store, a cinema, a gym and the clock tower nobody has dared restart.' },
+  { name: 'Glasshouse', summary: 'Money: glass towers, the Halden-Reyes campus, and Corvin Park with its few very expensive houses.' },
+  { name: 'Lantern Row', summary: 'Shops, food and nights out: diners, noodle bars, a furniture showroom, theatres, clubs and the Seventh Minute\'s halls.' },
+  { name: 'Ropewalk', summary: 'Working people: flats and terraces, a supermarket, a laundrette, a boxing gym and bars. Tallymen ground.' },
+  { name: 'Saltmarsh Flats', summary: 'Family houses by the water, a big supermarket, the container port gate and the Tidehouse out on the breakwater.' },
 ]
 
 /** What the interpreter knows about the city: public knowledge only, no secrets. */

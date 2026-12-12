@@ -1,4 +1,5 @@
 import { buildCity, settleTown } from './city'
+import { townsfolk } from '../content/townsfolk'
 import { applyCast, castToNpcs, type CastSpec } from './cast'
 import { freshFactions } from './world'
 import { seedStorylines } from './storylines'
@@ -141,7 +142,9 @@ export function createGame(options: {
 
   const actors: Record<string, Actor> = { [player.id]: player }
   const spots: { id: string; spot?: number }[] = []
-  const { specs, ids } = castToNpcs(cast)
+  // The cast carries the story; the townsfolk fill the city to about fifty people.
+  const town = { ...cast, people: [...cast.people, ...townsfolk(options.seed, cast.people)] }
+  const { specs, ids } = castToNpcs(town)
   for (const spec of specs) {
     const id = spec.id ?? uniqueId('npc', spec.name, (candidate) => candidate in actors)
     actors[id] = buildNpc(spec, id)
@@ -184,7 +187,7 @@ export function createGame(options: {
     storylines: {},
   }
   buildCity(state)
-  applyCast(state, cast, ids)
+  applyCast(state, town, ids)
   settleTown(state)
   seedStorylines(state)
   for (const { id, spot } of spots) {

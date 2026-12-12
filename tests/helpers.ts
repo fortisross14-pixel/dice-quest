@@ -2,7 +2,7 @@ import { randomCast } from '../src/content/town'
 import { PREMADES, WORLD } from '../src/content/world'
 import type { CastSpec } from '../src/engine/cast'
 import { createGame } from '../src/engine/state'
-import { setAttitude } from '../src/engine/people'
+import { setAttitude, updateSchedules } from '../src/engine/people'
 import type { CheckPreview, CheckResult, GameState } from '../src/engine/types'
 import type { DbApi, DocSnapshot } from '../src/platform/claude'
 import type { PlayUi } from '../src/play/play'
@@ -34,6 +34,8 @@ export function newGame(premade = 0, seed = 12345): GameState {
   }
   state.town = null
   state.clock.minute = 21 * 60 + 40
+  // Everyone where their day puts them at that hour.
+  updateSchedules(state)
   return state
 }
 

@@ -14,21 +14,47 @@ export interface StreetSpec {
   existing?: boolean
   kind?: 'street' | 'square'
   description?: string
+  /** The buildings on this street, by type, door A to H; the base world's own come first. */
+  lots: string[]
 }
 
 export const STREETS: StreetSpec[] = [
-  { id: 'loc_stair_market', name: 'Stair Market', district: 'The Narrows', col: 0, row: 0, existing: true },
-  { id: 'loc_kiln_lane', name: 'Kiln Lane', district: 'The Narrows', col: 1, row: 0, description: 'Washing lines between old brick tenements, a bakery on the corner and kids playing football against a garage door.' },
-  { id: 'loc_clocktower_square', name: 'Clocktower Square', district: 'Meridian Hill', col: 2, row: 0, existing: true },
-  { id: 'loc_chancery_row', name: 'Chancery Row', district: 'Meridian Hill', col: 3, row: 0, description: 'Law offices with brass plates, a police station with a blue lamp, and a sandwich bar that knows every clerk by name.' },
-  { id: 'loc_halden_plaza', name: 'Halden Plaza', district: 'Glasshouse', col: 4, row: 0, existing: true },
-  { id: 'loc_lumen_avenue', name: 'Lumen Avenue', district: 'Glasshouse', col: 5, row: 0, description: 'A wide avenue of glass and steel: coffee chains, a gym open all night and apartment towers with doormen.' },
-  { id: 'loc_neon_mile', name: 'The Neon Mile', district: 'Lantern Row', col: 0, row: 1, existing: true },
-  { id: 'loc_paper_street', name: 'Paper Street', district: 'Lantern Row', col: 1, row: 1, description: 'Print shops turned into bars and rehearsal rooms. Posters on every wall, layered like bark.' },
-  { id: 'loc_tallow_street', name: 'Tallow Street', district: 'Ropewalk', col: 2, row: 1, existing: true },
-  { id: 'loc_hawser_lane', name: 'Hawser Lane', district: 'Ropewalk', col: 3, row: 1, description: 'Rope sheds turned into workshops and flats. A chip shop, a boxing gym and a corner shop that never closes.' },
-  { id: 'loc_gate_nine', name: 'Gate Nine', district: 'Saltmarsh Flats', col: 4, row: 1, existing: true },
-  { id: 'loc_brine_road', name: 'Brine Road', district: 'Saltmarsh Flats', col: 5, row: 1, description: 'Warehouses, a truck stop diner, a motel and container stacks behind the fence. Gulls everywhere.' },
+  // The Narrows: the university quarter.
+  { id: 'loc_stair_market', name: 'Stair Market', district: 'The Narrows', col: 0, row: 0, existing: true,
+    lots: ['bookshop', 'pub', 'cafe', 'flats', 'grocer', 'flats', 'diner', 'library'] },
+  { id: 'loc_kiln_lane', name: 'Kiln Lane', district: 'The Narrows', col: 1, row: 0,
+    description: 'The university: a college in old red brick, a library with a green dome, and a pub that has heard every argument twice.',
+    lots: ['college', 'college', 'library', 'pub', 'store', 'flats', 'flats', 'house'] },
+  // Meridian Hill: the centre.
+  { id: 'loc_clocktower_square', name: 'Clocktower Square', district: 'Meridian Hill', col: 2, row: 0, existing: true,
+    lots: ['office', 'store', 'cafe', 'police', 'office', 'cinema', 'flats', 'pharmacy'] },
+  { id: 'loc_chancery_row', name: 'Chancery Row', district: 'Meridian Hill', col: 3, row: 0,
+    description: 'Offices with brass plates, a gym with glass walls, and a sandwich bar that knows every clerk by name.',
+    lots: ['office', 'gym', 'diner', 'office', 'flats', 'clinic', 'bar', 'grocer'] },
+  // Glasshouse: the rich, around a park.
+  { id: 'loc_halden_plaza', name: 'Halden Plaza', district: 'Glasshouse', col: 4, row: 0, existing: true,
+    lots: ['office', 'tower', 'cafe', 'tower', 'mansion', 'clinic', 'gym', 'store'] },
+  { id: 'loc_corvin_park', name: 'Corvin Park', district: 'Glasshouse', col: 5, row: 0, kind: 'square',
+    description: 'A private-feeling park of clipped lawns and old trees, lined with houses that cost more than a street in Ropewalk.',
+    lots: ['mansion', 'mansion', 'mansion', 'cafe', 'mansion', 'mansion', 'mansion', 'hall'] },
+  // Lantern Row: shops, food and nights out.
+  { id: 'loc_neon_mile', name: 'The Neon Mile', district: 'Lantern Row', col: 0, row: 1, existing: true,
+    lots: ['diner', 'diner', 'theatre', 'club', 'cafe', 'furniture', 'bar', 'flats'] },
+  { id: 'loc_paper_street', name: 'Paper Street', district: 'Lantern Row', col: 1, row: 1,
+    description: 'Shops in old print works: furniture, records, a noodle bar, and a market hall that smells of oranges.',
+    lots: ['furniture', 'diner', 'cafe', 'store', 'grocer', 'flats', 'club', 'empty'] },
+  // Ropewalk: working people, flats and terraces.
+  { id: 'loc_tallow_street', name: 'Tallow Street', district: 'Ropewalk', col: 2, row: 1, existing: true,
+    lots: ['supermarket', 'laundromat', 'flats', 'flats', 'house'] },
+  { id: 'loc_hawser_lane', name: 'Hawser Lane', district: 'Ropewalk', col: 3, row: 1,
+    description: 'Rope sheds turned into flats and workshops. A chip shop, a boxing gym and a corner shop that never closes.',
+    lots: ['flats', 'house', 'house', 'grocer', 'gym', 'workshop', 'flats', 'diner'] },
+  // Saltmarsh Flats: family houses by the water, and the port gate.
+  { id: 'loc_gate_nine', name: 'Gate Nine', district: 'Saltmarsh Flats', col: 4, row: 1, existing: true,
+    lots: ['warehouse', 'warehouse', 'house', 'house', 'supermarket', 'diner', 'motel', 'police'] },
+  { id: 'loc_brine_road', name: 'Brine Road', district: 'Saltmarsh Flats', col: 5, row: 1,
+    description: 'Semi-detached houses with little front gardens, a school run every morning, and the gulls from the port.',
+    lots: ['house', 'house', 'house', 'house', 'house', 'clinic', 'hall', 'grocer'] },
 ]
 
 /** What a building is for. */
@@ -44,6 +70,8 @@ export interface BuildingType {
   objects: { name: string; description: string }[]
   /** How many residents it can house. */
   homes: number
+  /** For homes: who lives there. */
+  cls?: 'rich' | 'middle' | 'working' | 'poor'
   /** Words in a job that put someone to work here. */
   jobs: RegExp
   /** Open, and staffed, from and until (hours; past midnight runs over). */
@@ -55,25 +83,25 @@ export interface BuildingType {
 
 export const BUILDING_TYPES: BuildingType[] = [
   {
-    id: 'flats', kind: 'apartment', homes: 4, jobs: /caretaker|landlord/, hours: [8, 18], colour: 0xf2a68c, awning: 0x3a6ad8,
+    id: 'flats', kind: 'apartment', homes: 8, cls: 'working', jobs: /caretaker|landlord/, hours: [8, 18], colour: 0xf2a68c, awning: 0x3a6ad8,
     names: ['{street} flats, no. {n}', '{surname} House', 'Number {n}, {street}'], sign: 'Flats',
     description: ['A narrow block of flats: a stairwell that smells of other people\'s dinners, post piled by the door, a lift that has been broken since spring.'],
     objects: [{ name: 'Letterboxes', description: 'A wall of dented letterboxes with names taped on.' }, { name: 'Notice board', description: 'Bin days, a lost cat, and a polite note about noise that is not polite.' }],
   },
   {
-    id: 'house', kind: 'apartment', homes: 2, jobs: /^$/, hours: [0, 0], colour: 0xf0e4cc, awning: 0x2e9a8e,
+    id: 'house', kind: 'apartment', homes: 4, cls: 'middle', jobs: /^$/, hours: [0, 0], colour: 0xf0e4cc, awning: 0x2e9a8e,
     names: ['{n} {street}', 'The {surname} place'], sign: 'House',
     description: ['A terraced house, two up two down, with a front room that is too warm and a kitchen that is too small.'],
     objects: [{ name: 'Sofa', description: 'Worn into the shape of whoever sits there most.' }, { name: 'Window', description: 'Looks out on the street.' }],
   },
   {
-    id: 'tower', kind: 'apartment', homes: 5, jobs: /doorman|concierge|porter/, hours: [0, 24], colour: 0x9cc4ec, awning: 0x2e2e36,
+    id: 'tower', kind: 'apartment', homes: 10, cls: 'rich', jobs: /doorman|concierge|porter/, hours: [0, 24], colour: 0x9cc4ec, awning: 0x2e2e36,
     names: ['{thing} Tower', 'The {thing}'], sign: 'Residences',
     description: ['An apartment tower with a doorman, a lobby that echoes and a view nobody inside has time to look at.'],
     objects: [{ name: 'Concierge desk', description: 'A doorman, a visitor log and a bowl of mints.' }, { name: 'Window', description: 'The whole city, very small.' }],
   },
   {
-    id: 'motel', kind: 'apartment', homes: 4, jobs: /motel|receptionist|night porter/, hours: [0, 24], colour: 0xf4d58a, awning: 0xe84a5a,
+    id: 'motel', kind: 'apartment', homes: 6, cls: 'poor', jobs: /motel|receptionist|night porter/, hours: [0, 24], colour: 0xf4d58a, awning: 0xe84a5a,
     names: ['The {thing} Motel', '{surname}\'s Motor Inn'], sign: 'Motel · Vacancy',
     description: ['A motel of twenty rooms around a car park, an ice machine that works and a reception that smells of coffee.'],
     objects: [{ name: 'Reception desk', description: 'A bell, a book and a key board missing most of its keys.' }, { name: 'Ice machine', description: 'Humming loudly.' }],
@@ -160,7 +188,7 @@ export const BUILDING_TYPES: BuildingType[] = [
     id: 'gym', kind: 'warehouse', homes: 0, jobs: /boxer|trainer|coach|gym|fighter/, hours: [6, 23], colour: 0xe84a5a, awning: 0x2e2e36,
     names: ['{surname}\'s Gym', 'The {thing} Boxing Club'], sign: 'Gym',
     description: ['A boxing gym: a ring with saggy ropes, heavy bags held together with tape and a smell you never forget.'],
-    objects: [{ name: 'Boxing ring', description: 'Ropes sagging, canvas stained.' }, { name: 'Heavy bag', description: 'Patched with gaffer tape.' }],
+    objects: [{ name: 'Weights and treadmills', description: 'Free weights, two treadmills, a rowing machine with a loose seat.' }, { name: 'Boxing ring', description: 'Ropes sagging, canvas stained.' }],
   },
   {
     id: 'hall', kind: 'other', homes: 0, jobs: /organiser|organizer|youth worker|activist|priest|preacher|volunteer|community/, hours: [9, 22], colour: 0xc8b4e4, awning: 0x7a52c0,
@@ -175,6 +203,54 @@ export const BUILDING_TYPES: BuildingType[] = [
     objects: [{ name: 'Bookshelves', description: 'Local history, three shelves. Crime, eleven.' }, { name: 'Computer', description: 'Free internet, forty minutes, sign the sheet.' }],
   },
   {
+    id: 'mansion', kind: 'apartment', homes: 3, cls: 'rich', jobs: /butler|housekeeper|gardener|nanny|chauffeur/, hours: [7, 19], colour: 0xf4ecdc, awning: 0x2e5a3a,
+    names: ['{surname} House', 'The {thing}', '{n} Corvin Park'], sign: 'Private residence',
+    description: ['A tall house behind iron railings: a polished door, a hall of black and white tiles, and quiet you can hear.'],
+    objects: [{ name: 'Grand piano', description: 'Nobody has played it in years.' }, { name: 'Drinks cabinet', description: 'Locked, and the good bottles are at the back.' }],
+  },
+  {
+    id: 'supermarket', kind: 'shop', homes: 0, jobs: /cashier|shelf|stock|supermarket|shop assistant|checkout/, hours: [7, 22], colour: 0x9fd8c8, awning: 0xe84a5a,
+    names: ['{street} Supermarket', 'FreshWay', 'Corvin Co-op'], sign: 'Supermarket',
+    description: ['A supermarket: trolleys with wonky wheels, aisles of everything, and a self-checkout that always needs help.'],
+    objects: [{ name: 'Checkout', description: 'Beeping, queueing, a bag for life.' }, { name: 'Fresh food aisle', description: 'Vegetables, bread, things you could actually cook.' }],
+  },
+  {
+    id: 'store', kind: 'shop', homes: 0, jobs: /sales assistant|store manager|salesman|saleswoman|retail/, hours: [9, 20], colour: 0xc8b4e4, awning: 0x2e2e36,
+    names: ['{surname}\'s Department Store', 'The {thing} Store', '{street} Goods'], sign: 'Store',
+    description: ['A shop of three floors: clothes, phones, kitchenware, and a perfume counter you walk through holding your breath.'],
+    objects: [{ name: 'Sales counter', description: 'A till and a tired smile.' }, { name: 'Clothes rail', description: 'Last season, half price.' }],
+  },
+  {
+    id: 'furniture', kind: 'warehouse', homes: 0, jobs: /furniture|upholster|carpenter|delivery/, hours: [9, 19], colour: 0xd8b07a, awning: 0x5a3a26,
+    names: ['{surname} Furniture', 'Home & {thing}', 'The Chair Shop'], sign: 'Furniture',
+    description: ['A furniture showroom: sofas in rows, beds made up for nobody, and a man who says everything is on sale.'],
+    objects: [{ name: 'Showroom sofa', description: 'Very comfortable. Very expensive.' }, { name: 'Order desk', description: 'Delivery in six to eight weeks.' }],
+  },
+  {
+    id: 'cinema', kind: 'other', homes: 0, jobs: /usher|projectionist|cinema|ticket/, hours: [12, 24], colour: 0x2e3a62, awning: 0xffbf47,
+    names: ['The {thing} Picture House', 'Odeon {thing}', 'The {thing} Cinema'], sign: 'Cinema',
+    description: ['A cinema: red seats, a carpet that sticks, popcorn smell and a screen the size of a house.'],
+    objects: [{ name: 'Ticket desk', description: 'Tonight: three films, one of them good.' }, { name: 'Screen', description: 'Waiting for the lights to go down.' }],
+  },
+  {
+    id: 'college', kind: 'office', homes: 0, jobs: /lecturer|professor|student|tutor|dean|researcher/, hours: [8, 18], colour: 0xc86848, awning: 0x2e3a62,
+    names: ['{thing} College', 'St {first}\'s College', 'Corvin University'], sign: 'College',
+    description: ['A college in red brick: lecture halls, a noticeboard of societies, and students asleep on every bench.'],
+    objects: [{ name: 'Lecture hall', description: 'Rows of seats and a lectern.' }, { name: 'Enrolment desk', description: 'Courses this term, and what they cost.' }],
+  },
+  {
+    id: 'bookshop', kind: 'shop', homes: 0, jobs: /bookseller|bookshop/, hours: [9, 19], colour: 0x3a6a5a, awning: 0xf4ecdc,
+    names: ['{surname} Books', 'The {thing} Bookshop', 'Second Chapter'], sign: 'Books',
+    description: ['A bookshop of narrow aisles and leaning stacks, with a cat that guards the poetry.'],
+    objects: [{ name: 'Book table', description: 'New this week, and three old favourites.' }, { name: 'Till', description: 'A bell, a bag, a bookmark.' }],
+  },
+  {
+    id: 'pub', kind: 'bar', homes: 0, jobs: /landlord|landlady|barman|barmaid|bartender|publican/, hours: [12, 24], colour: 0x6a4028, awning: 0x2e5a3a,
+    names: ['The {thing} and {thing2}', 'The Old {thing}', 'The {thing}'], sign: 'Pub',
+    description: ['A pub of dark wood and student noise: a quiz on Tuesdays, a pool table, and chips at the bar.'],
+    objects: [{ name: 'Pool table', description: 'One cue, slightly bent.' }, { name: 'Quiz board', description: 'Last week\'s winners: The Usual Suspects.' }],
+  },
+  {
     id: 'empty', kind: 'other', homes: 0, jobs: /^$/, hours: [0, 0], colour: 0xb8b4ac, awning: 0x6a6a6a,
     names: ['The old {thing}', 'Empty shop, no. {n}'], sign: 'To let',
     description: ['An empty shop: whitewashed windows, post piled up inside the door, and a To Let sign that has gone yellow.'],
@@ -182,14 +258,14 @@ export const BUILDING_TYPES: BuildingType[] = [
   },
 ]
 
-/** What each district has more of: building type ids, repeated for weight. */
+/** What each district has more of: building type ids, repeated for weight. Fills gaps. */
 export const DISTRICT_MIX: Record<string, string[]> = {
-  'The Narrows': ['flats', 'flats', 'flats', 'house', 'grocer', 'cafe', 'diner', 'laundromat', 'workshop', 'hall', 'library', 'empty', 'pharmacy'],
-  'Meridian Hill': ['office', 'office', 'office', 'police', 'cafe', 'house', 'house', 'flats', 'library', 'pharmacy', 'bar', 'clinic'],
-  'Glasshouse': ['office', 'office', 'office', 'tower', 'tower', 'cafe', 'gym', 'clinic', 'pharmacy', 'diner'],
-  'Lantern Row': ['club', 'club', 'theatre', 'bar', 'diner', 'diner', 'flats', 'flats', 'cafe', 'hall', 'empty'],
-  'Ropewalk': ['bar', 'flats', 'flats', 'house', 'workshop', 'gym', 'grocer', 'laundromat', 'diner', 'empty', 'clinic', 'warehouse'],
-  'Saltmarsh Flats': ['warehouse', 'warehouse', 'warehouse', 'motel', 'diner', 'workshop', 'flats', 'police', 'empty', 'bar'],
+  'The Narrows': ['flats', 'flats', 'cafe', 'pub', 'bookshop', 'diner'],
+  'Meridian Hill': ['office', 'office', 'cafe', 'flats'],
+  'Glasshouse': ['mansion', 'tower', 'cafe'],
+  'Lantern Row': ['diner', 'cafe', 'club', 'flats'],
+  'Ropewalk': ['flats', 'house', 'grocer', 'diner'],
+  'Saltmarsh Flats': ['house', 'house', 'grocer', 'warehouse'],
 }
 
 /** Words for names. */

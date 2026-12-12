@@ -88,17 +88,12 @@ export function buildCity(state: GameState): void {
       building.building = { type: fixed.type, street: spec.id }
       lots[lots.indexOf(null)] = id
     }
-    // The rest are new: two homes at least, then the district's mix.
+    // The rest are the street's own buildings (content/city.ts), in door order;
+    // a street that lists fewer than its doors fills up from its district's mix.
     const mix = DISTRICT_MIX[spec.district] ?? ['flats', 'grocer', 'cafe', 'office']
-    const types: string[] = []
     const free = lots.filter((lot) => lot === null).length
-    const homesFirst = spec.district === 'Glasshouse' ? 'tower' : spec.district === 'Saltmarsh Flats' ? 'motel' : 'flats'
-    types.push(homesFirst, spec.district === 'Meridian Hill' ? 'house' : 'flats')
+    const types = [...spec.lots]
     while (types.length < free) types.push(pick(rng, mix))
-    for (let index = types.length - 1; index > 0; index--) {
-      const other = Math.floor(nextFloat(rng) * (index + 1))
-      ;[types[index], types[other]] = [types[other], types[index]]
-    }
     for (const typeId of types.slice(0, free)) {
       const type = buildingType(typeId) ?? BUILDING_TYPES[0]
       const name = fillName(rng, pick(rng, type.names), street.name, names)
@@ -165,7 +160,7 @@ export function address(state: GameState, locationId: string): string {
 
 // --- People and their buildings ------------------------------------------------------
 
-const JOBLESS = /retired|student|unemployed|out of work|heir|trust fund|drifter|homeless|between jobs/
+const JOBLESS = /retired|unemployed|out of work|heir|trust fund|drifter|homeless|between jobs/
 
 /** Where someone works, from what they do: the best-fitting building, nearest first. */
 function workplaceFor(state: GameState, actor: Actor, near: string, taken: Map<string, number>): string | null {
@@ -200,11 +195,17 @@ function homeFor(state: GameState, actor: Actor, work: string | null, used: Map<
   const space = (location: Location) => (used.get(location.id) ?? 0) < (buildingType(location.building?.type)?.homes ?? 0)
   const anchor = state.locations[work ?? persona.home] ?? state.locations[persona.home]
   const wanted = /motel/.test(words) ? 'motel' : /glass|tower|apartment in glasshouse/.test(words) ? 'tower' : /house/.test(words) ? 'house' : null
-  const rank = (location: Location) =>
-    (wanted && location.building?.type === wanted ? 4 : 0) +
-    (location.district === anchor?.district ? 2 : 0) +
-    (persona.standing === 'rich' && location.building?.type === 'tower' ? 3 : 0) +
-    (persona.standing === 'poor' && location.building?.type === 'tower' ? -3 : 0)
+  // Their class decides the kind of home (a mansion, a house, a flat, a motel room);
+  // then the district they belong to.
+  const district = state.locations[persona.home]?.district ?? anchor?.district
+  const cls = persona.cls
+  const rank = (location: Location) => {
+    const home = buildingType(location.building?.type)
+    return (cls && home?.cls === cls ? 5 : 0) +
+      (cls && home?.cls && home.cls !== cls && (cls === 'rich' || home.cls === 'rich') ? -6 : 0) +
+      (wanted && location.building?.type === wanted ? 2 : 0) +
+      (location.district === district ? 3 : 0)
+  }
   const choice = homes.filter(space).sort((a, b) => rank(b) - rank(a))[0] ?? homes[0]
   return choice?.id ?? null
 }

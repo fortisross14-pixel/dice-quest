@@ -9,6 +9,11 @@ import { FACTION_IDS, GENDERS, ORIENTATIONS, SOCIAL_STYLES, STANDINGS, TRAITS, W
 import { SLOTS } from './calendar'
 import { attitudeFor, personalFor } from './people'
 
+/** Where someone lives by their standing, when the town does not say. */
+const CLASS_BY_STANDING: Record<string, 'rich' | 'middle' | 'working' | 'poor'> = {
+  rich: 'rich', heir: 'rich', official: 'middle', popular: 'middle', worker: 'working', criminal: 'working', poor: 'poor', drifter: 'poor',
+}
+
 /** How warm people start towards a stranger, by how they are. */
 const START_PERSONAL: Record<SocialStyle, number> = { open: 58, warm: 50, charming: 50, blunt: 40, reserved: 35, guarded: 25 }
 import { uniqueId, type NpcSpec } from './state'
@@ -56,6 +61,8 @@ export const PersonSpec = z.object({
   residence: text(120).catch('somewhere in Ropewalk'),
   social: z.enum(SOCIAL_STYLES).catch('reserved'),
   traits: z.array(z.enum(TRAITS)).catch([]).transform((list) => [...new Set(list)].slice(0, 3)),
+  /** Who they are by money, for where they live: rich, middle, working or poor. Optional. */
+  cls: z.enum(['rich', 'middle', 'working', 'poor']).optional().catch(undefined),
   hiring: z.object({
     title: text(60),
     place: z.string(),
@@ -170,6 +177,7 @@ export function applyCast(state: GameState, cast: CastSpec, ids: Record<string, 
         residence: person.residence, social: person.social, traits: person.traits,
       },
       known: { job: false, residence: false, orientation: false, social: false, traits: [] },
+      cls: person.cls ?? CLASS_BY_STANDING[person.standing],
       rel,
       history: [],
       hearsay: [],

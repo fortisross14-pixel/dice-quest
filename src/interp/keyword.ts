@@ -39,7 +39,7 @@ const REQUEST_PATTERNS: [RequestKind, RegExp][] = [
   ['mediate', /\b(make peace|calm down|let it go|reconcile|patch (it|things) up|bury the hatchet|not worth it|settle (it|things|this))\b/],
   ['donate', /\b(donate|chip in|help (you )?with the (rent|bills|operation)|take this money|here'?s some money)\b/],
   ['date', /\b(ask (\w+ )?out|go out with me|on a date|dinner with me|a date)\b/],
-  ['flirt', /\b(flirt|wink at|you look (good|beautiful|great|nice|lovely)|compliment)\b/],
+  ['flirt', /\b(flirt|wink at|you look (good|beautiful|great|nice|lovely))\b/],
   ['invest', /\b(invest|put (money|\$?\d+) (in|into)|buy (a )?share|partner with you)\b/],
   ['campaign', /\b(join (the|your) campaign|help (your|the) campaign|campaign for (you|him|her|them))\b/],
   ['vote', /\b(vote for|your vote|support \w+ in the election)\b/],
@@ -57,6 +57,8 @@ const TONE_PATTERNS: [Tone, RegExp][] = [
   ['threaten', /\b(threaten|intimidate|or else|or i'll|scare)\b/],
   ['lie', /\b(lie|pretend|claim|bluff|fake|pose as|i'm a cop|i am a cop)\b/],
   ['persuade', /\b(convince|persuade|please|beg|bribe|talk .* into|reason with)\b/],
+  ['insult', /\b(idiot|stupid|moron|ugly|loser|shut up|piss off|get lost|useless|pathetic|fuck|bastard|bitch|you suck|insult|clown|coward)\b/],
+  ['compliment', /\b(compliment|nice (job|work|place|shirt|jacket|coat|hat|to meet you)|love your|great (job|work|place|coffee|food)|thank(s| you)|you'?re (so )?(kind|great|amazing|brilliant|funny|lovely|clever|sweet)|well done|appreciate|good (job|work))\b/],
   ['ask', /\b(ask|who|what|where|why|how|when)\b|\?/],
 ]
 const QUESTION_START = /^(who|what|where|why|how|when|is|are|do|does|did|can|could|was|were|which)\b/
@@ -141,7 +143,7 @@ export function interpretByKeywords(state: GameState, text: string): Intent {
   if (/\b(attend|go (in|inside) to the wedding|join the (wedding|party|celebration)|watch the vote)\b/.test(lower)) return { kind: 'action', verb: 'attend' }
 
   // Talking: quotes, a speech verb, or a question aimed at someone here.
-  const toned = TONE_PATTERNS.slice(0, 3).some(([, pattern]) => pattern.test(lower))
+  const toned = TONE_PATTERNS.slice(0, 5).some(([, pattern]) => pattern.test(lower))
   const companionNamed = state.party.memberIds.map((id) => state.actors[id]).find((member) => member.id !== state.playerId && mentions(text, member.name))
   if (companionNamed && !verb && (SAY_PATTERN.test(lower) || lower.endsWith('?'))) {
     return { kind: 'say', to: companionNamed.id, tone: 'chat', line: text.trim().slice(0, 200) }

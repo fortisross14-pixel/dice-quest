@@ -7,10 +7,8 @@ import { approachTile, findPath, moveActor } from '../engine/map'
 import { createGame } from '../engine/state'
 import type { CheckPreview, CheckResult, Choice, GameState, Point } from '../engine/types'
 import { ClaudeInterpreter, toAiError } from '../interp/claude'
-import { generateTown } from '../interp/worldgen'
-import type { SampleFn } from '../interp/types'
+import { randomCast } from '../content/town'
 import type { CombatAction } from '../play/combat'
-import { pushLog } from '../engine/state'
 import { derivedMaxHp, derivedMaxStrain } from '../engine/character'
 import type { SkillId, TalentId } from '../engine/rules'
 import type { Slot } from '../engine/calendar'
@@ -128,7 +126,6 @@ function actingId(game: GameState): string {
 // Things that are not state: the platform, the running turn and an open roll.
 const keyword = new KeywordInterpreter()
 let claude: ClaudeInterpreter | null = null
-let sampleFn: SampleFn | null = null
 let saveStore: SaveStore = new BrowserSaveStore()
 let autosave = coalescing(saveStore)
 let pendingInput: TurnInput | null = null
@@ -255,7 +252,7 @@ export const useStore = create<Store>((set, get) => {
       Promise.race([getUser(), timeout]),
     ])
     if (sample) {
-      sampleFn = sample
+
       claude = new ClaudeInterpreter(
         sample,
         () => ({ tone: get().settings.tone, language: get().settings.language }),
@@ -347,21 +344,11 @@ export const useStore = create<Store>((set, get) => {
     async newGame(sheet, reason) {
       if (get().creating) return
       const seed = crypto.getRandomValues(new Int32Array(1))[0]
-      const useAi = aiStatus() === 'on' && !!sampleFn
-      set({ creating: useAi ? 'Claude is writing the town and its people… this can take up to a minute.' : 'Building the town…' })
+      // The town is built from templates, every time: its stories, people and
+      // traits are written in advance. Claude's part is reading what you type.
+      set({ creating: 'Building the town…' })
       try {
-        const settings = get().settings
-        const town = await generateTown(useAi ? sampleFn : null, sheet, reason, settings, seed)
-        if (useAi && claude) {
-          claude.requests += 1
-          set({ aiRequests: claude.requests })
-        }
-        let game = createGame({ sheet, world: WORLD, seed, campaignId: crypto.randomUUID(), cast: town.cast })
-        if (town.problem) {
-          game = produce(game, (draft) => {
-            pushLog(draft, { kind: 'system', text: town.problem! })
-          })
-        }
+        const game = createGame({ sheet, world: WORLD, seed, campaignId: crypto.randomUUID(), cast: randomCast(seed, reason) })
         enter(game)
       } finally {
         set({ creating: null })

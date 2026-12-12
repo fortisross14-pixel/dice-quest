@@ -11,7 +11,7 @@ import { runBeat } from './beats'
 import { playerAction, startFight } from './combat'
 import type { Play } from './play'
 import { acceptOffer, afterTalk, declineOffer, doOffer, offerOf, offerReady } from './social'
-import { DisplayName, displayName, refName, relOf } from '../engine/people'
+import { DisplayName, changeRel, displayName, refName, relOf, romanticallyOpen } from '../engine/people'
 import { SLOTS, minutesUntil, nextSlot } from '../engine/calendar'
 import { isCompanion, joinParty, leaveParty, recruitBlocker } from '../engine/party'
 import { DISMISS_LINE, JOIN_LINES, REFUSE_LINES } from '../content/companions'
@@ -75,7 +75,7 @@ export function describeIntent(state: GameState, intent: Intent): string {
         }[intent.request]
         return intent.request === 'flirt' ? `Flirt with · ${name(intent.to)}` : intent.request === 'kiss' ? `Kiss · ${name(intent.to)}` : `Ask ${name(intent.to)} · ${what}`
       }
-      const tone = intent.asksName ? 'Ask the name of' : { chat: 'Talk to', ask: 'Ask', persuade: 'Persuade', lie: 'Lie to', threaten: 'Threaten', flirt: 'Flirt with' }[intent.tone]
+      const tone = intent.asksName ? 'Ask the name of' : { chat: 'Talk to', ask: 'Ask', persuade: 'Persuade', lie: 'Lie to', threaten: 'Threaten', flirt: 'Flirt with', compliment: 'Be kind to', insult: 'Insult' }[intent.tone]
       return `${tone} · ${name(intent.to)}${intent.about ? ` · about ${name(intent.about)}` : ''}`
     }
     case 'question': return 'Question'
@@ -204,6 +204,39 @@ export function fallbackReply(state: GameState, person: Actor, topic?: string): 
   return greetings[(state.nextLogId + state.clock.minute) % greetings.length]
 }
 
+/**
+ * A kind word or a rude one. No roll: the effect follows from who they are.
+ * Open and warm people take a compliment well, guarded ones hardly notice;
+ * charm helps; someone who already dislikes you does not buy it. An insult
+ * always costs, and a violent person may answer with their fists.
+ */
+function kindWords(play: Play, person: Actor, kind: boolean, reply?: string): void {
+  const profile = person.persona?.profile
+  const social = profile?.social ?? 'reserved'
+  const traits = profile?.traits ?? []
+  const charm = play.state.actors[play.state.playerId].attributes.charm
+  const speaker = DisplayName(person)
+  if (kind) {
+    const warmth = { open: 1.2, warm: 1.2, charming: 1, blunt: 0.7, reserved: 0.6, guarded: 0.4 }[social]
+    const gain = person.attitude <= -2 ? 0 : Math.max(1, Math.round((3 + Math.max(0, charm)) * warmth))
+    play.update((draft) => {
+      changeRel(draft.actors[person.id], 'personal', gain)
+      if (traits.includes('romantic') && relOf(draft.actors[person.id]).personal >= 55 && romanticallyOpen(draft.actors[person.id], draft.actors[draft.playerId])) changeRel(draft.actors[person.id], 'romantic', 2)
+    })
+    play.speech(speaker, reply || (gain === 0 ? '"Save it."' : gain >= 5 ? '"Oh! That\'s kind of you to say."' : '"Thanks." A small smile.'))
+    return
+  }
+  const loss = social === 'blunt' ? 6 : social === 'guarded' ? 12 : 10
+  play.update((draft) => {
+    changeRel(draft.actors[person.id], 'personal', -loss)
+  })
+  play.speech(speaker, reply || (traits.includes('violent') ? '"Say that again. I dare you."' : '"Wow. Nice to meet you too."'))
+  if (traits.includes('violent') && relOf(play.state.actors[person.id]).personal < 25 && !play.state.combat) {
+    play.narrate(`${speaker} doesn't wait for an apology.`)
+    startFight(play, [person.id], play.state.playerId)
+  }
+}
+
 async function talk(play: Play, actorId: string, intent: SayIntent): Promise<void> {
   const person = play.state.actors[intent.to]
   play.update((draft) => markPresentMet(draft))
@@ -218,6 +251,11 @@ async function talk(play: Play, actorId: string, intent: SayIntent): Promise<voi
       kind: intent.request ?? 'flirt', amount: intent.amount, detail: intent.detail, tone: intent.tone, reply: intent.reply, replyFail: intent.replyFail,
     })
     afterTalk(play, person.id, { topic, about: intent.about, hostile: intent.tone === 'threaten' })
+    return
+  }
+  if (intent.tone === 'compliment' || intent.tone === 'insult') {
+    kindWords(play, person, intent.tone === 'compliment', intent.reply)
+    afterTalk(play, person.id, { topic, about: intent.about, hostile: intent.tone === 'insult' })
     return
   }
   if (!skill) {

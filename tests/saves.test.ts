@@ -55,7 +55,7 @@ describe('saves', () => {
 
     const state = importSave(JSON.stringify(old))
     expect(state.version).toBe(6)
-    expect(state.flags).toEqual({})
+    expect(state.flags).toEqual(old.state.flags)
     expect(state.party.money).toBe(77)
     expect(state.actors.pc.pos).not.toBeNull()
     expect(state.actors.npc_mara_voss.pos).toEqual(newGame().actors.npc_mara_voss.pos)

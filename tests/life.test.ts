@@ -155,6 +155,8 @@ describe('storylines', () => {
     const venture = story(state, 'business')
     venture.known = true
     state = friend(state, venture.roles.owner, 60)
+    // Nobody treacherous in this test: a betrayal would take money too.
+    for (const actor of Object.values(state.actors)) if (actor.persona?.profile) actor.persona.profile.traits = actor.persona.profile.traits.filter((trait) => trait !== 'treacherous')
     state = await turn(state, say(venture.roles.owner, { request: 'invest', amount: 100 }))
     expect(state.party.money).toBe(20)
     state = await after(state, venture.day, 18 * 60)

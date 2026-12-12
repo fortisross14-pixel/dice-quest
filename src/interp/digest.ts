@@ -33,7 +33,7 @@ Reply with only the JSON object, no other text. Use exactly one of these shapes:
 
 2. Speaking to a person who is here:
 {"kind":"say","to":ID,"tone":TONE,"line":"...","reply":"...","replyFail":"..."}
-- tone, one of: ${TONES.join(', ')}. chat = small talk or greeting. ask = asking for information or a favour. persuade = trying to convince. lie = deceiving. threaten = intimidating.
+- tone, one of: ${TONES.join(', ')}. chat = small talk or greeting. ask = asking for information or a favour. persuade = trying to convince. lie = deceiving. threaten = intimidating. compliment = being kind, praising, thanking or flattering them. insult = being rude, mocking or insulting them. Read the tone from how the player says it, not only the words.
 - line: what the character says, in a few words.
 - reply: the person's answer in their own voice, 1 or 2 sentences, in quotes, true to their role, attitude and wants. For persuade, lie and threaten this is the answer if it WORKS.
 - replyFail: only for persuade, lie and threaten: the answer if it does NOT work.

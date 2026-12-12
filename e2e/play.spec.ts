@@ -80,8 +80,7 @@ test('as a Claude artifact: a question, then "Kick their ass!" starts a turn-bas
   await expect(page.getByText(/Claude reads it, on your Claude plan/)).toBeVisible()
   await start(page)
   await expect(page.getByRole('button', { name: 'AI on' })).toBeVisible()
-  // Claude's town did not fit, so the built-in one was used, and the game says so.
-  await expect(page.getByTestId('story-log')).toContainText('built-in town')
+  // The town is built from templates; Claude only reads what you type.
 
   const box = page.getByLabel('What do you do?')
   await box.fill('what time is it?')

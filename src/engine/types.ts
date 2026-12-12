@@ -161,6 +161,8 @@ export interface Persona {
   /** Where they usually are, and when: their hangout in free time. */
   home: LocationId
   schedule: 'day' | 'night' | 'any'
+  /** Money and class, for where they live. */
+  cls?: 'rich' | 'middle' | 'working' | 'poor'
   /** The building they live in. */
   homeId?: LocationId
   /** The building they work in; null for no job (retired, a student, out of work). */

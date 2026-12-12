@@ -34,7 +34,7 @@ describe('fight rules', () => {
     const options = [...reachable(state, 'pc', SPEED).values()]
     expect(options.length).toBeGreaterThan(10)
     expect(options.every((option) => option.cost <= SPEED)).toBe(true)
-    expect(options.some((option) => Object.values(state.actors).some((actor) => actor.id !== 'pc' && actor.pos?.x === option.point.x && actor.pos?.y === option.point.y))).toBe(false)
+    expect(options.some((option) => Object.values(state.actors).some((actor) => actor.id !== 'pc' && actor.locationId === state.currentLocationId && actor.pos?.x === option.point.x && actor.pos?.y === option.point.y))).toBe(false)
   })
 
   it('finds the weapon the player carries', () => {
