@@ -211,13 +211,14 @@ export function Stage(props: StageProps) {
 
   const combat = game.combat
   const myTurn = !!combat && isPartyTurn(game) && !locked
+  const mover = myTurn && combat ? game.actors[combat.order[combat.turn]] : player
   const reach = useMemo(
-    () => (myTurn && combat ? reachable(game, player.id, SPEED - combat.moved) : new Map<string, { point: Point; cost: number; path: Point[] }>()),
-    [myTurn, combat, game, player.id],
+    () => (myTurn && combat ? reachable(game, mover.id, SPEED - combat.moved) : new Map<string, { point: Point; cost: number; path: Point[] }>()),
+    [myTurn, combat, game, mover.id],
   )
   const canWalkTo = (point: Point) => combat ? reach.has(key(point)) : !locked && !!player.pos && canStop(game, here, point, player.id)
-  const preview = hover && canWalkTo(hover) && !samePoint(hover, player.pos)
-    ? (combat ? reach.get(key(hover))?.path ?? null : findPath(here, player.pos!, hover))
+  const preview = hover && canWalkTo(hover) && !samePoint(hover, mover.pos)
+    ? (combat ? reach.get(key(hover))?.path ?? null : findPath(here, mover.pos!, hover))
     : null
   const acting = combat ? combat.order[combat.turn] : null
 
@@ -401,15 +402,16 @@ export function Stage(props: StageProps) {
               style={{ transform: `translate(${pos.x + 0.5}px, ${pos.y + 0.5}px)` }}
               role="button"
               tabIndex={0}
-              aria-label={`${member.name} (you)`}
-              data-testid="player-token"
+              aria-label={member.id === game.playerId ? `${member.name} (you)` : `${member.name} (with you)`}
+              data-testid={member.id === game.playerId ? 'player-token' : 'companion-token'}
               data-pos={key(member.pos!)}
               {...press(() => props.onSelf())}
             >
-              <title>{`${member.name} (you)`}</title>
+              <title>{member.id === game.playerId ? `${member.name} (you)` : `${member.name}, with you`}</title>
               <circle className="halo" r={0.47} />
               <circle r={0.4} />
               <text className="glyph" y={0.11} fontSize={0.32} textAnchor="middle">{initials(member.name)}</text>
+              {member.id !== game.playerId && <text className="map-label" y={0.74} fontSize={0.3} textAnchor="middle">{shorten(member.name.split(' ')[0], 14)}</text>}
               {combat && <rect className="hpbar mine" x={-0.4} y={-0.62} width={0.8 * Math.max(0, member.hp) / member.maxHp} height={0.09} />}
             </g>
           )

@@ -51,6 +51,8 @@ export interface Actor {
   persona?: Persona
   /** Their weapon in a fight. Missing means fists. */
   weapon?: WeaponId
+  /** Walked out of the party once; will not join again. */
+  flagsLeft?: boolean
 }
 
 export const STANDINGS = ['rich', 'heir', 'poor', 'worker', 'popular', 'official', 'criminal', 'drifter'] as const
@@ -75,6 +77,8 @@ export interface Persona {
   gossip: { about: ActorId; line: string; told: boolean }[]
   /** How many times the party has talked to them. */
   talks: number
+  /** As a companion: 0 to 100, how they feel about the way the party behaves. */
+  approval?: number
 }
 
 /** A job someone offers: a gig, a favour or honest work. */

@@ -4,6 +4,7 @@ import { pushChips, pushLog } from '../engine/state'
 import { applyTool, type ToolName } from '../engine/tools'
 import type { CheckPreview, CheckResult, CheckSpec, GameState, LogBlock } from '../engine/types'
 import { fill, pick } from '../content/lines'
+import { helperFor, type PartyEvent } from '../engine/party'
 
 /** How a turn talks to the screen. Tests pass a stub. */
 export interface PlayUi {
@@ -28,6 +29,13 @@ type NewBlock = LogBlock extends infer B ? (B extends LogBlock ? Omit<B, 'id'> :
 
 /** A turn in progress: a sequence of small committed steps, published as they happen. */
 export class Play {
+  /** What the party did this turn, for companions to react to. */
+  events: PartyEvent[] = []
+
+  note(event: PartyEvent): void {
+    this.events.push(event)
+  }
+
   constructor(
     public state: GameState,
     private readonly ui: PlayUi,
@@ -82,6 +90,8 @@ export class Play {
 
   /** Rolls a check in front of the player. Throws Cancelled if they back out first. */
   async check(spec: CheckSpec): Promise<CheckResult> {
+    // A companion trained in the skill helps without being asked.
+    if (!spec.helperId && !spec.target) spec = { ...spec, helperId: helperFor(this.state, spec.actorId, spec.skill) }
     const preview = previewCheck(this.state, spec)
     let result: CheckResult | null = null
     const roll = () => {

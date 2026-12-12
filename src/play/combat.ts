@@ -149,6 +149,7 @@ function checkEnd(play: Play): boolean {
       draft.combat = null
     })
     play.narrate('It\'s over. Your heart is still hammering.')
+    play.note('won_fight')
     play.update((draft) => {
       for (const witness of Object.values(draft.actors)) {
         if (witness.kind === 'npc' && witness.locationId === draft.currentLocationId && witness.attitude > -2 && witness.hp > 0) {
@@ -298,6 +299,7 @@ export async function playerAction(play: Play, action: CombatAction): Promise<vo
         draft.combat = null
       })
       play.narrate('You bolt through the door and don\'t stop running for two streets.')
+      play.note('ran_away')
       const outcome = play.tool('travel', { location: exit.id })
       if (!outcome.ok) play.system(outcome.message)
       return

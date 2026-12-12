@@ -262,6 +262,6 @@ in the artifact on claude.ai.
 | S. Switch | Play all of that in the artifact with no key: typed lines become actions, questions get short answers, saves follow you. Built. |
 | T. Towns | Arrive as a stranger in a town written fresh each game; learn names, hear gossip, choose between a gig and honest work. Built. |
 | 3. Combat | Fight turn-based battles on the map: initiative, moving, cover, weapons, enemies who run or give up, and a consequence if you lose. Built, without abilities and conditions yet. |
-| 4. Companions | Recruit a party, control it, and watch approval change. |
+| 4. Companions | Recruit people from town (friendly, talked to, a Persuasion roll), control them in fights, and watch approval move with what you do; push too far and they leave. Built, without personal storylines or a home base yet. |
 | 5. Living world | Rely on the journal, quests, factions, heat, invented locations and level-ups. |
 | 6. Act 1 | Play the first act start to finish, with the walkthrough and balance passes. |

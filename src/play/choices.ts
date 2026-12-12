@@ -4,6 +4,7 @@
 import { distance } from '../engine/map'
 import { presentActors } from '../engine/state'
 import { DisplayName, isNightTime, refName } from '../engine/people'
+import { recruitBlocker } from '../engine/party'
 import type { Choice, GameState } from '../engine/types'
 
 export function suggestChoices(state: GameState): Choice[] {
@@ -50,6 +51,10 @@ export function suggestChoices(state: GameState): Choice[] {
     } else {
       choices.push({ label: `Talk to ${DisplayName(person)}`, intent: { kind: 'say', to: person.id, tone: 'chat', line: '' } })
     }
+  }
+  const joiner = presentActors(state).find((actor) => !recruitBlocker(state, actor))
+  if (joiner && choices.length < 3) {
+    choices.push({ label: `Ask ${DisplayName(joiner)} to join you`, intent: { kind: 'action', verb: 'recruit', target: joiner.id } })
   }
   const unseen = near(here.objects).find((object) => !state.flags[`seen_${object.id}`])
   if (unseen && choices.length < 3) {

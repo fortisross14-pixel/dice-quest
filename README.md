@@ -23,8 +23,8 @@ typed lines are read by keywords and saves stay in that browser.
 | S | Switch to a Claude artifact: AI interprets, code narrates, no key | Built |
 | T | A new town every game: arrive as a stranger, learn names, gossip, gigs and honest work | Built |
 | 3 | Turn-based combat | Built |
-| 4 | Companions | Next |
-| 5 | Journal depth, factions, heat, level-ups | Planned |
+| 4 | Companions | Built |
+| 5 | Journal depth, factions, heat, level-ups | Next |
 | 6 | Act 1 content and polish | Planned |
 
 ## Documents

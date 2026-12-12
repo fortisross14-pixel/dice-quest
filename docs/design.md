@@ -303,6 +303,12 @@ is told who and what the character is standing next to.
 - **Offers.** `GameState.offers` holds each job: giver, kind (legal, shady, criminal), place, day or night, skill and difficulty, reward, success and failure text, and whether failure means a fight. They are pitched from the second conversation on. Accept and decline are verbs, the job is the `work` verb at the right place and time, and `wait` with "night" or "morning" skips ahead. A night job must be done that night or the next; a day job that day or the next.
 - **Schedules.** After each turn, people with day or night habits move between their home place and nowhere; the giver of an accepted job waits at its place when it is time.
 
+## 6b. Companions (`CMP-*`)
+
+As built (`engine/party.ts`): anyone friendly (attitude 1 or more) the party has talked to at least twice can be asked to join with the `recruit` verb, a Persuasion roll (easy if loyal). The party holds up to four. Companions travel with the party, join fights and are controlled by the player on their turn, and add +2 "Help from" to a party member's check in a skill they are trained in. Each has approval from 0 to 100, starting near 50. What the party does is noted as events (violence, theft, criminal job, honest job, lie, threat, kindness, turning down crime, running, winning a fight), and each standing weighs them differently (`VALUES`): a criminal likes theft, an official hates criminal jobs, a worker respects honest work. After a turn the changes show as chips, the strongest one is said out loud, and anyone at 15 or below walks out and won't come back. `dismiss` sends a companion home.
+
+Not yet: hand-written companions with their own storylines, refusing orders, and a home base to swap them at.
+
 ## 7. The interpreter
 
 ### 7.1 Which inputs reach the AI
@@ -491,7 +497,7 @@ Pages). Step S switches them to this design before combat is built.
 | S | Switch: artifact publish, capability wrappers, intent schema, Claude and keyword interpreters, templated story text for everything steps 0–2 do, saves in `db`, export/import; remove the key screen, cost meter and AI game-master loop | "Kick that guy's ass!" becomes an attack in the published artifact, a question gets a short answer, and a save reloads on another computer; requests per hour of play measured and recorded here |
 | T | Generated towns: cast schema and checks, built-in generator, unknown names, personas, gossip, offers, schedules, arrival opening | Built |
 | 3 | Combat: grid, initiative, moving (6 tiles), attack with weapon range and line of sight, cover, taking cover, running away, talking enemies down, enemy turns, nerve, defeat scene | Built. Still to come: abilities, conditions in fights, surfaces |
-| 4 | Companions: party control, approval, interjections, recruiting, home base | A three-companion party plays through scenes and fights |
+| 4 | Companions: recruiting from the town, approval by standing, reactions, walking out, help on rolls, control in fights | Built. Still to come: personal storylines, home base |
 | 5 | Facts and recall, journal, quests, faction clocks, heat, generated locations, level-up, shops | A long session stays consistent |
 | 6 | Act 1 content, walkthrough, balance, sound, polish | Act 1 is playable start to finish |
 

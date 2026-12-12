@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ATTITUDE_LABELS } from '../engine/rules'
 import { DisplayName, refName } from '../engine/people'
-import { hitChance } from '../engine/combat'
+import { currentFighter, hitChance } from '../engine/combat'
 import type { Actor, GameState, SceneObject } from '../engine/types'
 import { useStore } from '../store/store'
 import { travelMinutes } from './CityMap'
@@ -75,7 +75,8 @@ export function ScenePanel(props: { game: GameState; locked: boolean; onSay: (pr
     const title = DisplayName(actor)
     const sub = `${actor.known === false ? 'Name unknown' : actor.role} · ${ATTITUDE_LABELS[actor.attitude]}`
     if (game.combat) {
-      const chance = hitChance(game, game.actors[game.playerId], actor)
+      const fighter = currentFighter(game)
+      const chance = hitChance(game, fighter && game.party.memberIds.includes(fighter.id) ? fighter : game.actors[game.playerId], actor)
       open(at, title, `${sub} · health ${actor.hp}/${actor.maxHp}`, [
         { label: `Attack · ${chance}% to hit`, run: () => void combatAct({ type: 'attack', target: actor.id }) },
         { label: 'Talk them down…', run: () => onSay(`To ${refName(actor)}: `) },

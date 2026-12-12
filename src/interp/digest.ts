@@ -21,7 +21,7 @@ Reply with only the JSON object, no other text. Use exactly one of these shapes:
 1. An action:
 {"kind":"action","verb":VERB,"target":ID,"item":ITEM,"skill":SKILL,"difficulty":DIFFICULTY,"impact":IMPACT,"summary":"...","flavour":"..."}
 - verb, one of: ${VERBS.join(', ')}.
-  attack = any violence against a person (kick, punch, "kick his ass"; for guns use skill "firearms"). steal = take something from a person. take = pick up a thing in the room. examine = look at someone or something. search = look carefully for something hidden. use = use or open an item or a thing (also "open the envelope"). give = hand an item to a person. go = move to another place (target is a place id). rest = rest ("item":"long" for a night's sleep). wait = let time pass. improvise = anything else that needs skill: climbing, hacking, picking a lock, distracting someone, throwing something. accept / decline = say yes or no to a job someone has just offered (target: who offered it). work = do a job the player has taken on, when at its place and time. hunker = take cover in a fight. flee = run away from a fight.
+  attack = any violence against a person (kick, punch, "kick his ass"; for guns use skill "firearms"). steal = take something from a person. take = pick up a thing in the room. examine = look at someone or something. search = look carefully for something hidden. use = use or open an item or a thing (also "open the envelope"). give = hand an item to a person. go = move to another place (target is a place id). rest = rest ("item":"long" for a night's sleep). wait = let time pass. improvise = anything else that needs skill: climbing, hacking, picking a lock, distracting someone, throwing something. accept / decline = say yes or no to a job someone has just offered (target: who offered it). work = do a job the player has taken on, when at its place and time. hunker = take cover in a fight. flee = run away from a fight. recruit = ask someone here to join the party. dismiss = send a companion away (target: the companion).
 - target: the id in square brackets of the person, thing or place. Leave it out if there is none.
 - item: the name of an inventory item it uses, if any.
 - skill: only for improvise, use and attack with a weapon; one of: ${SKILL_IDS.join(', ')}, or "knack" for the character's uncanny ability.
@@ -79,7 +79,8 @@ export function buildDigest(state: GameState, actorId: string, style: StyleSetti
   for (const member of partyMembers(state)) {
     const trained = member.trained.map((id) => SKILLS[id].name).join(', ')
     const knack = member.knack ? ` Knack: ${KNACKS[member.knack].name} (${KNACKS[member.knack].theme}).` : ''
-    lines.push(`- [${member.id}] ${member.name}${member.id === actorId ? ' (acting)' : ''}, ${member.role}. Health ${member.hp}/${member.maxHp}. Trained: ${trained}.${knack}`)
+    const companion = member.id !== state.playerId && member.persona ? ` Companion (${member.persona.standing}): ${member.persona.personality} Approval ${member.persona.approval ?? 50}/100. They can be spoken to with "say".` : ''
+    lines.push(`- [${member.id}] ${member.name}${member.id === actorId ? ' (acting)' : ''}, ${member.role}. Health ${member.hp}/${member.maxHp}. Trained: ${trained}.${knack}${companion}`)
   }
   if (state.hook) lines.push(`Personal hook: ${state.hook}`)
   if (state.town) lines.push(`New in town: ${state.town.reason} Lately: ${state.town.background}`)

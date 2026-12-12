@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { GRADE_LABELS } from '../engine/checks'
 import { formatClock, partyMembers } from '../engine/state'
 import { DisplayName } from '../engine/people'
-import { SPEED, isPartyTurn, nearestExit } from '../engine/combat'
+import { SPEED, currentFighter, isPartyTurn, nearestExit } from '../engine/combat'
+import { approvalLabel, approvalOf } from '../engine/party'
 import { distance } from '../engine/map'
 import type { CheckPreview, CheckResult, GameState, LogBlock } from '../engine/types'
 import { useShownGame, useStore } from '../store/store'
@@ -243,6 +244,7 @@ function ActionBar(props: { game: GameState; locked: boolean; text: string; setT
             <Token name={member.name} party small />
             <div>
               <div className="name">{member.name}</div>
+              {member.id !== game.playerId && <div className="bar-label"><span>{approvalLabel(approvalOf(member))}</span><span>{approvalOf(member)}</span></div>}
               <div className="bar"><i style={{ width: `${(100 * member.hp) / member.maxHp}%` }} /></div>
               <div className="bar-label"><span>Health</span><span>{member.hp}/{member.maxHp}</span></div>
               {member.maxStrain > 0 && (
@@ -294,8 +296,10 @@ function CombatBar(props: { game: GameState; locked: boolean }) {
   const { game, locked } = props
   const combatAct = useStore((state) => state.combatAct)
   const combat = game.combat!
-  const me = game.actors[game.playerId]
   const myTurn = isPartyTurn(game)
+  const fighter = currentFighter(game)
+  const me = myTurn && fighter ? fighter : game.actors[game.playerId]
+  const who = me.id === game.playerId ? 'Your turn' : `${me.name.split(' ')[0]}'s turn (you control them)`
   const exit = me.pos ? nearestExit(game, me.pos) : null
   const nearDoor = !!exit && !!me.pos && distance(me.pos, exit.point) <= 1
   return (
@@ -304,7 +308,7 @@ function CombatBar(props: { game: GameState; locked: boolean }) {
         <b>Fight · round {combat.round}</b>
         <span className="muted small">
           {myTurn
-            ? `Your turn · ${SPEED - combat.moved} moves left · action ${combat.acted ? 'used' : 'ready'}`
+            ? `${who} · ${SPEED - combat.moved} moves left · action ${combat.acted ? 'used' : 'ready'}`
             : 'Their turn…'}
         </span>
       </div>

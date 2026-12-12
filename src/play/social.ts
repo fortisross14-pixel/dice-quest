@@ -3,6 +3,8 @@
 
 import { isNightTime, learnName, DisplayName, refName, updateSchedules } from '../engine/people'
 import { placeActor } from '../engine/map'
+import { EVENT_TEXT, leaveParty, react, type Reaction } from '../engine/party'
+import { DISLIKES, LEAVE_LINE, LIKES } from '../content/companions'
 import type { Actor, GameState, Offer } from '../engine/types'
 import type { Play } from './play'
 import { bringTrouble, startFight } from './combat'
@@ -97,6 +99,7 @@ export function declineOffer(play: Play, offer: Offer): void {
   play.update((draft) => {
     draft.offers[offer.id].status = 'declined'
   })
+  if (offer.kind !== 'legal') play.note('refused_crime')
   play.speech(DisplayName(giver), offer.kind === 'criminal' ? '"Suit yourself. Offer won\'t come twice."' : '"No harm in asking."')
 }
 
@@ -112,6 +115,7 @@ export async function doOffer(play: Play, actorId: string, offer: Offer): Promis
     play.update((draft) => {
       draft.offers[offer.id].status = 'done'
     })
+    play.note(offer.kind === 'legal' ? 'honest_job' : 'crime_job')
     if (offer.kind !== 'legal') {
       play.tool('record_fact', { subject: giver.name, fact: `You did a ${offer.kind} job for ${giver.name}: ${offer.summary}.` })
     }
@@ -121,6 +125,7 @@ export async function doOffer(play: Play, actorId: string, offer: Offer): Promis
   play.update((draft) => {
     draft.offers[offer.id].status = 'failed'
   })
+  if (offer.kind !== 'legal') play.note('crime_job')
   play.tool('update_quest', { quest: offer.summary, action: 'fail', note: 'It went wrong.' })
   if (offer.kind === 'legal') {
     const half = Math.floor(offer.reward / 2)
@@ -177,4 +182,31 @@ export function afterTime(play: Play): void {
     play.tool('update_quest', { quest: offer.summary, action: 'fail', note: 'You did not show up.' })
     play.tool('set_attitude', { actor: giver.id, change: 'worse', reason: 'Stood up' })
   }
+}
+
+/** Companions react to what the party just did: approval, a line, and maybe a walk-out. */
+export function companionsReact(play: Play): void {
+  if (!play.events.length || play.state.party.memberIds.length < 2) return
+  let result: { reactions: Reaction[]; leaving: string[] } = { reactions: [], leaving: [] }
+  play.update((draft) => {
+    result = react(draft, play.events)
+  })
+  const chips = result.reactions.map((reaction) => ({
+    tone: (reaction.delta > 0 ? 'good' : 'bad') as 'good' | 'bad',
+    text: `${play.state.actors[reaction.id].name} ${reaction.delta > 0 ? 'approves' : 'disapproves'}: ${EVENT_TEXT[reaction.event]}`,
+  }))
+  if (chips.length) play.log({ kind: 'chips', chips })
+  // The strongest feeling gets said out loud.
+  const loudest = [...result.reactions].sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))[0]
+  if (loudest && Math.abs(loudest.delta) >= 5) {
+    const lines = loudest.delta > 0 ? LIKES[loudest.event] : DISLIKES[loudest.event]
+    if (lines) play.speech(play.state.actors[loudest.id].name, play.line(lines, {}))
+  }
+  for (const id of result.leaving) {
+    const name = play.state.actors[id].name
+    play.speech(name, LEAVE_LINE)
+    play.update((draft) => leaveParty(draft, id, true))
+    play.log({ kind: 'chips', chips: [{ tone: 'bad', text: `${name} leaves the party` }] })
+  }
+  play.events = []
 }

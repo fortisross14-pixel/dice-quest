@@ -4,6 +4,7 @@ import {
 } from '../engine/rules'
 import { partyMembers } from '../engine/state'
 import { DisplayName } from '../engine/people'
+import { EVENT_TEXT, LEAVE_AT, VALUES, approvalLabel, approvalOf, type PartyEvent } from '../engine/party'
 import type { Actor, GameState } from '../engine/types'
 import { useStore } from '../store/store'
 import { Drawer, Token, signed } from './common'
@@ -15,13 +16,44 @@ function skillBonus(actor: Actor, id: (typeof SKILL_IDS)[number]): number {
 }
 
 export function SheetDrawer(props: { game: GameState; onClose: () => void }) {
-  const [member] = partyMembers(props.game)
+  const members = partyMembers(props.game)
+  const [index, setIndex] = useState(0)
+  const member = members[Math.min(index, members.length - 1)]
+  const doIntent = useStore((state) => state.doIntent)
+  const busy = useStore((state) => state.busy)
+  const companion = member.id !== props.game.playerId
+  const values = member.persona ? VALUES[member.persona.standing] : {}
+  const likes = Object.entries(values).filter(([, delta]) => (delta ?? 0) > 0).map(([event]) => EVENT_TEXT[event as PartyEvent].replace(/^you /, ''))
+  const dislikes = Object.entries(values).filter(([, delta]) => (delta ?? 0) < 0).map(([event]) => EVENT_TEXT[event as PartyEvent].replace(/^you /, ''))
   return (
     <Drawer title={member.name} onClose={props.onClose}>
+      {members.length > 1 && (
+        <div className="tabs">
+          {members.map((entry, position) => (
+            <button key={entry.id} className={entry.id === member.id ? 'on' : ''} onClick={() => setIndex(position)}>{entry.name.split(' ')[0]}</button>
+          ))}
+        </div>
+      )}
       <div className="section">
         <div className="serif" style={{ fontSize: 18 }}>{member.role} · level {member.level}</div>
         {member.description && <p className="muted" style={{ marginTop: 6 }}>{member.description}</p>}
       </div>
+      {companion && (
+        <div className="section stack">
+          <h3>With you · {approvalLabel(approvalOf(member))} ({approvalOf(member)}/100)</h3>
+          {likes.length > 0 && <div className="small">Likes it when you: {likes.join(', ')}.</div>}
+          {dislikes.length > 0 && <div className="small">Dislikes it when you: {dislikes.join(', ')}.</div>}
+          <div className="small muted">At {LEAVE_AT} or below, they walk out.</div>
+          <div>
+            <button
+              disabled={busy || !!props.game.combat}
+              onClick={() => { props.onClose(); void doIntent({ kind: 'action', verb: 'dismiss', target: member.id }, `Send ${member.name.split(' ')[0]} home`) }}
+            >
+              Send them home
+            </button>
+          </div>
+        </div>
+      )}
       <div className="section">
         <h3>Attributes</h3>
         <div className="statgrid">
@@ -104,7 +136,7 @@ export function JournalDrawer(props: { game: GameState; onClose: () => void }) {
   const { game } = props
   const [tab, setTab] = useState<JournalTab>('quests')
   const quests = Object.values(game.quests)
-  const people = Object.values(game.actors).filter((actor) => actor.kind === 'npc' && actor.met)
+  const people = Object.values(game.actors).filter((actor) => actor.kind !== 'player' && actor.met)
   const places = Object.values(game.locations).filter((location) => location.visited)
   const labels: Record<JournalTab, string> = { quests: 'Quests', people: 'People', places: 'Places', story: 'Story so far' }
   return (

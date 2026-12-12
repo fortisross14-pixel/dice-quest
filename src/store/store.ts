@@ -11,6 +11,7 @@ import { generateTown } from '../interp/worldgen'
 import type { SampleFn } from '../interp/types'
 import type { CombatAction } from '../play/combat'
 import { pushLog } from '../engine/state'
+import { currentFighter } from '../engine/combat'
 import { KeywordInterpreter } from '../interp/keyword'
 import { AiError } from '../interp/types'
 import { getDb, getDownloads, getSample, getUser, inArtifact } from '../platform/claude'
@@ -101,6 +102,12 @@ interface Store {
   exportCurrent(): Promise<boolean>
   importFile(text: string): Promise<void>
   quitToTitle(): void
+}
+
+/** Who acts: in a fight, whichever party member's turn it is; otherwise the player. */
+function actingId(game: GameState): string {
+  const current = game.combat ? currentFighter(game) : null
+  return current && game.party.memberIds.includes(current.id) ? current.id : game.playerId
 }
 
 // Things that are not state: the platform, the running turn and an open roll.
@@ -347,12 +354,13 @@ export const useStore = create<Store>((set, get) => {
     async combatAct(action) {
       const game = get().game
       if (!game?.combat) return
-      const before = game.actors[game.playerId].pos
+      const mover = actingId(game)
+      const before = game.actors[mover].pos
       await startTurn({ kind: 'combat', action })
-      const after = get().game?.actors[game.playerId].pos
+      const after = get().game?.actors[mover].pos
       if (action.type === 'move' && before && after && (before.x !== after.x || before.y !== after.y)) {
         const path = findPath(game.locations[game.currentLocationId], before, after) ?? [after]
-        set({ walk: { id: ++walkCounter, actorId: game.playerId, path: [before, ...path] } })
+        set({ walk: { id: ++walkCounter, actorId: mover, path: [before, ...path] } })
       }
     },
 
@@ -364,7 +372,7 @@ export const useStore = create<Store>((set, get) => {
       const game = get().game
       if (!game || !text.trim()) return
       set({ restoredText: '' })
-      await startTurn({ kind: 'text', actorId: game.playerId, text })
+      await startTurn({ kind: 'text', actorId: actingId(game), text })
     },
 
     async choose(choice) {
@@ -374,7 +382,7 @@ export const useStore = create<Store>((set, get) => {
     async doIntent(intent, label) {
       const game = get().game
       if (!game) return
-      await startTurn({ kind: 'intent', actorId: game.playerId, intent, label })
+      await startTurn({ kind: 'intent', actorId: actingId(game), intent, label })
     },
 
     async travelTo(locationId) {

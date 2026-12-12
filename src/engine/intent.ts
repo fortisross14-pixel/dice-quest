@@ -10,7 +10,7 @@ import type { GameState } from './types'
 
 export const VERBS = [
   'attack', 'shove', 'grapple', 'steal', 'sneak', 'hide', 'examine', 'search', 'take', 'use',
-  'give', 'go', 'wait', 'rest', 'improvise', 'accept', 'decline', 'work', 'hunker', 'flee',
+  'give', 'go', 'wait', 'rest', 'improvise', 'accept', 'decline', 'work', 'hunker', 'flee', 'recruit', 'dismiss',
 ] as const
 export type Verb = (typeof VERBS)[number]
 
@@ -101,7 +101,7 @@ export function checkIntent(state: GameState, intent: Intent): { ok: true; inten
   }
   if (intent.kind === 'say') {
     const person = resolveActor(state, intent.to)
-    if (!person || person.locationId !== state.currentLocationId || state.party.memberIds.includes(person.id)) {
+    if (!person || person.locationId !== state.currentLocationId || person.id === state.playerId) {
       return { ok: false, error: `"${intent.to}" is not a person here.` }
     }
     const about = intent.about ? resolveActor(state, intent.about) : undefined

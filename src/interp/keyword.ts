@@ -16,6 +16,8 @@ const VERB_PATTERNS: [Verb, RegExp][] = [
   ['sneak', /\b(sneak|creep|tiptoe|slip past)\b/],
   ['hide', /\b(hide|duck behind)\b/],
   ['search', /\b(search|rummage|look for|go through|frisk)\b/],
+  ['recruit', /\b(join (me|us|my party|the party)|come with me|team up|tag along|want to come along|recruit)\b/],
+  ['dismiss', /\b(dismiss|leave the party|part ways|you can go home|go home now|you'?re free to go)\b/],
   ['accept', /\b(accept|i'?m in|count me in|take the (job|gig|offer|work)|deal|sounds good|i'?ll do it)\b/],
   ['decline', /\b(decline|turn (it|him|her|them)? ?down|no thanks|not interested|pass on|i'?ll pass)\b/],
   ['work', /\b(do the (job|gig|work)|start (the )?(job|work|shift)|get to work|work the shift)\b/],
@@ -104,6 +106,10 @@ export function interpretByKeywords(state: GameState, text: string): Intent {
 
   // Talking: quotes, a speech verb, or a question aimed at someone here.
   const toned = TONE_PATTERNS.slice(0, 3).some(([, pattern]) => pattern.test(lower))
+  const companionNamed = state.party.memberIds.map((id) => state.actors[id]).find((member) => member.id !== state.playerId && mentions(text, member.name))
+  if (companionNamed && !verb && (SAY_PATTERN.test(lower) || lower.endsWith('?'))) {
+    return { kind: 'say', to: companionNamed.id, tone: 'chat', line: text.trim().slice(0, 200) }
+  }
   const speaking = SAY_PATTERN.test(lower) || toned || (person && (lower.endsWith('?') || QUESTION_START.test(lower)))
   if (speaking && person && verb !== 'attack' && verb !== 'steal') {
     const tone = TONE_PATTERNS.find(([, pattern]) => pattern.test(lower))?.[0] ?? 'chat'
@@ -134,6 +140,13 @@ export function interpretByKeywords(state: GameState, text: string): Intent {
     }
     case 'give':
       return action('give', { target: person?.id, item: item?.name })
+    case 'recruit':
+      return person ? action('recruit', { target: person.id }) : unclear(state)
+    case 'dismiss': {
+      const companion = state.party.memberIds.map((id) => state.actors[id]).find((member) => member.id !== state.playerId && mentions(text, member.name))
+        ?? state.party.memberIds.map((id) => state.actors[id]).find((member) => member.id !== state.playerId)
+      return companion ? action('dismiss', { target: companion.id }) : unclear(state)
+    }
     case 'accept':
     case 'decline':
     case 'work':

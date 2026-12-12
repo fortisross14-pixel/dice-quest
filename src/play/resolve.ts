@@ -12,6 +12,8 @@ import { playerAction, startFight } from './combat'
 import type { Play } from './play'
 import { acceptOffer, afterTalk, declineOffer, doOffer, offerOf, offerReady } from './social'
 import { DisplayName, displayName, isNightTime, refName } from '../engine/people'
+import { isCompanion, joinParty, leaveParty, recruitBlocker } from '../engine/party'
+import { DISMISS_LINE, JOIN_LINES, REFUSE_LINES } from '../content/companions'
 import { isPartyTurn } from '../engine/combat'
 
 export function spec(actorId: string, skill: SkillId | 'knack', difficulty: DifficultyId, reason: string, targetId: string | null = null): CheckSpec {
@@ -169,6 +171,8 @@ async function talk(play: Play, actorId: string, intent: SayIntent): Promise<voi
   const result = await play.check(spec(actorId, skill, difficulty, reason, person.id))
   const values = { target: speaker() }
   const lines = TONE_RESULTS[intent.tone]
+  if (intent.tone === 'lie') play.note('lie')
+  if (intent.tone === 'threaten') play.note('threat')
   if (result.success) {
     play.speech(speaker(), intent.reply || play.line(lines.success, values))
     if (enemy) {
@@ -232,6 +236,18 @@ async function act(play: Play, actorId: string, intent: ActionIntent): Promise<v
     case 'hunker':
       if (play.state.combat) return playerAction(play, { type: 'hunker' })
       return play.system('There is no fight to take cover from.')
+    case 'recruit': {
+      const who = person ?? (intent.target ? undefined : presentActors(state).find((other) => other.attitude >= 1))
+      if (!who) return play.system('Ask whom? Name someone who is here.')
+      return recruit(play, actorId, who.id)
+    }
+    case 'dismiss': {
+      const companion = intent.target && isCompanion(state, intent.target) ? state.actors[intent.target] : undefined
+      if (!companion) return play.system('Send whom home? Name someone in your party.')
+      play.speech(companion.name, DISMISS_LINE)
+      play.update((draft) => leaveParty(draft, companion.id, false))
+      return
+    }
     case 'accept':
     case 'decline': {
       const offer = (person && offerOf(state, person.id)) || Object.values(state.offers).find((entry) => entry.status === 'offered' && state.actors[entry.giverId]?.locationId === state.currentLocationId)
@@ -293,6 +309,7 @@ async function act(play: Play, actorId: string, intent: ActionIntent): Promise<v
       if (!item) return play.system(`You don't have ${intent.item ? `"${intent.item}"` : 'that'}.`)
       play.tool('take_item', { item: item.id, quantity: 1 })
       play.narrate(actionLine(play, 'give', 'auto', { ...values, item: item.name.toLowerCase() }))
+      play.note('kindness')
       if (person.attitude < 2) play.tool('set_attitude', { actor: person.id, change: 'better', reason: 'A gift' })
       return
     }
@@ -309,6 +326,7 @@ async function act(play: Play, actorId: string, intent: ActionIntent): Promise<v
           return
         }
         play.narrate(actionLine(play, 'take', 'success', values))
+        play.note('theft')
       } else {
         play.narrate(actionLine(play, 'take', 'auto', values))
       }
@@ -326,7 +344,10 @@ async function act(play: Play, actorId: string, intent: ActionIntent): Promise<v
     case 'attack':
       if (!person) return play.system(thing ? `Attacking the ${thing.name.toLowerCase()} won't help. Try using or breaking it instead.` : 'Attack whom? Name someone who is here.')
       intent.flavour && play.narrate(intent.flavour)
-      if (!play.state.combat) startFight(play, [person.id], actorId)
+      if (!play.state.combat) {
+        play.note('violence')
+        startFight(play, [person.id], actorId)
+      }
       else if (!play.state.combat.enemies.includes(person.id)) {
         play.update((draft) => {
           draft.combat!.enemies.push(person.id)
@@ -412,6 +433,7 @@ async function steal(play: Play, actorId: string, intent: ActionIntent, person: 
   const result = await play.check(spec(actorId, 'sleight_of_hand', intent.difficulty ?? ladderFor(target + 2), `Lift ${what} from ${refName(person)}`, person.id))
   const values = { actor: play.state.actors[actorId].name, target: refName(person), item: what }
   play.narrate(actionLine(play, 'steal', outcomeOf(result), values))
+  play.note('theft')
   if (result.success) {
     if (/wallet/i.test(what)) {
       play.tool('change_money', { direction: 'gain', amount: 20 + ((play.state.nextLogId * 37) % 60), reason: 'Lifted a wallet' })
@@ -421,4 +443,22 @@ async function steal(play: Play, actorId: string, intent: ActionIntent, person: 
   } else {
     play.tool('set_attitude', { actor: person.id, change: result.grade === 'critical_failure' ? 'much_worse' : 'worse', reason: 'Caught stealing' })
   }
+}
+
+/** Asks someone to join the party. */
+async function recruit(play: Play, actorId: string, personId: string): Promise<void> {
+  const person = play.state.actors[personId]
+  const blocker = recruitBlocker(play.state, person)
+  if (blocker) {
+    play.speech(DisplayName(person), REFUSE_LINES[blocker] ?? '"No."')
+    return
+  }
+  const result = await play.check(spec(actorId, 'persuasion', person.attitude >= 2 ? 'easy' : 'moderate', `Ask ${refName(person)} to join you`, person.id))
+  if (!result.success) {
+    play.speech(DisplayName(person), '"Not now. Maybe another time."')
+    return
+  }
+  play.speech(person.name, play.line(JOIN_LINES, {}))
+  play.update((draft) => joinParty(draft, personId))
+  play.log({ kind: 'chips', chips: [{ tone: 'good', text: `${person.name} joins the party` }] })
 }
