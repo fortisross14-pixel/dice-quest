@@ -5,8 +5,8 @@
 import { repairSheet, type CharacterSheet } from '../engine/character'
 import { IntentSchema, checkIntent, type Intent } from '../engine/intent'
 import type { GameState } from '../engine/types'
-import { buildCharacterPrompt, buildPrompt, type StyleSettings } from './digest'
-import { AiError, type CharacterMaker, type Interpreter, type SampleFn, type SampleMessage } from './types'
+import { buildCharacterPrompt, buildPrompt, buildVoicePrompt, cleanVoice, type StyleSettings } from './digest'
+import { AiError, type CharacterMaker, type Interpreter, type SampleFn, type SampleMessage, type VoiceRequest } from './types'
 
 /** Maps a rejected `sample` call to what the game should do about it. */
 export function toAiError(error: unknown): AiError {
@@ -73,6 +73,19 @@ export class ClaudeInterpreter implements Interpreter, CharacterMaker {
     const again = validate(state, second)
     if (again.ok) return again.intent
     throw new AiError('failed', 'The AI\'s answer did not fit the scene.', 'bad_intent')
+  }
+
+  async voice(state: GameState, request: VoiceRequest, signal?: AbortSignal): Promise<string> {
+    this.requests += 1
+    this.onRequest()
+    try {
+      const answer = await this.sample(buildVoicePrompt(state, request, this.style()), { modelTier: 'quick', cache: false, signal })
+      const line = cleanVoice(answer.text)
+      if (!line) throw new AiError('failed', 'Empty answer.', 'empty')
+      return line
+    } catch (error) {
+      throw toAiError(error)
+    }
   }
 
   async proposeCharacter(description: string, signal?: AbortSignal): Promise<CharacterSheet> {

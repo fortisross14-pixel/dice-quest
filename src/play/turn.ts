@@ -4,7 +4,7 @@ import { effectsBetween, snapshot } from './effects'
 import { OPENING } from '../content/setting'
 import type { Intent } from '../engine/intent'
 import { presentActors } from '../engine/state'
-import type { GameState } from '../engine/types'
+import type { GameState, LogBlock } from '../engine/types'
 import { AiError, type Interpreter } from '../interp/types'
 import { afterTurn } from './beats'
 import { playerAction, recoverOvernight, runEnemies, type CombatAction } from './combat'
@@ -61,6 +61,36 @@ async function interpret(state: GameState, actorId: string, text: string, contex
   return { intent: await context.fallback.interpret(state, actorId, text), guessed: !!ai || !!context.forceFallback }
 }
 
+/**
+ * The game has decided what the person says this turn. With the AI on, they
+ * now say it in their own words, as an answer to what the player typed. If the
+ * AI fails, the game's own line stays.
+ */
+async function revoice(play: Play, personId: string, playerLine: string, mark: number, context: TurnContext): Promise<void> {
+  const ai = context.interpreter
+  if (!ai?.voice) return
+  const blocks = play.state.log.filter((block) => block.id >= mark)
+  const spoken = blocks.filter((block): block is Extract<LogBlock, { kind: 'speech' }> => block.kind === 'speech' && block.speakerId === personId)
+  if (spoken.length === 0) return
+  const outcome = blocks.flatMap((block) => {
+    if (block.kind === 'roll') return [`The player rolled ${block.result.spec.reason || block.result.skillName}: ${block.result.success ? 'it worked' : 'it did not work'}.`]
+    if (block.kind === 'narration' || block.kind === 'system') return [block.text]
+    return []
+  })
+  try {
+    const line = await ai.voice(play.state, { personId, playerLine, lines: spoken.map((block) => block.text), outcome }, context.signal)
+    const first = spoken[0].id
+    const rest = new Set(spoken.slice(1).map((block) => block.id))
+    play.update((draft) => {
+      const block = draft.log.find((entry) => entry.id === first)
+      if (block && block.kind === 'speech') block.text = line
+      draft.log = draft.log.filter((entry) => !rest.has(entry.id))
+    })
+  } catch {
+    // Keep the game's own words.
+  }
+}
+
 /** Plays one turn and returns the new state. Throws Cancelled or InterpretFailed with nothing changed. */
 const NEED_WARNINGS: Record<NeedId, string> = {
   food: 'You\'re getting hungry. Eat out, or cook something at home.',
@@ -99,8 +129,10 @@ export async function runTurn(state: GameState, input: TurnInput, context: TurnC
       intent = input.intent
       if (input.label) play.log({ kind: 'player', text: input.label })
     }
-    if (input.kind === 'text') play.log({ kind: 'intent', text: `${describeIntent(play.state, intent)}${guessed ? ' (best guess)' : ''}` })
+    if (input.kind === 'text') play.log({ kind: 'intent', text: `${describeIntent(play.state, intent)}${guessed ? ' (best guess)' : ''}${input.kind === 'text' && !context.interpreter ? ' · read by keywords' : ''}` })
+    const mark = play.state.nextLogId
     await resolveIntent(play, input.actorId, intent)
+    if (input.kind === 'text' && intent.kind === 'say' && !guessed && !context.forceFallback) await revoice(play, intent.to, input.text, mark, context)
     if (intent.kind === 'unclear') return play.state
   }
 
