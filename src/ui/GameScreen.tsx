@@ -159,7 +159,7 @@ function GameMenu(props: { game: GameState; onClose: () => void }) {
           <span><Icon name="clock" size={16} /> {formatClock(game.clock)}</span>
           <span><Icon name="ai" size={16} /> {ai === 'on' ? 'Claude reads what you type' : ai === 'paused' ? 'AI paused for now' : 'AI off: keywords only'}</span>
         </div>
-        <button className="ghost" onClick={() => { onClose(); quitToTitle() }}>Quit to title</button>
+        <button className="ghost" onClick={() => { onClose(); quitToTitle() }}>Back to main menu</button>
       </div>
     </div>
   )

@@ -36,3 +36,12 @@ test('places are drawn in 3D, and Settings can switch to the flat map', async ({
   await expect(stage).toHaveAttribute('data-view', 'flat')
   await expect(page.getByTestId('stage-3d')).toHaveCount(0)
 })
+
+test('Settings can take you back to the main menu, and Continue picks the game up again', async ({ page }) => {
+  await startDemo(page)
+  await page.getByRole('button', { name: 'Settings' }).first().click()
+  await page.getByRole('button', { name: 'Back to main menu' }).click()
+  await expect(page.getByRole('button', { name: 'New game' })).toBeVisible()
+  await page.getByRole('button', { name: /Continue/ }).click()
+  await expect(page.getByTestId('stage')).toHaveAttribute('data-location', 'loc_stopped_clock')
+})

@@ -303,9 +303,16 @@ export function AiExplainer() {
 }
 
 export function SettingsDrawer(props: { onClose: () => void }) {
-  const { settings, updateSettings, aiRequests, saveWhere } = useStore()
+  const { settings, updateSettings, aiRequests, saveWhere, game, busy, quitToTitle } = useStore()
   return (
     <Drawer title="Settings" onClose={props.onClose}>
+      {game && (
+        <div className="section stack">
+          <h3>Game</h3>
+          <div className="small muted">This game saves itself after every turn. From the main menu you can continue it, start a new game or load another save.</div>
+          <button className="primary" disabled={busy} onClick={quitToTitle}>Back to main menu</button>
+        </div>
+      )}
       <div className="section stack">
         <h3>AI</h3>
         <label className="row">
@@ -399,7 +406,7 @@ export function SavesDrawer(props: { onClose: () => void; inGame?: boolean }) {
           </div>
           <div className="row">
             <button onClick={() => void download()}>Export to a file</button>
-            <button disabled={busy} onClick={quitToTitle}>Quit to title</button>
+            <button disabled={busy} onClick={quitToTitle}>Back to main menu</button>
           </div>
         </div>
       )}

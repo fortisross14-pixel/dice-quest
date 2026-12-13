@@ -69,10 +69,10 @@ test('cross the city on the city map, and find the same spot after a reload', as
   await page.getByRole('button', { name: 'City map', exact: true }).click()
   const map = page.getByRole('dialog', { name: 'City map' })
   await expect(map.getByText('You are here', { exact: true }).first()).toBeVisible()
-  await expect(map.getByRole('button', { name: 'Go to Tallow Street' })).toContainText('10 min')
+  await expect(map.getByRole('button', { name: 'Go to Tallow Street', exact: true })).toContainText('10 min')
 
   await map.getByRole('button', { name: /Saltmarsh Flats/ }).click()
-  await map.getByRole('button', { name: 'Go to Gate Nine' }).click()
+  await map.getByRole('button', { name: 'Go to Gate Nine', exact: true }).click()
   const stage = page.getByTestId('stage')
   await expect(stage).toHaveAttribute('data-location', 'loc_gate_nine')
   await expect(page.getByTestId('story-log')).toContainText('Gate Nine · 30 min')
