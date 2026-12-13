@@ -7,7 +7,7 @@ import { standingNear } from '../engine/map'
 import { ATTITUDE_LABELS, DIFFICULTY_IDS, KNACK_IDS, KNACKS, SKILLS, SKILL_IDS, TALENT_IDS } from '../engine/rules'
 import { LOCATION_KINDS } from '../engine/tools'
 import { formatClock, knownPlaces, partyMembers, presentActors } from '../engine/state'
-import type { GameState } from '../engine/types'
+import type { Actor, GameState } from '../engine/types'
 import { shopHere } from '../play/world'
 import { activitiesHere } from '../play/activities'
 
@@ -94,8 +94,14 @@ export function buildDigest(state: GameState, actorId: string, style: StyleSetti
   lines.push(`Standing next to: ${[...near.actors.map((person) => person.name), ...near.objects.map((object) => object.name)].join(', ') || 'nobody and nothing in particular'}.`)
 
   lines.push('', 'PEOPLE HERE:')
-  const present = presentActors(state)
+  // A crowded room: the people nearest the player, the ones they know and the
+  // party's companions first; the rest as a count. Keeps every request small.
+  const me = state.actors[actorId]
+  const away = (person: Actor) => (person.pos && me.pos ? Math.max(Math.abs(person.pos.x - me.pos.x), Math.abs(person.pos.y - me.pos.y)) : 99)
+  const everyone = presentActors(state)
+  const present = [...everyone].sort((a, b) => Number(b.known !== false) - Number(a.known !== false) || away(a) - away(b)).slice(0, 8)
   if (present.length === 0) lines.push('- nobody else')
+  if (everyone.length > present.length) lines.push(`- (and ${everyone.length - present.length} others further off, not described)`)
   for (const person of present) {
     const known = person.known !== false
     const who = known ? `${person.name}, ${person.role}` : `${person.look} (the player does not know their name yet; it is ${person.name}; they appear to be a ${person.role})`

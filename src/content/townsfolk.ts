@@ -23,6 +23,10 @@ interface Job {
 }
 
 const JOBS: Record<string, Job> = {
+  shopkeeper: { role: 'shopkeeper', cls: 'working', standing: 'worker', wear: ['in a shop coat', 'with a pencil behind the ear'], ages: [25, 66], trained: ['perception', 'streetwise'] },
+  doorman: { role: 'doorman', cls: 'working', standing: 'worker', wear: ['in a black bomber jacket', 'with huge shoulders in a black jacket'], ages: [24, 50], trained: ['intimidation', 'brawl', 'perception'], schedule: 'night' },
+  stagehand: { role: 'stagehand at the theatre', cls: 'working', standing: 'worker', wear: ['in black clothes with gaffer tape on the belt'], ages: [20, 50], trained: ['mechanics'] },
+  organiser: { role: 'community organiser', cls: 'working', standing: 'popular', wear: ['with a clipboard and a lanyard'], ages: [24, 60], trained: ['persuasion', 'empathy'] },
   student: { role: 'student', cls: 'working', standing: 'worker', wear: ['in a hoodie with a backpack', 'with headphones round their neck', 'in a hoodie and paint-flecked jeans'], ages: [18, 24], trained: ['investigation'], schedule: 'any' },
   lecturer: { role: 'lecturer', cls: 'middle', standing: 'worker', wear: ['in a corduroy jacket and glasses', 'with reading glasses on a cord'], ages: [35, 64], trained: ['investigation', 'composure'] },
   librarian: { role: 'librarian', cls: 'middle', standing: 'worker', wear: ['in a cardigan and glasses'], ages: [30, 62], trained: ['investigation', 'perception'] },
@@ -54,16 +58,6 @@ const JOBS: Record<string, Job> = {
   pharmacist: { role: 'pharmacist', cls: 'middle', standing: 'worker', wear: ['in a white coat'], ages: [27, 62], trained: ['medicine'] },
   teacher: { role: 'schoolteacher', cls: 'middle', standing: 'worker', wear: ['with a satchel and reading glasses'], ages: [26, 60], trained: ['empathy', 'composure'] },
   receptionist: { role: 'motel receptionist', cls: 'poor', standing: 'poor', wear: ['in a crumpled shirt'], ages: [20, 60], trained: ['perception'], schedule: 'night' },
-}
-
-/** Who lives where: the jobs of each district's residents, one person each. */
-const DISTRICT_PEOPLE: Record<string, { hangouts: string[]; jobs: string[] }> = {
-  'The Narrows': { hangouts: ['loc_stair_market', 'loc_kiln_lane'], jobs: ['student', 'student', 'student', 'lecturer', 'librarian', 'bookseller', 'barman'] },
-  'Meridian Hill': { hangouts: ['loc_clocktower_square', 'loc_chancery_row'], jobs: ['clerk', 'accountant', 'officer', 'usher', 'sales'] },
-  'Glasshouse': { hangouts: ['loc_corvin_park', 'loc_halden_plaza'], jobs: ['banker', 'surgeon', 'lawyer', 'retiredRich', 'housekeeper'] },
-  'Lantern Row': { hangouts: ['loc_neon_mile', 'loc_paper_street'], jobs: ['cook', 'barista', 'furniture', 'waitress', 'dancer', 'cashier'] },
-  'Ropewalk': { hangouts: ['loc_tallow_street', 'loc_hawser_lane'], jobs: ['cashier', 'mechanic', 'docker', 'trainer', 'jobless', 'laundry', 'retired'] },
-  'Saltmarsh Flats': { hangouts: ['loc_brine_road', 'loc_gate_nine'], jobs: ['nurse', 'pharmacist', 'teacher', 'docker', 'retired', 'receptionist'] },
 }
 
 const FIRST: Record<Gender, string[]> = {
@@ -99,24 +93,52 @@ function ageWord(age: number): string {
   return age < 25 ? 'young' : age < 45 ? '' : age < 65 ? 'middle-aged' : 'old'
 }
 
-/** How many people live in the city, cast included. */
-export const TOWN_SIZE = 130
+/** How many people live in the city, cast included (more if the staff need it). */
+export const TOWN_SIZE = 135
 
-/** Everyday residents for every district, up to `total` people with the cast. Uses its own random stream. */
-export function townsfolk(seed: number, cast: PersonSpec[], total = TOWN_SIZE): PersonSpec[] {
+/** Who works in each kind of business: a job from the table above. */
+const STAFF: Record<string, string[]> = {
+  cafe: ['barista'], diner: ['cook', 'waitress'], grocer: ['shopkeeper'], supermarket: ['cashier'], store: ['sales'],
+  pharmacy: ['pharmacist'], clinic: ['nurse'], office: ['clerk', 'accountant', 'lawyer'], police: ['officer'],
+  gym: ['trainer'], bar: ['barman'], pub: ['barman'], club: ['doorman', 'dancer'], theatre: ['stagehand'], cinema: ['usher'],
+  library: ['librarian'], college: ['lecturer'], bookshop: ['bookseller'], hall: ['organiser'], laundromat: ['laundry'],
+  workshop: ['mechanic'], warehouse: ['docker'], furniture: ['furniture'], motel: ['receptionist'], tower: ['doorman'],
+}
+
+/** People with no workplace: who they are, by district. */
+const RESIDENTS: Record<string, string[]> = {
+  'The Narrows': ['student', 'student', 'student', 'retired'],
+  'Meridian Hill': ['retired', 'jobless'],
+  'Glasshouse': ['retiredRich', 'banker'],
+  'Lantern Row': ['jobless', 'student'],
+  'Ropewalk': ['jobless', 'retired', 'retired'],
+  'Saltmarsh Flats': ['retired', 'teacher'],
+}
+
+export interface Workplace {
+  id: string
+  type: string
+  district: string
+  street: string
+  /** The shifts to cover, each with its open days. */
+  shifts: { from: number; to: number; days: number[] }[]
+}
+
+/**
+ * The townsfolk of a built city: the staff every business needs for its hours,
+ * shift by shift, then residents without a workplace (students, the retired,
+ * the out of work) up to the town's size. Uses its own random stream.
+ */
+export function townsfolk(seed: number, cast: PersonSpec[], workplaces: Workplace[], streetsByDistrict: Record<string, string[]>, total = TOWN_SIZE): PersonSpec[] {
   const rng: RngState = { seed: (seed ^ 0x5eed) | 0 }
   const names = new Set(cast.map((person) => person.name.toLowerCase()))
   const keys = new Set(cast.map((person) => person.key))
   const out: PersonSpec[] = []
-  const want = Math.max(0, total - cast.length)
-  const slots = Object.entries(DISTRICT_PEOPLE).flatMap(([district, entry]) => entry.jobs.map((job, index) => ({ district, job, hangout: entry.hangouts[index % entry.hangouts.length] })))
-  // Round and round the districts' jobs until the city is full.
-  for (let index = 0; out.length < want && index < want * 2; index++) {
-    const slot = slots[index % slots.length]
-    const job = JOBS[slot.job]
+  const make = (jobId: string, district: string, hangout: string, work?: { id: string; shift: { from: number; to: number; days: number[] } }) => {
+    const job = JOBS[jobId] ?? JOBS.jobless
     const gender: Gender = nextFloat(rng) < 0.06 ? 'nonbinary' : nextFloat(rng) < 0.5 ? 'man' : 'woman'
     let name = ''
-    for (let attempt = 0; attempt < 20 && (!name || names.has(name.toLowerCase())); attempt++) name = `${pick(rng, FIRST[gender])} ${pick(rng, LAST)}`
+    for (let attempt = 0; attempt < 30 && (!name || names.has(name.toLowerCase())); attempt++) name = `${pick(rng, FIRST[gender])} ${pick(rng, LAST)}`
     names.add(name.toLowerCase())
     const [first, last] = name.split(' ')
     const age = job.ages[0] + Math.floor(nextFloat(rng) * (job.ages[1] - job.ages[0] + 1))
@@ -127,16 +149,35 @@ export function townsfolk(seed: number, cast: PersonSpec[], total = TOWN_SIZE): 
     let key = `folk_${first.toLowerCase()}`
     for (let n = 2; keys.has(key); n++) key = `folk_${first.toLowerCase()}_${n}`
     keys.add(key)
-    const traits = [pick(rng, TRAIT_POOL)]
     out.push({
       key, name, look, role: job.role, standing: job.standing,
       personality: pick(rng, PERSONALITY), wants: pick(rng, WANTS), secret: pick(rng, SECRETS),
-      home: slot.hangout, schedule: job.schedule ?? 'day', attitude: 0,
+      home: hangout, schedule: job.schedule ?? 'day', attitude: 0,
       intro: pick(rng, INTROS).replace('{first}', first).replace('{last}', last),
       tier: 'minor', strengths: [], trained: job.trained, weapon: 'fists', faction: 'none', offer: null, gossip: [],
-      gender, age, orientation, residence: `${RESIDENCE[job.cls]} in ${slot.district}`, social: pick(rng, SOCIAL), traits, hiring: null,
-      cls: job.cls,
+      gender, age, orientation, residence: `${RESIDENCE[job.cls]} in ${district}`, social: pick(rng, SOCIAL), traits: [pick(rng, TRAIT_POOL)], hiring: null,
+      cls: job.cls, folk: true,
+      ...(work ? { work: work.id, shift: work.shift } : {}),
     } as PersonSpec)
+  }
+  // Staff first: every business is covered whenever it is open.
+  const staffed = new Map<string, number>()
+  for (const place of workplaces) {
+    const jobs = STAFF[place.type] ?? ['clerk']
+    for (const shift of place.shifts) {
+      // Mixed staff where a place has several jobs: a cook, then a waitress.
+      const count = staffed.get(place.id) ?? 0
+      staffed.set(place.id, count + 1)
+      make(jobs[count % jobs.length], place.district, place.street, { id: place.id, shift })
+    }
+  }
+  // Then the people with time on their hands.
+  const districts = Object.keys(RESIDENTS)
+  for (let index = 0; cast.length + out.length < total && index < total * 2; index++) {
+    const district = districts[index % districts.length]
+    const jobs = RESIDENTS[district]
+    const streets = streetsByDistrict[district] ?? []
+    make(jobs[Math.floor(index / districts.length) % jobs.length], district, streets[index % Math.max(1, streets.length)] ?? 'loc_tallow_street')
   }
   return out
 }

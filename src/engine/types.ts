@@ -169,6 +169,8 @@ export interface Persona {
   /** Where they usually are, and when: their hangout in free time. */
   home: LocationId
   schedule: 'day' | 'night' | 'any'
+  /** One of the townsfolk (content/townsfolk.ts), not the story's cast: free time follows the city's rhythm. */
+  folk?: boolean
   /** Money and class, for where they live. */
   cls?: 'rich' | 'middle' | 'working' | 'poor'
   /** The building they live in. */

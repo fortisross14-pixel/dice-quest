@@ -63,6 +63,11 @@ export const PersonSpec = z.object({
   traits: z.array(z.enum(TRAITS)).catch([]).transform((list) => [...new Set(list)].slice(0, 3)),
   /** Who they are by money, for where they live: rich, middle, working or poor. Optional. */
   cls: z.enum(['rich', 'middle', 'working', 'poor']).optional().catch(undefined),
+  /** For townsfolk: where they work, and their shift. */
+  work: z.string().optional().catch(undefined),
+  shift: z.object({ days: z.array(z.number()), from: z.number(), to: z.number() }).optional().catch(undefined),
+  /** Part of the townsfolk, not the story's cast. */
+  folk: z.boolean().optional().catch(undefined),
   hiring: z.object({
     title: text(60),
     place: z.string(),
@@ -178,6 +183,8 @@ export function applyCast(state: GameState, cast: CastSpec, ids: Record<string, 
       },
       known: { job: false, residence: false, orientation: false, social: false, traits: [] },
       cls: person.cls ?? CLASS_BY_STANDING[person.standing],
+      ...(person.work ? { workId: person.work, shift: person.shift } : {}),
+      ...(person.folk ? { folk: true } : {}),
       rel,
       history: [],
       hearsay: [],

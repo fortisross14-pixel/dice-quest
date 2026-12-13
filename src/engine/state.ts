@@ -1,4 +1,4 @@
-import { buildCity, settleTown } from './city'
+import { buildCity, settleTown, streetsByDistrict, workplacesOf } from './city'
 import { decayNeeds } from './needs'
 import { townsfolk } from '../content/townsfolk'
 import { applyCast, castToNpcs, type CastSpec } from './cast'
@@ -135,6 +135,8 @@ export function createGame(options: {
   campaignId: string
   /** This game's town: its people, background and opening. */
   cast: CastSpec
+  /** The townsfolk who fill the city. Off only for small test scenes. */
+  crowd?: boolean
 }): GameState {
   const { sheet, world, cast } = options
   const start = cast.start in Object.fromEntries(world.locations.map((spec) => [spec.id, true])) ? cast.start : world.startLocationId
@@ -143,9 +145,8 @@ export function createGame(options: {
 
   const actors: Record<string, Actor> = { [player.id]: player }
   const spots: { id: string; spot?: number }[] = []
-  // The cast carries the story; the townsfolk fill the city to about fifty people.
-  const town = { ...cast, people: [...cast.people, ...townsfolk(options.seed, cast.people)] }
-  const { specs, ids } = castToNpcs(town)
+  // The cast carries the story; the townsfolk (added once the city is built) fill it.
+  const { specs, ids } = castToNpcs(cast)
   for (const spec of specs) {
     const id = spec.id ?? uniqueId('npc', spec.name, (candidate) => candidate in actors)
     actors[id] = buildNpc(spec, id)
@@ -191,7 +192,12 @@ export function createGame(options: {
   decayNeeds(state)
   if (sheet.temperament) state.actors[player.id].temperament = { ...sheet.temperament }
   buildCity(state)
-  applyCast(state, town, ids)
+  applyCast(state, cast, ids)
+  // The townsfolk: staff for every business, shift by shift, then residents.
+  const folk = options.crowd === false ? [] : townsfolk(options.seed, cast.people, workplacesOf(state), streetsByDistrict(state))
+  const folkNpcs = castToNpcs({ ...cast, people: folk })
+  for (const spec of folkNpcs.specs) state.actors[spec.id!] = buildNpc(spec, spec.id!)
+  applyCast(state, { ...cast, people: folk }, folkNpcs.ids)
   settleTown(state)
   seedStorylines(state)
   for (const { id, spot } of spots) {

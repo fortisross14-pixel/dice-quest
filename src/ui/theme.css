@@ -481,7 +481,7 @@ button.effect:hover:not(:disabled) { border-color: var(--accent); }
 .say { position: relative; flex-wrap: wrap; }
 .talking-to { position: absolute; left: 22px; top: 2px; z-index: 1; display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; font-size: 12px; border-radius: 999px; min-height: 0; background: #2a2412; border-color: rgba(255, 191, 71, .5); color: var(--accent); box-shadow: none; }
 .talking-to span { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.say:has(.talking-to) textarea { padding-top: 24px; }
+
 @media (max-width: 760px) { .talking-to { left: 14px; top: 0; } }
 
 /* Phones: one bar on top. The place name lives in it, and the scene header goes. */
@@ -537,3 +537,8 @@ button.effect:hover:not(:disabled) { border-color: var(--accent); }
 .skill-list div { align-items: center; gap: 8px; }
 .skill-progress { flex: 1; height: 4px; border-radius: 2px; background: #070b18; overflow: hidden; max-width: 70px; margin-left: auto; }
 .skill-progress i { display: block; height: 100%; background: var(--accent); }
+
+/* An open conversation, and the way out of it. */
+.conversation-bar { flex: 0 0 100%; display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; margin-bottom: 6px; border-radius: 12px; background: linear-gradient(180deg, #2a2412, #1f1a0c); border: 1px solid rgba(255, 191, 71, .5); color: var(--accent); font-size: 13.5px; }
+.conversation-bar b { color: var(--text); }
+.conversation-bar .leave { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; font-size: 13px; min-height: 0; }

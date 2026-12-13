@@ -1,6 +1,8 @@
 // Plays out an intent: picks the check, rolls it, applies the consequences
 // and writes the story lines. Nothing here calls the AI.
 
+import { buildingType } from '../engine/city'
+import { isOpen, opensAt } from '../engine/crowd'
 import { doActivity } from './activities'
 import { ACTION_LINES, ATTACK_AFTERMATH, GREETINGS, NOTHING_TO_SEE, TONE_RESULTS, UNKNOWN_ANSWER, type Outcome } from '../content/lines'
 import { NPC_LINES } from '../content/people'
@@ -149,6 +151,11 @@ export function arrive(play: Play, first: boolean, peopleOnly = false): void {
 }
 
 export function travel(play: Play, locationId: string): boolean {
+  const closed = closedTo(play.state, locationId)
+  if (closed) {
+    play.system(closed)
+    return false
+  }
   const firstVisit = !play.state.locations[locationId]?.visited
   const outcome = play.tool('travel', { location: locationId })
   if (!outcome.ok) {
@@ -158,6 +165,23 @@ export function travel(play: Play, locationId: string): boolean {
   arrive(play, firstVisit)
   maybePoliceStop(play)
   return true
+}
+
+/**
+ * Why a place will not let you in now, if it will not: a business outside its
+ * hours. Homes, streets and anywhere you have a reason to be (your shift, a job
+ * you took, something happening there) are never shut to you.
+ */
+export function closedTo(state: GameState, locationId: string): string | null {
+  const place = state.locations[locationId]
+  const type = place?.building?.type
+  if (!place || !type || (buildingType(type)?.homes ?? 0) > 0 || type === 'empty' || place.id === 'loc_home') return null
+  if (isOpen(type, state.clock.day, state.clock.minute)) return null
+  if (Object.values(state.jobs ?? {}).some((job) => job.placeId === locationId)) return null
+  if (Object.values(state.offers).some((offer) => offer.status === 'accepted' && offer.placeId === locationId)) return null
+  if (Object.values(state.storylines ?? {}).some((story) => story.status === 'active' && story.placeId === locationId)) return null
+  if (place.id === 'loc_stopped_clock' || place.id === 'loc_ropewalk_alley') return null
+  return `${place.name} is closed. It opens at ${opensAt(type)}.`
 }
 
 /** During a police stop only a few things make sense. Returns true if the intent was handled here. */

@@ -136,3 +136,34 @@ describe('tone', () => {
     expect(interpretByKeywords(state, `you're so kind, ${someone.look ?? someone.name}`)).toMatchObject({ kind: 'say', tone: 'compliment' })
   })
 })
+
+describe('the city by the hour', () => {
+  it('every business has someone at work whenever it is open', async () => {
+    const { isOpen } = await import('../src/engine/crowd')
+    const { updateSchedules } = await import('../src/engine/people')
+    const state = townGame(6)
+    for (const [day, hour] of [[1, 10], [1, 19], [2, 15], [3, 22], [4, 9]] as const) {
+      state.clock = { day, minute: hour * 60 }
+      updateSchedules(state)
+      for (const place of Object.values(state.locations)) {
+        if (!place.building || !isOpen(place.building.type, day, hour * 60)) continue
+        const staff = Object.values(state.actors).filter((actor) => actor.locationId === place.id && actor.persona?.workId === place.id)
+        expect(staff.length, `${place.name} (${place.building.type}) at day ${day} ${hour}:00`).toBeGreaterThan(0)
+      }
+    }
+  })
+
+  it('the pub is shut in the morning and busy on a Saturday night; streets are not crowds', async () => {
+    const { updateSchedules } = await import('../src/engine/people')
+    const state = townGame(6)
+    const pub = Object.values(state.locations).find((place) => place.building?.type === 'pub')!
+    const at = (id: string) => Object.values(state.actors).filter((actor) => actor.locationId === id).length
+    state.clock = { day: 3, minute: 10 * 60 } // Sunday morning
+    updateSchedules(state)
+    expect(at(pub.id)).toBe(0)
+    state.clock = { day: 2, minute: 21 * 60 + 30 } // Saturday night
+    updateSchedules(state)
+    expect(at(pub.id)).toBeGreaterThanOrEqual(5)
+    for (const street of Object.values(state.locations).filter((place) => place.grid)) expect(at(street.id), street.name).toBeLessThanOrEqual(9)
+  })
+})

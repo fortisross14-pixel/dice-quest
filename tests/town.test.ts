@@ -79,6 +79,8 @@ describe('reading who the player means', () => {
     const people = Object.values(state.actors).filter((actor) => actor.kind === 'npc')
     const man = people.find((actor) => /\bman\b/.test(actor.look ?? ''))!
     const woman = people.find((actor) => /\bwoman\b/.test(actor.look ?? ''))!
+    // Just these two here: everyone else is elsewhere.
+    for (const actor of people) if (actor !== man && actor !== woman && actor.locationId === state.currentLocationId) actor.locationId = null
     for (const [actor, pos] of [[man, { x: 10, y: 8 }], [woman, { x: 15, y: 9 }]] as const) {
       actor.locationId = state.currentLocationId
       actor.pos = pos

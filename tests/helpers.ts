@@ -26,7 +26,8 @@ export function classicCast(): CastSpec {
 }
 
 export function newGame(premade = 0, seed = 12345): GameState {
-  const state = createGame({ sheet: PREMADES[premade].sheet, world: WORLD, seed, campaignId: 'test', cast: classicCast() })
+  // The hand-made bar scene of the older tests: no townsfolk crowding it.
+  const state = createGame({ sheet: PREMADES[premade].sheet, world: WORLD, seed, campaignId: 'test', cast: classicCast(), crowd: false })
   for (const actor of Object.values(state.actors)) {
     actor.known = true
     if (actor.locationId === state.currentLocationId) actor.met = true

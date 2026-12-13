@@ -453,9 +453,13 @@ function ActionBar(props: { game: GameState; locked: boolean; text: string; setT
       )}
       <div className="say">
         {talkingTo && (
-          <button className="talking-to" onClick={endTalk} title="Stop talking to them" aria-label={`Talking to ${talkingTo.label}. Stop`}>
-            <Icon name="chat" size={15} /><span>{talkingTo.label}</span><Icon name="close" size={14} />
-          </button>
+          <div className="conversation-bar" role="status">
+            <Icon name="chat" size={16} />
+            <span className="grow">Talking to <b>{talkingTo.label}</b></span>
+            <button className="leave" onClick={endTalk} title="Leave the conversation (Esc)" aria-label={`Leave the conversation with ${talkingTo.label}`}>
+              <Icon name="close" size={14} /> Leave
+            </button>
+          </div>
         )}
         <textarea
           ref={inputRef}
@@ -546,6 +550,11 @@ export function GameScreen() {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null
       if (event.ctrlKey || event.metaKey || event.altKey) return
+      // Esc leaves a conversation, even from the input; screens close themselves first.
+      if (event.key === 'Escape' && !useStore.getState().modal && !useStore.getState().todoOpen) {
+        setTalkingTo(null)
+        return
+      }
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) return
       if (event.key === '/') {
         event.preventDefault()

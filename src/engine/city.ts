@@ -5,6 +5,8 @@
 
 import { BUILDING_TYPES, DISTRICT_MIX, FIXED_BUILDINGS, NAME_FIRSTS, NAME_SURNAMES, NAME_THINGS, STREETS, type BuildingType } from '../content/city'
 import { weekdayIndex } from './calendar'
+import { freeTimePlan, isOpenOnDay, shiftsFor, staffPerShift } from './crowd'
+import type { Workplace } from '../content/townsfolk'
 import { parseMap } from './map'
 import { nextFloat } from './rng'
 import { buildLocation, uniqueId } from './state'
@@ -142,6 +144,31 @@ export function buildCity(state: GameState): void {
   }
 }
 
+/** Every business with the shifts that keep it staffed, for the townsfolk generator. */
+export function workplacesOf(state: GameState): Workplace[] {
+  const out: Workplace[] = []
+  for (const location of Object.values(state.locations)) {
+    const type = location.building?.type
+    if (!type || location.id === 'loc_home') continue
+    const shifts = shiftsFor(type)
+    if (!shifts.length || (buildingType(type)?.homes ?? 0) > 0 && type !== 'motel' && type !== 'tower') continue
+    if (type === 'empty' || type === 'flats' || type === 'house' || type === 'mansion') continue
+    const days = [0, 1, 2, 3, 4, 5, 6].filter((day) => isOpenOnDay(type, day))
+    // One entry per person: a workplace with the one shift they cover.
+    for (const shift of shifts) {
+      for (let n = 0; n < staffPerShift(type); n++) out.push({ id: location.id, type, district: location.district, street: location.building!.street, shifts: [{ ...shift, days }] })
+    }
+  }
+  return out
+}
+
+/** Street ids by district. */
+export function streetsByDistrict(state: GameState): Record<string, string[]> {
+  const out: Record<string, string[]> = {}
+  for (const location of Object.values(state.locations)) if (location.grid) (out[location.district] ??= []).push(location.id)
+  return out
+}
+
 /** The street a place is on (itself, for a street). */
 export function streetOf(state: GameState, locationId: string): Location | undefined {
   const location = state.locations[locationId]
@@ -235,11 +262,13 @@ export function settleTown(state: GameState): void {
   const people = Object.values(state.actors).filter((actor) => actor.kind === 'npc' && actor.persona)
   for (const actor of people) {
     const persona = actor.persona!
-    const work = workplaceFor(state, actor, state.currentLocationId, workers)
+    // Townsfolk come with their workplace and shift; the cast's follow from their jobs.
+    const preset = persona.workId && persona.shift ? persona.workId : null
+    const work = preset ?? workplaceFor(state, actor, state.currentLocationId, workers)
     persona.workId = work
     if (work) {
       workers.set(work, (workers.get(work) ?? 0) + 1)
-      persona.shift = shiftFor(state, actor, work)
+      if (!preset) persona.shift = shiftFor(state, actor, work)
       // A steady job they offer is at their own workplace.
       if (persona.hiring && state.locations[persona.hiring.placeId]?.grid) persona.hiring.placeId = work
     }
@@ -270,6 +299,18 @@ export function atWork(actor: Actor, day: number, minute: number): boolean {
   return !!persona?.workId && !!persona.shift && inShift(persona.shift, day, minute)
 }
 
+/** Has this person free time now: not working, not asleep, not out of action? */
+function isFree(state: GameState, id: string): boolean {
+  const actor = state.actors[id]
+  const persona = actor.persona
+  if (!persona || actor.conditions.includes('downed') || state.flags[`gone_${id}`] || state.party.memberIds.includes(id)) return false
+  const { day, minute } = state.clock
+  if (atWork(actor, day, minute)) return false
+  const hour = minute / 60
+  const lateRiser = persona.schedule === 'night' || (persona.shift && persona.shift.from >= 18)
+  return !(lateRiser ? hour >= 5 && hour < 12 : hour >= 1 && hour < 7)
+}
+
 /**
  * Where someone is at this hour: at work in their shift, asleep at home at night
  * (late risers in the morning), and otherwise where they like to be, or home.
@@ -283,6 +324,11 @@ export function whereNow(state: GameState, actor: Actor): string | null {
   const lateRiser = persona.schedule === 'night' || (persona.shift && persona.shift.from >= 18)
   const asleep = lateRiser ? hour >= 5 && hour < 12 : hour >= 1 && hour < 7
   if (asleep) return persona.homeId ?? null
+  if (persona.folk) {
+    // The city's rhythm: open places fill as they should at this hour.
+    const plan = freeTimePlan(state, (id) => isFree(state, id))
+    return plan.get(actor.id) ?? persona.homeId ?? null
+  }
   const out = persona.schedule === 'any' || (persona.schedule === 'night' ? isNightTime(minute) : !isNightTime(minute))
   if (out) return persona.home
   return persona.homeId ?? null
