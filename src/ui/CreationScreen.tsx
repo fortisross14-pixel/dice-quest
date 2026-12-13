@@ -1,4 +1,4 @@
-import { temperamentFor, type ReadingTaste, type SocialNeed } from '../engine/needs'
+import { TASTE_TOPICS, TASTE_WORDS, fullTemperament, type Hours, type Pace, type ReadingTaste, type SocialNeed, type Taste, type TasteTopic } from '../engine/needs'
 import { useState } from 'react'
 import { PREMADES } from '../content/world'
 import { blankSheet, sheetLimits, validateSheet, type CharacterSheet } from '../engine/character'
@@ -109,10 +109,10 @@ function SheetEditor(props: { sheet: CharacterSheet; onChange: (sheet: Character
           onBlur={() => set({ gear: sheet.gear.map((entry) => entry.trim()).filter(Boolean) })}
         />
       </label>
-      <div className="row wrap temperament">
+      <div className="temperament">
         <label className="field grow">
           <span>Company</span>
-          <select value={(sheet.temperament ?? temperamentFor(sheet)).social} onChange={(event) => set({ temperament: { ...(sheet.temperament ?? temperamentFor(sheet)), social: event.target.value as SocialNeed } })}>
+          <select value={fullTemperament(sheet).social} onChange={(event) => set({ temperament: { ...fullTemperament(sheet), social: event.target.value as SocialNeed } })}>
             <option value="loner">A loner: rarely misses company</option>
             <option value="balanced">Balanced</option>
             <option value="social">A social butterfly: needs people often</option>
@@ -120,12 +120,36 @@ function SheetEditor(props: { sheet: CharacterSheet; onChange: (sheet: Character
         </label>
         <label className="field grow">
           <span>Books</span>
-          <select value={(sheet.temperament ?? temperamentFor(sheet)).reading} onChange={(event) => set({ temperament: { ...(sheet.temperament ?? temperamentFor(sheet)), reading: event.target.value as ReadingTaste } })}>
+          <select value={fullTemperament(sheet).reading} onChange={(event) => set({ temperament: { ...fullTemperament(sheet), reading: event.target.value as ReadingTaste } })}>
             <option value="loves">Loves reading: it's fun</option>
             <option value="neutral">Can take or leave a book</option>
             <option value="dislikes">Finds reading a chore</option>
           </select>
         </label>
+        <label className="field grow">
+          <span>Energy</span>
+          <select value={fullTemperament(sheet).pace} onChange={(event) => set({ temperament: { ...fullTemperament(sheet), pace: event.target.value as Pace } })}>
+            <option value="active">Active: exercise is fun, the sofa is boring</option>
+            <option value="balanced">Neither active nor lazy</option>
+            <option value="lazy">Lazy: loves the sofa, hates the gym</option>
+          </select>
+        </label>
+        <label className="field grow">
+          <span>Hours</span>
+          <select value={fullTemperament(sheet).hours} onChange={(event) => set({ temperament: { ...fullTemperament(sheet), hours: event.target.value as Hours } })}>
+            <option value="owl">A night owl: tires late, slow mornings</option>
+            <option value="either">Normal hours</option>
+            <option value="lark">An early bird: bright mornings, fades at night</option>
+          </select>
+        </label>
+        {(Object.keys(TASTE_TOPICS) as TasteTopic[]).map((topic) => (
+          <label className="field grow" key={topic}>
+            <span>{TASTE_TOPICS[topic]}</span>
+            <select value={fullTemperament(sheet)[topic]} onChange={(event) => set({ temperament: { ...fullTemperament(sheet), [topic]: event.target.value as Taste } })}>
+              {(['loves', 'neutral', 'dislikes'] as Taste[]).map((taste) => <option key={taste} value={taste}>{TASTE_WORDS[topic][taste]}</option>)}
+            </select>
+          </label>
+        ))}
       </div>
       <label className="field">
         <span>About them</span>

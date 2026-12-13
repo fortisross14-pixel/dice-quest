@@ -1,4 +1,4 @@
-import { LOW_NEED, NEED_IDS, NEED_LOW, NEED_NAMES, READING_NAMES, SOCIAL_NAMES, skillProgress } from '../engine/needs'
+import { LOW_NEED, NEED_IDS, NEED_LOW, NEED_NAMES, describeTemperament, skillProgress } from '../engine/needs'
 import { useEffect, useRef, useState } from 'react'
 import {
   ATTRIBUTES, ATTRIBUTE_NAMES, KNACKS, SKILLS, SKILL_IDS, TALENTS, TALENT_IDS, proficiencyBonus,
@@ -105,9 +105,9 @@ export function SheetDrawer(props: { game: GameState; onClose: () => void }) {
               </div>
             ))}
           </div>
-          {member.temperament && (
+          {!companion && (
             <div className="small muted" style={{ marginTop: 8 }}>
-              {SOCIAL_NAMES[member.temperament.social]}: {member.temperament.social === 'loner' ? 'company is rarely missed' : member.temperament.social === 'social' ? 'needs to talk to people often' : 'needs company now and then'}. {READING_NAMES[member.temperament.reading]}.
+              {describeTemperament(member).join(' ')}
             </div>
           )}
         </div>

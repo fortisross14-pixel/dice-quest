@@ -71,7 +71,7 @@ export function closeCommitment(play: Play, refId: string, status: Commitment['s
 // --- Conversation ------------------------------------------------------------------
 
 /** What happens after someone has answered: what you learn, what they tell you, what they offer. */
-export function afterTalk(play: Play, personId: string, options: { topic?: Topic; about?: string; hostile: boolean }): void {
+export function afterTalk(play: Play, personId: string, options: { topic?: Topic; about?: string; hostile: boolean; rebuffed?: boolean }): void {
   const person = play.state.actors[personId]
   if (!person.persona) return
   const persona = person.persona
@@ -80,10 +80,12 @@ export function afterTalk(play: Play, personId: string, options: { topic?: Topic
   if (persona.talks === 0) history(play, personId, `First met at ${here}.`)
   if (!options.hostile) {
     play.update((draft) => {
-      changeNeeds(draft.actors[draft.playerId], { social: relOf(person).personal >= 55 ? 12 : 8 })
+      changeNeeds(draft.actors[draft.playerId], { social: options.rebuffed ? 3 : relOf(person).personal >= 55 ? 12 : 8 })
     })
   }
-  if (!options.hostile && persona.talks < 6) relShift(play, personId, 'personal', 3, true)
+  // Turned down: a little awkwardness, and no warm chat after it.
+  if (options.rebuffed && !options.hostile) relShift(play, personId, 'personal', -2)
+  else if (!options.hostile && persona.talks < 6) relShift(play, personId, 'personal', 3, true)
 
   if (options.topic === 'name' && person.known === false) {
     play.speech(DisplayName(person), persona.intro)
@@ -115,7 +117,7 @@ export function afterTalk(play: Play, personId: string, options: { topic?: Topic
   // People do not tell a stranger their life story. Asking a name gets a name;
   // news and gossip come when asked for, or now and then from someone who
   // already knows and likes you; work comes up once you are acquainted.
-  if (!options.hostile && person.attitude >= -1) {
+  if (!options.hostile && !options.rebuffed && person.attitude >= -1) {
     let told = false
     if (options.topic === 'news') told = tellNews(play, personId, true)
     else if (options.about) told = gossip(play, personId, options.about)

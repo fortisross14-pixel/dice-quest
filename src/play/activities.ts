@@ -5,7 +5,7 @@
 import { ACTIVITIES, type Activity } from '../content/activities'
 import { atWork, playerHomes } from '../engine/city'
 import { absolute } from '../engine/calendar'
-import { addSkillPoints, changeNeeds, readingFun } from '../engine/needs'
+import { addSkillPoints, changeNeeds, readingFun, tasteEffect } from '../engine/needs'
 import { SKILLS } from '../engine/rules'
 import { advanceClock, presentActors } from '../engine/state'
 import type { GameState, SkillId } from '../engine/types'
@@ -94,6 +94,11 @@ export async function doActivity(play: Play, id: string, skill?: SkillId): Promi
     advanceClock(draft, activity.minutes)
     const needs = { ...activity.needs }
     if (activity.reading) needs.fun = (needs.fun ?? 0) + readingFun(player, activity.reading)
+    if (activity.kinds) {
+      const taste = tasteEffect(player, activity.kinds, activity.minutes)
+      needs.fun = (needs.fun ?? 0) + taste.fun
+      needs.energy = (needs.energy ?? 0) + taste.energy
+    }
     changeNeeds(player, needs)
     if (chosen && activity.points) step = addSkillPoints(player, chosen, activity.points)
   })

@@ -280,10 +280,13 @@ async function talk(play: Play, actorId: string, intent: SayIntent): Promise<voi
   const topic = intent.topic ?? (intent.asksName ? 'name' : undefined)
 
   if (intent.request || intent.tone === 'flirt') {
+    const mark = play.state.nextLogId
     await handleRequest(play, actorId, person, {
       kind: intent.request ?? 'flirt', amount: intent.amount, detail: intent.detail, tone: intent.tone, reply: intent.reply, replyFail: intent.replyFail,
     })
-    afterTalk(play, person.id, { topic, about: intent.about, hostile: intent.tone === 'threaten' })
+    // A no is a no: it stings a little, and they don't change the subject to chat.
+    const rebuffed = play.state.log.some((block) => block.id >= mark && block.kind === 'roll' && !block.result.success)
+    afterTalk(play, person.id, { topic, about: intent.about, hostile: intent.tone === 'threaten', rebuffed })
     return
   }
   if (intent.tone === 'compliment' || intent.tone === 'insult') {
@@ -322,7 +325,7 @@ async function talk(play: Play, actorId: string, intent: SayIntent): Promise<voi
       play.tool('set_attitude', { actor: person.id, change: 'worse', reason: 'It went badly' })
     }
   }
-  if (!enemy) afterTalk(play, person.id, { topic, about: intent.about, hostile: intent.tone === 'threaten' })
+  if (!enemy) afterTalk(play, person.id, { topic, about: intent.about, hostile: intent.tone === 'threaten', rebuffed: !result.success })
 }
 
 // --- Actions ---------------------------------------------------------------------

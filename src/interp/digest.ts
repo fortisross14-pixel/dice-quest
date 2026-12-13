@@ -4,6 +4,7 @@
 import { DISTRICTS, SETTING_DIGEST } from '../content/setting'
 import { TONES, VERBS } from '../engine/intent'
 import { standingNear } from '../engine/map'
+import { describeTemperament } from '../engine/needs'
 import { ATTITUDE_LABELS, DIFFICULTY_IDS, KNACK_IDS, KNACKS, SKILLS, SKILL_IDS, TALENT_IDS } from '../engine/rules'
 import { LOCATION_KINDS } from '../engine/tools'
 import { formatClock, knownPlaces, partyMembers, presentActors } from '../engine/state'
@@ -88,6 +89,7 @@ export function buildDigest(state: GameState, actorId: string, style: StyleSetti
     const companion = member.id !== state.playerId && member.persona ? ` Companion (${member.persona.standing}): ${member.persona.personality} Approval ${member.persona.approval ?? 50}/100. They can be spoken to with "say".` : ''
     lines.push(`- [${member.id}] ${member.name}${member.id === actorId ? ' (acting)' : ''}, ${member.role}. Health ${member.hp}/${member.maxHp}. Trained: ${trained}.${knack}${companion}`)
   }
+  lines.push(`Player's temperament: ${describeTemperament(state.actors[state.playerId]).join(' ')}`)
   if (state.hook) lines.push(`Personal hook: ${state.hook}`)
   if (state.town) lines.push(`New in town: ${state.town.reason} Lately: ${state.town.background}`)
   const items = state.party.inventory.map((item) => item.name)
@@ -241,7 +243,9 @@ export function buildVoicePrompt(state: GameState, request: VoiceRequest, style:
     ...request.outcome.map((line) => `- ${line}`),
     '',
     'Rules:',
-    '- Answer what the player actually said, all of it: a greeting, a compliment, a question, an offer. A real person would react to each part, briefly.',
+    '- Answer what the player actually said, all of it: a greeting, a compliment, a question, an offer. A real person would react to each part, briefly, and specifically: pick up their actual words.',
+    '- If the player\'s attempt did not work (a flirt, a request, a lie), the answer turns down THAT attempt, in a way that fits it and this person: a flirt gets a brush-off that answers the flirt itself, a request gets a no and maybe why. Do not change the subject to other news. They may end by steering back, such as asking what the player actually wants.',
+    '- Only mention other things (news, gossip, a job) if the game\'s lines above include them.',
     '- Keep the game\'s decision: if it says no, they say no; if it says yes, they say yes; if they introduce themselves, keep the name. Add no new offers, promises, places, names or facts that the game did not give.',
     '- Sound like this person: their personality, mood towards the player and how well they know them. Strangers are polite or guarded, not chatty.',
     '- 1 to 3 short sentences of speech in double quotes. You may add one very short action outside the quotes. No names of people the player has not been told. No markdown.',

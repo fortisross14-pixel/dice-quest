@@ -2,7 +2,7 @@
 // factions' plans, experience and levels, shops, and the day-by-day journal.
 
 import { foodOf } from '../content/activities'
-import { changeNeeds } from '../engine/needs'
+import { changeNeeds, tasteEffect } from '../engine/needs'
 import { FACTIONS, FACTION_PLAN_LENGTH } from '../content/factions'
 import { SHOPS, TYPE_SHOPS, UNDER_THE_COUNTER, type Shop, type ShopItem } from '../content/shops'
 import { placeActor, arriveParty } from '../engine/map'
@@ -268,7 +268,9 @@ export function buy(play: Play, itemName: string | undefined): void {
         const member = draft.actors[id]
         member.hp = Math.min(member.maxHp, member.hp + (item.heal ?? 0))
       }
-      changeNeeds(draft.actors[draft.playerId], eaten)
+      const player = draft.actors[draft.playerId]
+      const meal = (eaten.food ?? 0) >= 20 ? tasteEffect(player, ['food'], 30).fun : 0
+      changeNeeds(player, { ...eaten, fun: (eaten.fun ?? 0) + meal })
     })
     play.narrate(`You have the ${item.name.toLowerCase()}. ${item.description}`)
     return

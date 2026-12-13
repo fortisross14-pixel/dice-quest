@@ -5,6 +5,7 @@
 // Where: a kind of building (content/city.ts), a named place, or home. Some
 // need someone at work there to teach you (a trainer, a lecturer).
 
+import type { Pastime } from '../engine/needs'
 import type { Needs } from '../engine/needs'
 import type { SkillId } from '../engine/types'
 
@@ -21,6 +22,8 @@ export interface Activity {
   needs?: Partial<Needs>
   /** Fun from reading: a pleasure or a chore by temperament (this much either way). */
   reading?: number
+  /** What kind of pastime it is, for the player's tastes (see engine/needs.ts). */
+  kinds?: Pastime[]
   /** Skills it teaches; with several, you choose one. */
   skills?: SkillId[]
   points?: number
@@ -92,3 +95,13 @@ export function foodOf(item: { name: string; heal?: number }): Partial<Needs> {
   if (item.heal) return { food: 15 + item.heal * 10 }
   return {}
 }
+
+/** Which activities are which kind of pastime. */
+const KINDS: Record<string, Pastime[]> = {
+  nap: ['lounge'], tv: ['lounge'], cook: ['food'],
+  film: ['culture'], acting: ['culture'], magic: ['culture'],
+  drink: ['nightlife'], dance: ['nightlife', 'exercise'], vip: ['nightlife'], regulars: ['nightlife'], rounds: ['nightlife'], card_tricks: ['nightlife'],
+  park_walk: ['outdoors'], meditate: ['outdoors'], rooftops: ['outdoors', 'exercise'],
+  workout: ['exercise'], trainer: ['exercise'], spar: ['exercise'], boxing_class: ['exercise'], parkour: ['exercise'], yoga: ['exercise'],
+}
+for (const activity of ACTIVITIES) if (KINDS[activity.id]) activity.kinds = KINDS[activity.id]

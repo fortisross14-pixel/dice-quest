@@ -447,3 +447,14 @@ body { font: 15px/1.5 var(--sans); }
 .choices button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
 .say textarea { border-radius: 12px; background: #0f1117; font-size: 14.5px; }
 .say button.primary { border-radius: 12px; }
+
+/* Personality choices on the creation screen: a tidy grid of labelled pickers. */
+.temperament {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px 14px;
+}
+.temperament .field select { width: 100%; min-width: 0; }
+@media (max-width: 560px) {
+  .temperament { grid-template-columns: 1fr; }
+}
