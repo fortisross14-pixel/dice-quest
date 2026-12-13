@@ -121,6 +121,8 @@ export function afterTalk(play: Play, personId: string, options: { topic?: Topic
     let told = false
     if (options.topic === 'news') told = tellNews(play, personId, true)
     else if (options.about) told = gossip(play, personId, options.about)
+    // "How are you?": someone with big news of their own shares it.
+    else if (options.topic === 'self') told = tellNews(play, personId, false)
     else if (options.topic !== 'name' && persona.talks >= 2) {
       const warm = relOf(person).personal >= 50
       const chatty = persona.profile?.social === 'open' || persona.profile?.traits.includes('gossip')

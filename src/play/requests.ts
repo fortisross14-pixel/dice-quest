@@ -9,6 +9,7 @@ import type { Actor, Relations } from '../engine/types'
 import type { Play } from './play'
 import { recruit, spec } from './resolve'
 import { askOut, flirt, kiss } from './romance'
+import { askPlan } from './plans'
 import { history, offerOf, relShift } from './social'
 import { askInvite, canvass, donate, invest, investigate, joinCampaign, mediate, tellNews } from './storylines'
 import { takeJob } from './work'
@@ -105,18 +106,12 @@ export async function handleRequest(play: Play, actorId: string, person: Actor, 
     }
     case 'join':
       return recruit(play, actorId, person.id)
-    case 'hangout': {
-      const result = await roll(askScore(person, { personal: 1 }), 5, `Ask ${name} to spend some time with you`)
-      if (!result.success) return play.speech(name, request.replyFail || '"Not today."')
-      play.speech(name, request.reply || '"Go on, then."')
-      play.tool('advance_time', { minutes: 120 })
-      play.narrate(`You spend a couple of hours with ${name}${request.detail ? `: ${request.detail}` : ''}. Time goes quickly.`)
-      relShift(play, person.id, 'personal', 8)
-      history(play, person.id, `Spent time together${request.detail ? `: ${request.detail}` : ''}.`)
-      return
-    }
+    case 'hangout':
+      return askPlan(play, actorId, person, { detail: request.detail, romantic: false, tone: request.tone, replyFail: request.replyFail })
     case 'date':
-      return askOut(play, actorId, person)
+      // A date arranged before plans existed still happens the old way.
+      if (play.state.agenda.some((entry) => entry.kind === 'date' && entry.refId === person.id && entry.status === 'planned')) return askOut(play, actorId, person)
+      return askPlan(play, actorId, person, { detail: request.detail, romantic: true, tone: request.tone, replyFail: request.replyFail })
     case 'flirt':
       return flirt(play, actorId, person, request.reply, request.replyFail)
     case 'kiss':

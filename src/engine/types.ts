@@ -253,7 +253,7 @@ export interface Commitment {
   slot: 'morning' | 'afternoon' | 'evening' | 'night'
   title: string
   placeId?: LocationId
-  kind: 'gig' | 'shift' | 'event' | 'date' | 'note'
+  kind: 'gig' | 'shift' | 'event' | 'date' | 'plan' | 'note'
   refId?: string
   status: 'planned' | 'done' | 'missed' | 'cancelled'
 }
@@ -424,6 +424,29 @@ export interface Choice {
   intent: import('./intent').Intent
 }
 
+/** Something arranged with one person, at a set place and time (play/plans.ts). */
+export interface Plan {
+  id: string
+  personId: ActorId
+  kind: import('../content/plans').PlanKind
+  /** A date, not just time together. */
+  romantic: boolean
+  day: number
+  slot: 'morning' | 'afternoon' | 'evening' | 'night'
+  /** The time to meet, in minutes after midnight. They turn up an hour before. */
+  minute?: number
+  placeId: LocationId
+  /** planned, then met (they are with you), then done; or missed. */
+  status: 'planned' | 'met' | 'done' | 'missed' | 'cancelled'
+}
+
+export interface Proposal {
+  personId: ActorId
+  kind: import('../content/plans').PlanKind
+  romantic: boolean
+  options: { day: number; slot: 'morning' | 'afternoon' | 'evening' | 'night'; placeId: LocationId }[]
+}
+
 export interface GameState {
   version: number
   campaignId: string
@@ -461,6 +484,10 @@ export interface GameState {
   owned?: Record<LocationId, { price: number; letOut: boolean; nextIncome: number }>
   /** A fight with stakes in progress. */
   bout?: Bout | null
+  /** Things arranged with people: a workout, a dinner, a film. */
+  plans?: Record<string, Plan>
+  /** Times and places someone has just offered for a plan, waiting for the player to pick one. */
+  proposal?: Proposal | null
 }
 
 /** Something happening in town: a wedding, an election, a crime, a deal. */

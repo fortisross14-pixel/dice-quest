@@ -40,7 +40,7 @@ const REQUEST_PATTERNS: [RequestKind, RegExp][] = [
   ['kiss', /\bkiss\b/],
   ['mediate', /\b(make peace|calm down|let it go|reconcile|patch (it|things) up|bury the hatchet|not worth it|settle (it|things|this))\b/],
   ['donate', /\b(donate|chip in|help (you )?with the (rent|bills|operation)|take this money|here'?s some money)\b/],
-  ['date', /\b(ask (\w+ )?out|go out with me|on a date|dinner with me|a date)\b/],
+  ['date', /\b(ask (\w+ )?out|go out with me|on a date|a date)\b/],
   ['flirt', /\b(flirt|wink at|you look (good|beautiful|great|nice|lovely))\b/],
   ['invest', /\b(invest|put (money|\$?\d+) (in|into)|buy (a )?share|partner with you)\b/],
   ['campaign', /\b(join (the|your) campaign|help (your|the) campaign|campaign for (you|him|her|them))\b/],
@@ -49,7 +49,7 @@ const REQUEST_PATTERNS: [RequestKind, RegExp][] = [
   ['info', /\b(what did you see|what happened (that night|to)|who did it|who attacked|tell me about the (attack|crime))\b/],
   ['money', /\b(lend me|borrow|spare (some )?(money|cash|change)|give me (some )?(money|cash|\$?\d+)|ask (for|you for) (money|cash|\$?\d+)|for (\$\d+|money|cash))\b/],
   ['job', /\b(any work|got work|need (a|any) (job|hand)|hiring|give me a job|job for me|can i work|looking for work)\b/],
-  ['hangout', /\b(hang out|grab a (drink|coffee|bite)|spend (some )?time|go for a (walk|drink)|want to come (with me|along) to)\b/],
+  ['hangout', /\b(hang out|grab a (drink|coffee|bite)|spend (some )?time|go for a (walk|drink)|want to come (with me|along) to|(work ?out|train|study|go dancing|watch a (film|movie)|have (a )?(coffee|drink|dinner|lunch)) with me|join me for|help me (fix|repair|mend))\b/],
   ['favor', /\b(favou?r|help me|could you help|can you help|do me a)\b/],
   ['join', /\b(join (me|us|my party)|come with me|team up|tag along)\b/],
 ]

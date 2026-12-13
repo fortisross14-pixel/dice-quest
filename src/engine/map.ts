@@ -226,6 +226,16 @@ function nearestStop(state: GameState, location: Location, from: Point, actorId:
   return null
 }
 
+/** Puts someone just inside the entrance: where a person waits for the party. Pass a draft. */
+export function placeAtEntrance(state: GameState, actor: Actor, locationId: string): void {
+  const location = state.locations[locationId]
+  actor.locationId = locationId
+  actor.pos = null
+  const map = parseMap(location.map.rows)
+  const spot = nearestStop(state, location, map.entry, actor.id)
+  actor.pos = spot ? { ...spot } : { ...map.entry }
+}
+
 /** Puts the party just inside the door they came through, or at the usual entry point. */
 export function arriveParty(state: GameState, fromId: string | null): void {
   const location = state.locations[state.currentLocationId]

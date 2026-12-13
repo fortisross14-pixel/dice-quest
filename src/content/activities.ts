@@ -36,7 +36,7 @@ export interface Activity {
   done: string
 }
 
-const PARKS = ['loc_corvin_park', 'loc_halden_plaza', 'loc_clocktower_square']
+export const PARKS = ['loc_corvin_park', 'loc_halden_plaza', 'loc_clocktower_square']
 const MENTAL: SkillId[] = ['tech', 'investigation', 'medicine', 'mechanics', 'perception']
 
 export const ACTIVITIES: Activity[] = [

@@ -1,8 +1,8 @@
 // People as the party knows them: by name once introduced, by their look
 // before that. And where people are at each time of day.
 
-import { whereNow } from './city'
-import { placeActor } from './map'
+import { planNow, whereNow } from './city'
+import { placeActor, placeAtEntrance } from './map'
 import type { Actor, GameState, Gender, Relations, Trait } from './types'
 
 export function isNightTime(minute: number): boolean {
@@ -52,7 +52,9 @@ export function updateSchedules(state: GameState, keep: string[] = []): { arrive
     if (target === actor.locationId) continue
     if (actor.locationId === state.currentLocationId) left.push(actor)
     if (target && state.locations[target]) {
-      placeActor(state, actor, target)
+      // Someone meeting the party waits by the door.
+      if (planNow(state, actor.id)?.placeId === target) placeAtEntrance(state, actor, target)
+      else placeActor(state, actor, target)
       if (target === state.currentLocationId) arrived.push(actor)
     } else {
       actor.locationId = null

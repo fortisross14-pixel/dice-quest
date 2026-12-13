@@ -5,12 +5,15 @@ import { DISTRICTS, SETTING_DIGEST } from '../content/setting'
 import { TONES, VERBS } from '../engine/intent'
 import { standingNear } from '../engine/map'
 import { describeTemperament } from '../engine/needs'
+import { formatWhen } from '../engine/calendar'
+import { isPrincipal } from '../engine/storylines'
 import { ATTITUDE_LABELS, DIFFICULTY_IDS, KNACK_IDS, KNACKS, SKILLS, SKILL_IDS, TALENT_IDS } from '../engine/rules'
 import { LOCATION_KINDS } from '../engine/tools'
 import { formatClock, knownPlaces, partyMembers, presentActors } from '../engine/state'
 import type { Actor, GameState } from '../engine/types'
 import { shopHere } from '../play/world'
 import { activitiesHere } from '../play/activities'
+import { planNotes } from '../play/plans'
 import type { VoiceRequest } from './types'
 
 export interface StyleSettings {
@@ -25,7 +28,7 @@ Reply with only the JSON object, no other text. Use exactly one of these shapes:
 1. An action:
 {"kind":"action","verb":VERB,"target":ID,"item":ITEM,"skill":SKILL,"difficulty":DIFFICULTY,"impact":IMPACT,"summary":"...","flavour":"..."}
 - verb, one of: ${VERBS.join(', ')}.
-  attack = any violence against a person (kick, punch, "kick his ass"; for guns use skill "firearms"). steal = take something from a person. take = pick up a thing in the room. examine = look at someone or something. search = look carefully for something hidden. use = use or open an item or a thing (also "open the envelope"). give = hand an item to a person. go = move to another place (target is a place id). rest = rest ("item":"long" for a night's sleep). wait = let time pass. improvise = anything else that needs skill: climbing, hacking, picking a lock, fixing something broken (skill "mechanics" or "tech"), distracting someone, throwing something. attend = go into an event happening here now (a wedding, the vote). accuse = name someone as the culprit of a crime (target: them). accept / decline = say yes or no to a job someone has just offered (target: who offered it). work = do a job the player has taken on, when at its place and time. hunker = take cover in a fight. flee = run away from a fight. recruit = ask someone here to join the party. dismiss = send a companion away (target: the companion). buy = buy something sold here (item: its name). comply = go along with the police during a stop. activity = do one of the THINGS TO DO HERE (item: its id; skill: the skill to work on, if the player names one): sleeping, cooking, a film, a drink, a workout, studying, a course, a lesson.
+  attack = any violence against a person (kick, punch, "kick his ass"; for guns use skill "firearms"). steal = take something from a person. take = pick up a thing in the room. examine = look at someone or something. search = look carefully for something hidden. use = use or open an item or a thing (also "open the envelope"). give = hand an item to a person. go = move to another place (target is a place id). rest = rest ("item":"long" for a night's sleep). wait = let time pass. improvise = anything else that needs skill: climbing, hacking, picking a lock, fixing something broken (skill "mechanics" or "tech"), distracting someone, throwing something. arrange = only for plans made with someone: pick one of the PLAN OPTIONS they just offered (item: its number, or "none"), meet someone waiting for a plan here now (item "meet") or get on with it (item "start"), or call a plan off (item "cancel"); target: that person. attend = go into an event happening here now (a wedding, the vote). accuse = name someone as the culprit of a crime (target: them). accept / decline = say yes or no to a job someone has just offered (target: who offered it). work = do a job the player has taken on, when at its place and time. hunker = take cover in a fight. flee = run away from a fight. recruit = ask someone here to join the party. dismiss = send a companion away (target: the companion). buy = buy something sold here (item: its name). comply = go along with the police during a stop. activity = do one of the THINGS TO DO HERE (item: its id; skill: the skill to work on, if the player names one): sleeping, cooking, a film, a drink, a workout, studying, a course, a lesson.
 - target: the id in square brackets of the person, thing or place. Leave it out if there is none.
 - item: the name of an inventory item it uses, if any.
 - skill: only for improvise, use and attack with a weapon; one of: ${SKILL_IDS.join(', ')}, or "knack" for the character's uncanny ability.
@@ -42,9 +45,10 @@ Reply with only the JSON object, no other text. Use exactly one of these shapes:
 - replyFail: only for persuade, lie and threaten: the answer if it does NOT work.
 - asksName: true if the player asks who they are or their name. Then leave reply out: the game has their introduction.
 - A line often does several things at once (a greeting, a compliment, a question, a request). Pick the main one for tone and request, but write reply so it answers EVERYTHING the player said, naturally, the way a real person in this conversation would.
-- request: set ONLY when the player clearly asks them FOR one of these things; if in doubt, leave it out and use tone "ask" or "chat"; the game rolls the player's skill against how the person feels about them. One of: "money" (with "amount"), "job" (work, steady or a gig), "favor" (with "detail"), "join" (join the party), "hangout" (do something together, with "detail"), "date" (ask out), "flirt", "kiss", "invite" (the player asks THEM to get the PLAYER invited to an event they know about; the player inviting them out, "can I invite you to something?", is "hangout", or "date" if it is romantic), "vote" (in the election), "campaign" (join a candidate's campaign), "info" (what they saw or know about something, or where someone or something lost might be), "invest" (money into a venture or a bet, with "amount"), "mediate" (calm them down in a quarrel), "donate" (give money towards what they are raising, with "amount"). Use tone "lie" or "threaten" if the player lies or threatens to get it. For flirt and kiss, set tone "flirt". reply and replyFail are their answers if it works or not.
+- request: set ONLY when the player clearly asks them FOR one of these things; if in doubt, leave it out and use tone "ask" or "chat"; the game rolls the player's skill against how the person feels about them. One of: "money" (with "amount"), "job" (work, steady or a gig), "favor" (with "detail"), "join" (join the party), "hangout" (do something together: work out, dinner, drinks, coffee, a film, a walk, study, fix something, go dancing; put which in "detail"), "date" (ask them out romantically; what to do in "detail", dinner if not said), "flirt", "kiss", "invite" (the player asks THEM to get the PLAYER invited to an event they know about; the player inviting them out, "can I invite you to something?", is "hangout", or "date" if it is romantic), "vote" (in the election), "campaign" (join a candidate's campaign), "info" (what they saw or know about something, or where someone or something lost might be), "invest" (money into a venture or a bet, with "amount"), "mediate" (calm them down in a quarrel), "donate" (give money towards what they are raising, with "amount"). Use tone "lie" or "threaten" if the player lies or threatens to get it. For flirt and kiss, set tone "flirt". reply and replyFail are their answers if it works or not.
 - topic: "name" (who they are), "job" (what they do), "home" (where they live), "news" (anything going on in town), "self" (about their life, "what are you up to?", "how are you?"). Only when the player asks about that.
 - about: the id of another person the player asks about, if any. The game may add gossip it knows.
+- People talk about their own lives. They bring up a town event (a wedding, a vote, a crime) unprompted only if it is THEIR event (their own wedding, their campaign); otherwise only when the player asks what is going on, or when it matters to what the player asks (asked to meet tomorrow, a guest says they have a wedding to go to).
 - People only know what is plausible for them, never the secrets of the setting. They can refuse, dodge or lie.
 - Never put a person's name in a reply unless the player already knows it (see PEOPLE HERE). Never reveal a person's secret in their own reply; they hide it. A secret can colour how they act.
 
@@ -114,7 +118,10 @@ export function buildDigest(state: GameState, actorId: string, style: StyleSetti
     const facts = profile ? ` ${profile.gender}, ${profile.age}, works as ${profile.job}, lives in ${profile.residence}, ${profile.social} with strangers, ${profile.orientation}.` : ''
     const rel = persona?.rel ? ` Feelings towards the player: personal ${persona.rel.personal}/100, business ${persona.rel.business}/100, romantic ${persona.rel.romantic}/100.` : ''
     const hidden = persona ? `${facts}${rel} Personality: ${persona.personality} Secret, never revealed by them: ${persona.secret}${profile?.traits.length ? ` Hidden traits, never stated: ${profile.traits.join(', ')}.` : ''}` : ''
-    lines.push(`- [${person.id}] ${who}; ${ATTITUDE_LABELS[person.attitude]} towards the party${person.hp < person.maxHp ? '; hurt' : ''}${state.combat?.enemies.includes(person.id) ? '; FIGHTING the party' : ''}. ${person.description} Wants: ${person.wants}${hidden}`)
+    const own = Object.values(state.storylines ?? {}).filter((story) => story.status === 'active' && Object.values(story.roles).includes(person.id))
+      .map((story) => `${story.title} (${formatWhen(state, story)}, ${isPrincipal(story, person.id) ? 'their own event' : 'they are involved'})`)
+    const busy = own.length ? ` Their own commitments: ${own.join('; ')}.` : ''
+    lines.push(`- [${person.id}] ${who}; ${ATTITUDE_LABELS[person.attitude]} towards the party${person.hp < person.maxHp ? '; hurt' : ''}${state.combat?.enemies.includes(person.id) ? '; FIGHTING the party' : ''}. ${person.description} Wants: ${person.wants}${hidden}${busy}`)
   }
   const stories = Object.values(state.storylines ?? {}).filter((story) => story.known && story.status === 'active')
   if (stories.length) {
@@ -128,6 +135,8 @@ export function buildDigest(state: GameState, actorId: string, style: StyleSetti
     lines.push('', 'JOBS:')
     for (const offer of offered) lines.push(`- ${offer.status === 'offered' ? 'Offered, waiting for an answer' : 'Accepted'}: "${offer.summary}" from [${offer.giverId}], at [${offer.placeId}] ${offer.when === 'night' ? 'after dark' : 'by day'}.`)
   }
+  const plans = planNotes(state)
+  if (plans.length) lines.push('', ...plans)
   const heat = state.heat[here.district] ?? 0
   if (heat) lines.push('', `HEAT in ${here.district}: ${heat}/10 (how much police and gangs are looking for the party here).`)
   const standing = Object.entries(state.factions).filter(([, entry]) => entry.standing !== 0)

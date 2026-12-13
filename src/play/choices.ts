@@ -3,13 +3,16 @@
 
 import { distance } from '../engine/map'
 import { presentActors } from '../engine/state'
-import { DisplayName, refName } from '../engine/people'
+import { DisplayName, refName, relOf } from '../engine/people'
 import { formatWhen } from '../engine/calendar'
 import { offerReady, offerWhen } from './social'
 import { now, sameSlot } from '../engine/calendar'
 import { jobFrom, nextShift, shiftNow } from '../engine/work'
 import { recruitBlocker } from '../engine/party'
 import type { Choice, GameState } from '../engine/types'
+import { PLAN_KINDS, PLAN_TYPES } from '../content/plans'
+import { keenOn, optionLabel, planHere } from './plans'
+import { isPast } from '../engine/calendar'
 
 export function suggestChoices(state: GameState): Choice[] {
   const choices: Choice[] = []
@@ -36,6 +39,28 @@ export function suggestChoices(state: GameState): Choice[] {
       { label: 'Go along with it', intent: { kind: 'action', verb: 'comply' } },
       { label: 'Run for it', intent: { kind: 'action', verb: 'flee' } },
     ]
+  }
+
+  // Plans with people: times just offered, someone waiting, or somewhere to be.
+  const proposal = state.proposal
+  if (proposal) {
+    proposal.options.forEach((option, index) => {
+      const label = optionLabel(state, option)
+      choices.push({ label: `${label[0].toUpperCase()}${label.slice(1)}`, intent: { kind: 'action', verb: 'arrange', target: proposal.personId, item: String(index) } })
+    })
+    choices.push({ label: 'None of those work', intent: { kind: 'action', verb: 'arrange', target: proposal.personId, item: 'none' } })
+  }
+  const waiting = planHere(state)
+  if (waiting) {
+    const person = state.actors[waiting.personId]
+    const type = PLAN_TYPES[waiting.kind]
+    if (waiting.status === 'planned') choices.push({ label: `Meet ${person.name.split(' ')[0]} (${type.noun})`, intent: { kind: 'action', verb: 'arrange', target: person.id, item: 'meet' } })
+    choices.push({ label: `${type.verb} with ${person.name.split(' ')[0]}`, intent: { kind: 'action', verb: 'arrange', target: person.id, item: 'start' } })
+  }
+  for (const plan of Object.values(state.plans ?? {})) {
+    if (plan.status !== 'planned' || plan.placeId === here.id || isPast(state, plan) || plan.day !== now(state).day) continue
+    const place = state.locations[plan.placeId]
+    choices.push({ label: `Go to ${place.name} to meet ${state.actors[plan.personId].name.split(' ')[0]} (${formatWhen(state, plan)})`, intent: { kind: 'action', verb: 'go', target: plan.placeId } })
   }
 
   // Jobs first: an answer owed, a job ready, or the wait for one.
@@ -132,6 +157,13 @@ export function suggestChoices(state: GameState): Choice[] {
     } else {
       choices.push({ label: `Talk to ${DisplayName(person)}`, intent: { kind: 'say', to: person.id, tone: 'chat', line: '' } })
     }
+  }
+  // Someone you've got to know: suggest doing something together, their kind of thing if you know it.
+  const friend = near(presentActors(state)).find((actor) => actor.known !== false && (actor.persona?.talks ?? 0) >= 2 && relOf(actor).personal >= 45 && actor.kind === 'npc' &&
+    !Object.values(state.plans ?? {}).some((plan) => plan.personId === actor.id && plan.status === 'planned') && state.proposal?.personId !== actor.id)
+  if (friend && choices.length < 4) {
+    const kind = PLAN_KINDS.find((id) => id !== 'fix' && keenOn(friend, id) === 1) ?? 'coffee'
+    choices.push({ label: `Invite ${friend.name.split(' ')[0]} for ${PLAN_TYPES[kind].noun}`, intent: { kind: 'say', to: friend.id, tone: 'ask', line: `Fancy ${PLAN_TYPES[kind].noun} some time?`, request: 'hangout', detail: PLAN_TYPES[kind].noun } })
   }
   const joiner = presentActors(state).find((actor) => !recruitBlocker(state, actor))
   if (joiner && choices.length < 3) {

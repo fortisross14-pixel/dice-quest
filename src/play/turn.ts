@@ -12,6 +12,7 @@ import { afterTime, companionsReact } from './social'
 import { dailyTick, heatFromEvents, jot } from './world'
 import { gather, resolveStorylines } from './storylines'
 import { checkShifts, reviews } from './work'
+import { checkPlans } from './plans'
 import { jealousy } from './romance'
 import { isPartyTurn } from '../engine/combat'
 import { suggestChoices } from './choices'
@@ -145,6 +146,7 @@ export async function runTurn(state: GameState, input: TurnInput, context: TurnC
     afterTime(play)
     gather(play)
     checkShifts(play)
+    checkPlans(play)
     resolveStorylines(play)
     const dayBefore = play.state.flags.tick_day ?? 1
     dailyTick(play)

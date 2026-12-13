@@ -4,7 +4,7 @@
 // no work. Built once at the start of a game, from the seed.
 
 import { BUILDING_TYPES, DISTRICT_MIX, FIXED_BUILDINGS, NAME_FIRSTS, NAME_SURNAMES, NAME_THINGS, RENTALS, STREETS, UPSTAIRS_OBJECTS, type BuildingType } from '../content/city'
-import { weekdayIndex } from './calendar'
+import { MEET_AT, absolute, sameSlot, slotAt, weekdayIndex } from './calendar'
 import { freeTimePlan, isOpenOnDay, shiftsFor, staffPerShift } from './crowd'
 import type { Workplace } from '../content/townsfolk'
 import { parseMap } from './map'
@@ -346,6 +346,8 @@ function isFree(state: GameState, id: string): boolean {
 export function whereNow(state: GameState, actor: Actor): string | null {
   const persona = actor.persona
   if (!persona) return actor.locationId
+  const plan = planNow(state, actor.id)
+  if (plan) return plan.placeId
   const { day, minute } = state.clock
   if (atWork(actor, day, minute)) return persona.workId!
   const hour = minute / 60
@@ -360,4 +362,12 @@ export function whereNow(state: GameState, actor: Actor): string | null {
   const out = persona.schedule === 'any' || (persona.schedule === 'night' ? isNightTime(minute) : !isNightTime(minute))
   if (out) return persona.home
   return persona.homeId ?? null
+}
+
+/** A plan this person has with the party right now, if any: they will be there, waiting. */
+export function planNow(state: GameState, actorId: string): NonNullable<GameState['plans']>[string] | undefined {
+  const current = slotAt(state.clock.day, state.clock.minute)
+  const clock = absolute(state.clock.day, state.clock.minute)
+  return Object.values(state.plans ?? {}).find((plan) => plan.personId === actorId && plan.status === 'planned' && sameSlot(current, plan) &&
+    clock >= absolute(plan.day, plan.minute ?? MEET_AT[plan.slot]) - 60)
 }

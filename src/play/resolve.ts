@@ -16,10 +16,11 @@ import { playerAction, startFight } from './combat'
 import type { Play } from './play'
 import { acceptOffer, afterTalk, declineOffer, doOffer, offerOf, offerReady } from './social'
 import { DisplayName, changeRel, displayName, refName, relOf, romanticallyOpen } from '../engine/people'
-import { SLOTS, minutesUntil, nextSlot } from '../engine/calendar'
+import { SLOTS, formatWhen, minutesUntil, nextSlot } from '../engine/calendar'
 import { isCompanion, joinParty, leaveParty, recruitBlocker } from '../engine/party'
 import { DISMISS_LINE, JOIN_LINES, REFUSE_LINES } from '../content/companions'
 import { handleRequest } from './requests'
+import { arrange } from './plans'
 import { accuse, attend } from './storylines'
 import { workShift } from './work'
 import { arrest, buy, factionShift, jot, maybePoliceStop, runFromPolice, sellersHere, stealFromStand, talkToPolice } from './world'
@@ -66,6 +67,12 @@ export function describeIntent(state: GameState, intent: Intent): string {
   }
   switch (intent.kind) {
     case 'action': {
+      if (intent.verb === 'arrange') {
+        const item = (intent.item ?? '').toLowerCase()
+        const option = state.proposal?.options[Number.parseInt(item, 10)]
+        if (option) return `Agree · ${formatWhen(state, option)} at ${state.locations[option.placeId].name}`
+        return `${item === 'meet' ? 'Meet' : item === 'start' ? 'Get started with' : item === 'cancel' ? 'Call off plans with' : item === 'none' ? 'None of those times suit' : 'Arrange'} · ${name(intent.target)}`
+      }
       const verb = intent.verb === 'improvise' ? intent.summary || 'Try something' : intent.verb[0].toUpperCase() + intent.verb.slice(1)
       return [verb, name(intent.target), intent.item].filter(Boolean).join(' · ')
     }
@@ -164,6 +171,10 @@ export function travel(play: Play, locationId: string): boolean {
     play.system(outcome.message)
     return false
   }
+  // Walking off leaves any times someone offered unanswered.
+  if (play.state.proposal) play.update((draft) => {
+    draft.proposal = null
+  })
   arrive(play, firstVisit)
   if (!maybePoliceStop(play)) maybeMugging(play)
   return true
@@ -282,7 +293,7 @@ async function talk(play: Play, actorId: string, intent: SayIntent): Promise<voi
   if (intent.request || intent.tone === 'flirt') {
     const mark = play.state.nextLogId
     await handleRequest(play, actorId, person, {
-      kind: intent.request ?? 'flirt', amount: intent.amount, detail: intent.detail, tone: intent.tone, reply: intent.reply, replyFail: intent.replyFail,
+      kind: intent.request ?? 'flirt', amount: intent.amount, detail: intent.detail ?? intent.line, tone: intent.tone, reply: intent.reply, replyFail: intent.replyFail,
     })
     // A no is a no: it stings a little, and they don't change the subject to chat.
     const rebuffed = play.state.log.some((block) => block.id >= mark && block.kind === 'roll' && !block.result.success)
@@ -397,6 +408,8 @@ async function act(play: Play, actorId: string, intent: ActionIntent): Promise<v
     }
     case 'attend':
       return attend(play, actorId)
+    case 'arrange':
+      return arrange(play, actorId, person?.id ?? intent.target, intent.item)
     case 'accuse': {
       if (!person) return play.system('Accuse whom? They need to be here.')
       return accuse(play, person.id)

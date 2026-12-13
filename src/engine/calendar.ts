@@ -12,6 +12,15 @@ export type Slot = (typeof SLOTS)[number]
 
 /** Where each slot starts, in minutes after midnight. Night runs past midnight to 06:00. */
 export const SLOT_START: Record<Slot, number> = { morning: 6 * 60, afternoon: 12 * 60, evening: 17 * 60, night: 21 * 60 }
+/** When people arrange to meet in each slot: night means half past ten. */
+export const MEET_AT: Record<Slot, number> = { morning: 9 * 60, afternoon: 14 * 60, evening: 19 * 60 + 30, night: 22 * 60 + 30 }
+
+/** "19:30". */
+export function hhmm(minute: number): string {
+  const hours = Math.floor(minute / 60) % 24
+  return `${String(hours).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`
+}
+
 const SLOT_LENGTH: Record<Slot, number> = { morning: 6 * 60, afternoon: 5 * 60, evening: 4 * 60, night: 9 * 60 }
 
 export interface When {

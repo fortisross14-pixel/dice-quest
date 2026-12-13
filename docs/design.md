@@ -502,6 +502,14 @@ Pale Lamps, with more colour.
 - **The underground** (`content/underground.ts`). The pit (warehouses, Thursday to Saturday nights; the purse grows and so do the opponents as you win), poker in a club or bar back room, street races at the port (Friday and Saturday nights), courier runs and debt collecting for the Tallymen, and break-ins on Corvin Park. They only show while they are on, and stay shut until a criminal friend (friendship 70+, two talks) vouches for you, or you train Streetwise. They raise heat; failure can bring the police.
 - **Legal fighting and night work.** The gym's Saturday afternoon tournament ($20 in, $250 to the winner); club door shifts and warehouse night security, which pay, and three times in ten turn into a fight that pays more. A fight with stakes (`state.bout`) pays its purse on a win and costs nothing but the purse and some health on a loss; nobody watching holds it against you.
 
+## 8f. Asking, plans together and answers
+
+- **Any ask is a roll.** The AI reads a typed line into a request (money, a job, a favour, joining, doing something together, a date, an invitation, a vote…). The engine rolls the player's skill against how the person feels about them, adjusted by their personality, and decides the outcome. A second quick AI call then writes their answer to the whole line, keeping the decision (`interp/digest.ts` `buildVoicePrompt`).
+- **Turned down.** A failed ask costs a little friendship (and romance for a flirt or date), gives little company, and the person does not change the subject that turn.
+- **Plans together** (`content/plans.ts`, `play/plans.ts`): workout, dinner, drinks, coffee, a film, a walk, studying, fixing something, dancing. How keen someone is comes from their job and traits. A yes comes with up to three times (with a meeting hour) and places, skipping their shifts and their own storyline events (which they mention). The chosen one goes in the Agenda. From an hour before, they wait at the entrance; meeting them brings them into the party; doing it is a roll whose success gives a large friendship boost (+12, +18 on a critical), and for a date a large romance boost (+15). Standing them up costs friendship (and romance).
+- **News.** Unprompted, only people at the centre of an event bring it up, and only when asked how they are or after getting to know you; others only when asked what's going on.
+- **Temperament.** Company, books, active or lazy, night owl or early bird, and tastes for food, the arts, the outdoors and nightlife change how much fun things are and how fast energy falls.
+
 ## 8. Interface
 
 Designed at 1440 × 900, inside the artifact frame on claude.ai.

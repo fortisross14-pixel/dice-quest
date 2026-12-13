@@ -82,11 +82,12 @@ function mention(state: GameState, story: Storyline, personId: string): string {
 /** Someone tells the party about something going on. Returns true if they did. */
 export function tellNews(play: Play, personId: string, asked: boolean): boolean {
   const person = play.state.actors[personId]
-  // Unasked, only people in the middle of it, or who love to talk, bring it up.
+  // Unasked, only the people it is about bring it up: the couple, the candidate,
+  // the one who lost something. A guest doesn't tell a stranger about a wedding.
   const toldToday = play.state.flags[`news_${personId}`] === play.state.clock.day
-  const untold = untoldBy(play.state, personId).filter((story) => asked || (!toldToday && (roleOf(story, personId) || person.persona?.profile?.traits.includes('gossip'))))
+  const untold = untoldBy(play.state, personId).filter((story) => asked || (!toldToday && isPrincipal(story, personId)))
   // Strangers keep their business to themselves unless they're chatty.
-  const open = relOf(person).personal >= 40 || person.persona?.profile?.traits.includes('gossip') || person.persona?.profile?.social === 'open'
+  const open = relOf(person).personal >= 40 || person.persona?.profile?.traits.includes('gossip') || person.persona?.profile?.social === 'open' || !asked
   if (!untold.length || !open) {
     if (asked) {
       const known = Object.values(play.state.storylines).find((story) => story.known && story.status === 'active' && story.knownBy.includes(personId))
