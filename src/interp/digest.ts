@@ -132,7 +132,8 @@ export function buildDigest(state: GameState, actorId: string, style: StyleSetti
   if (forSale.length) lines.push(`FOR SALE HERE: ${forSale.map((item) => `${item.name} $${item.price}`).join(', ')}.`)
   const todo = activitiesHere(state)
   if (todo.length) lines.push(`THINGS TO DO HERE: ${todo.map(({ activity, blocked }) => `${activity.id} (${activity.label}${activity.cost ? `, $${activity.cost}` : ''}${activity.skills ? `; skills: ${activity.skills.join('/')}` : ''}${blocked ? '; not now' : ''})`).join(', ')}.`)
-  if (state.encounter) lines.push('', 'POLICE STOP: two officers are holding the party. Talking is "say" to an officer (persuade or lie), going along is "comply", running is "flee", violence is "attack".')
+  if (state.encounter?.kind === 'mugging') lines.push('', 'MUGGING: muggers are holding the party up. Handing money over is "comply", talking is "say" to a mugger (persuade, lie or threaten), running is "flee", violence is "attack".')
+  else if (state.encounter) lines.push('', 'POLICE STOP: two officers are holding the party. Talking is "say" to an officer (persuade or lie), going along is "comply", running is "flee", violence is "attack".')
   if (state.combat) lines.push('', 'A FIGHT IS ON. Violence is "attack"; running is "flee"; taking cover is "hunker"; talking someone down is "say" with tone "persuade" or "threaten".')
   if (here.objects.length) {
     lines.push('', 'THINGS HERE:')

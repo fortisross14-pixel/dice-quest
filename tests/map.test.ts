@@ -41,7 +41,7 @@ describe('map layouts', () => {
       // Rooms are 20 by 14 (small shops less); streets bigger. Every row the same width.
       expect(rows.length).toBeGreaterThanOrEqual(10)
       for (const row of rows) expect(row, row).toHaveLength(rows[0].length)
-      if (!['street', 'square', 'shop_small'].includes(kind)) {
+      if (!['street', 'square', 'shop_small', 'mansion', 'mansion_upper'].includes(kind)) {
         expect(rows).toHaveLength(MAP_HEIGHT)
         expect(rows[0]).toHaveLength(MAP_WIDTH)
       }

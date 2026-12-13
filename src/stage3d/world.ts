@@ -105,6 +105,7 @@ const INDOOR: Record<string, Palette> = {
   car_park: { floor: 'concrete', wall: 0xc8c4b8, trim: 0xf2c030, wood: 0x8a8a8a, accent: 0x3a6ad8 },
   clinic: { floor: 'tilesMint', wall: 0xf4f8f8, trim: 0x5ab4b0, wood: 0xe8e4dc, accent: 0x3a9aa0 },
   other: { floor: 'tilesWhite', wall: 0xe4dcd0, trim: 0x8a7a6a, wood: 0xb08a5a, accent: 0xe8664a },
+  mansion: { floor: 'planksWarm', wall: 0xf4ecdc, trim: 0x2e5a3a, wood: 0x6a4028, accent: 0x8a2a3a },
 }
 
 const OUTSIDE: Record<string, Palette> = {
@@ -147,9 +148,9 @@ export interface LotInfo {
 export function buildPlace(here: Location, lots: LotInfo[] = []): BuiltPlace {
   const map = parseMap(here.map.rows)
   // A small shop is furnished like a big one.
-  const kind = here.kind === 'shop_small' ? 'shop' : here.kind
+  const kind = here.kind === 'shop_small' ? 'shop' : here.kind === 'mansion' || here.kind === 'mansion_upper' ? 'apartment' : here.kind
   const outdoor = OUTDOOR.has(kind)
-  const pal = paletteFor(kind)
+  const pal = paletteFor(here.kind === 'mansion' || here.kind === 'mansion_upper' ? 'mansion' : kind)
   const b = new Builder()
   const seed = hash(here.id)
   const lights: BuiltPlace['lights'] = []
@@ -1056,6 +1057,42 @@ function fixture(
     b.box(0.9, 0.36, 1.6, 0xf4f0e8, x, 0, z)
     b.box(0.86, 0.1, 1, 0x5a8ad8, x, 0.36, z + 0.25)
     b.box(0.6, 0.1, 0.3, 0xffffff, x, 0.36, z - 0.55)
+    return
+  }
+  if (has(/fireplace/)) {
+    b.box(1.1, 1, 0.5, 0xe8e0d0, x, 0, z - 0.25)
+    b.box(0.6, 0.5, 0.3, 0x2a2018, x, 0.1, z - 0.15)
+    b.box(0.4, 0.2, 0.2, 0xff7a3a, x, 0.12, z - 0.12, 0, 'glow')
+    b.box(1.25, 0.08, 0.6, 0xd8d0c0, x, 1, z - 0.25)
+    lights.push({ x, y: 0.6, z: z + 0.3, colour: 0xff9a50, outdoor: false })
+    return
+  }
+  if (has(/bookshel|bookcase/)) {
+    b.box(1, 1.5, 0.35, pal.wood, x, 0, z - 0.3)
+    for (let shelf = 0; shelf < 4; shelf++) {
+      for (let k = 0; k < 5; k++) b.box(0.14, 0.26, 0.22, [0x8a2a3a, 0x2e5a3a, 0x3a5fa8, 0xc8a040, 0xe8e0d0][(k + shelf) % 5], x - 0.36 + k * 0.18, 0.08 + shelf * 0.36, z - 0.26)
+    }
+    return
+  }
+  if (has(/wardrobe/)) {
+    b.box(1, 1.6, 0.55, pal.wood, x, 0, z - 0.2)
+    b.box(0.02, 1.4, 0.02, 0x2a2018, x, 0.1, z + 0.08)
+    return
+  }
+  if (has(/bath/)) {
+    b.box(1.3, 0.45, 0.65, 0xf8fbff, x, 0, z)
+    b.box(1.15, 0.05, 0.5, 0x9ad0f0, x, 0.42, z, 0, 'glow')
+    b.box(0.08, 0.3, 0.08, 0xc8ccd0, x + 0.55, 0.45, z - 0.22)
+    return
+  }
+  if (has(/\brug\b/)) {
+    b.box(1.6, 0.02, 1.1, 0x8a2a3a, x, 0, z)
+    b.box(1.3, 0.025, 0.8, 0xc8a040, x, 0, z)
+    return
+  }
+  if (has(/dressing table/)) {
+    b.box(0.9, 0.7, 0.4, pal.wood, x, 0, z - 0.25)
+    b.box(0.6, 0.6, 0.04, 0xbfe4ff, x, 0.75, z - 0.42, 0, 'glow')
     return
   }
   if (has(/sofa|couch/)) {

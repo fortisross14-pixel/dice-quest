@@ -13,6 +13,7 @@ import { advanceClock, buildNpc, markPresentMet, pushChips, pushLog, uniqueId } 
 import type { Actor, CheckResult, GameState, Point } from '../engine/types'
 import type { Play } from './play'
 import { giveXp, jot } from './world'
+import { boutLost, boutWon, clearBout } from './underground'
 import { XP } from '../engine/world'
 
 export type CombatAction =
@@ -150,6 +151,15 @@ function checkEnd(play: Play): boolean {
     play.update((draft) => {
       draft.combat = null
     })
+    if (play.state.bout) {
+      // A bout or a night job: paid, and nobody watching holds it against you.
+      const muggers = play.state.bout.prize === 0
+      boutWon(play)
+      if (muggers) play.narrate('They scatter into the dark. Your wallet is still yours.')
+      play.note('won_fight')
+      giveXp(play, XP.fightWon)
+      return true
+    }
     play.narrate('It\'s over. Your heart is still hammering.')
     play.note('won_fight')
     jot(play, `You won a fight at ${play.state.locations[play.state.currentLocationId].name}.`)
@@ -169,6 +179,12 @@ function checkEnd(play: Play): boolean {
 
 /** Losing is not the end: the story goes on, worse off. */
 function defeat(play: Play): void {
+  // A bout or a night job only costs you the purse; muggers still take your wallet.
+  if (play.state.bout && play.state.bout.prize > 0) {
+    boutLost(play)
+    return
+  }
+  if (play.state.bout) clearBout(play)
   const lost = Math.floor(play.state.party.money / 2)
   play.update((draft) => {
     draft.combat = null

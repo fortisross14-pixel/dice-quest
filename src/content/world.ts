@@ -61,6 +61,8 @@ export const WORLD: WorldContent = {
         { name: 'Bed', description: 'Good enough for a full night\'s rest.' },
         { name: 'Kitchenette', description: 'Two rings, a kettle and a fridge that hums. Cook here with groceries.' },
         { name: 'Sofa and TV', description: 'A sofa with a dip in the middle, and a television with four channels.' },
+        { name: 'Bookshelf', description: 'Your aunt\'s books: crime novels, a cookbook, an atlas of the harbour.' },
+        { name: 'Wardrobe', description: 'Smells of mothballs. Your clothes fit in one end.' },
         { name: 'Window', description: 'Looks down on Tallow Street and the front of the Stopped Clock.' },
       ],
     },

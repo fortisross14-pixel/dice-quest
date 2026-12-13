@@ -86,19 +86,19 @@ export const BUILDING_TYPES: BuildingType[] = [
     id: 'flats', kind: 'apartment', homes: 8, cls: 'working', jobs: /caretaker|landlord/, hours: [8, 18], colour: 0xf2a68c, awning: 0x3a6ad8,
     names: ['{street} flats, no. {n}', '{surname} House', 'Number {n}, {street}'], sign: 'Flats',
     description: ['A narrow block of flats: a stairwell that smells of other people\'s dinners, post piled by the door, a lift that has been broken since spring.'],
-    objects: [{ name: 'Letterboxes', description: 'A wall of dented letterboxes with names taped on.' }, { name: 'Notice board', description: 'Bin days, a lost cat, and a polite note about noise that is not polite.' }],
+    objects: [{ name: 'Bed', description: 'A double bed, a lamp, a pile of clothes on the chair.' }, { name: 'Kitchenette', description: 'Two rings, a kettle and a fridge that hums.' }, { name: 'Sofa and TV', description: 'A sofa that has seen things, and a television.' }, { name: 'Bookshelf', description: 'Paperbacks, a plant that needs water, a stack of post.' }, { name: 'Wardrobe', description: 'One door sticks.' }, { name: 'Dining table', description: 'Two chairs, one wobbly.' }],
   },
   {
     id: 'house', kind: 'apartment', homes: 4, cls: 'middle', jobs: /^$/, hours: [0, 0], colour: 0xf0e4cc, awning: 0x2e9a8e,
     names: ['{n} {street}', 'The {surname} place'], sign: 'House',
     description: ['A terraced house, two up two down, with a front room that is too warm and a kitchen that is too small.'],
-    objects: [{ name: 'Sofa', description: 'Worn into the shape of whoever sits there most.' }, { name: 'Window', description: 'Looks out on the street.' }],
+    objects: [{ name: 'Bed', description: 'A big bed under a sloping ceiling.' }, { name: 'Kitchenette', description: 'A proper kitchen: oven, fridge, a table by the window.' }, { name: 'Sofa and TV', description: 'A corner sofa and a big television.' }, { name: 'Bookshelf', description: 'Family photos between the books.' }, { name: 'Bathroom', description: 'A bath with a shower over it and a heated towel rail.' }, { name: 'Dining table', description: 'Seats six, used by two.' }],
   },
   {
     id: 'tower', kind: 'apartment', homes: 10, cls: 'rich', jobs: /doorman|concierge|porter/, hours: [0, 24], colour: 0x9cc4ec, awning: 0x2e2e36,
     names: ['{thing} Tower', 'The {thing}'], sign: 'Residences',
     description: ['An apartment tower with a doorman, a lobby that echoes and a view nobody inside has time to look at.'],
-    objects: [{ name: 'Concierge desk', description: 'A doorman, a visitor log and a bowl of mints.' }, { name: 'Window', description: 'The whole city, very small.' }],
+    objects: [{ name: 'Bed', description: 'Crisp sheets, a view of the whole city.' }, { name: 'Kitchenette', description: 'Stone worktops, a coffee machine that costs more than a car.' }, { name: 'Sofa and TV', description: 'A long white sofa facing a screen the size of a wall.' }, { name: 'Window', description: 'Floor to ceiling. The harbour lights.' }, { name: 'Bathroom', description: 'A rain shower and heated floors.' }, { name: 'Desk', description: 'Glass, empty, expensive.' }],
   },
   {
     id: 'motel', kind: 'apartment', homes: 6, cls: 'poor', jobs: /motel|receptionist|night porter/, hours: [0, 24], colour: 0xf4d58a, awning: 0xe84a5a,
@@ -203,10 +203,10 @@ export const BUILDING_TYPES: BuildingType[] = [
     objects: [{ name: 'Bookshelves', description: 'Local history, three shelves. Crime, eleven.' }, { name: 'Computer', description: 'Free internet, forty minutes, sign the sheet.' }],
   },
   {
-    id: 'mansion', kind: 'apartment', homes: 3, cls: 'rich', jobs: /butler|housekeeper|gardener|nanny|chauffeur/, hours: [7, 19], colour: 0xf4ecdc, awning: 0x2e5a3a,
+    id: 'mansion', kind: 'mansion', homes: 3, cls: 'rich', jobs: /butler|housekeeper|gardener|nanny|chauffeur/, hours: [7, 19], colour: 0xf4ecdc, awning: 0x2e5a3a,
     names: ['{surname} House', 'The {thing}', '{n} Corvin Park'], sign: 'Private residence',
     description: ['A tall house behind iron railings: a polished door, a hall of black and white tiles, and quiet you can hear.'],
-    objects: [{ name: 'Grand piano', description: 'Nobody has played it in years.' }, { name: 'Drinks cabinet', description: 'Locked, and the good bottles are at the back.' }],
+    objects: [{ name: 'Grand piano', description: 'Black and polished, a vase of lilies on it.' }, { name: 'Drinks cabinet', description: 'Crystal decanters, the good bottles at the back.' }, { name: 'Fireplace', description: 'Marble, with a fire laid and ready.' }, { name: 'Kitchenette', description: 'A huge kitchen with an island and two ovens.' }, { name: 'Dining table', description: 'Twelve chairs, a silver candelabra.' }, { name: 'Bookshelf', description: 'Leather-bound sets nobody has opened.' }, { name: 'Sofa and TV', description: 'Velvet sofas around a screen hidden in a cabinet.' }, { name: 'Plant', description: 'A tree, indoors, in a pot the size of a bath.' }, { name: 'Rug', description: 'Persian, older than the house.' }],
   },
   {
     id: 'supermarket', kind: 'shop', homes: 0, jobs: /cashier|shelf|stock|supermarket|shop assistant|checkout/, hours: [7, 22], colour: 0x9fd8c8, awning: 0xe84a5a,
@@ -266,6 +266,25 @@ export const DISTRICT_MIX: Record<string, string[]> = {
   'Lantern Row': ['diner', 'cafe', 'club', 'flats'],
   'Ropewalk': ['flats', 'house', 'grocer', 'diner'],
   'Saltmarsh Flats': ['house', 'house', 'grocer', 'warehouse'],
+}
+
+/** The upper floor of a big house. */
+export const UPSTAIRS_OBJECTS = [
+  { name: 'Four-poster bed', description: 'Curtains, a dozen pillows and silence.' }, { name: 'Wardrobe', description: 'Walk-in, and you could live in it.' },
+  { name: 'Bathroom', description: 'A clawfoot bath in the middle of the room.' }, { name: 'Desk', description: 'A writing desk with a green lamp.' },
+  { name: 'Bookshelf', description: 'First editions and a hidden latch, maybe.' }, { name: 'Plant', description: 'A fern that is doing better than you.' },
+  { name: 'Rug', description: 'Thick enough to lose a shoe in.' }, { name: 'Window', description: 'Over the park and the city beyond.' },
+  { name: 'Dressing table', description: 'A mirror with lights round it.' },
+]
+
+/** One home to let in each district: which kind, and the weekly rent. */
+export const RENTALS: Record<string, { type: string; weekly: number; street?: string }> = {
+  'The Narrows': { type: 'flats', weekly: 110 },
+  'Meridian Hill': { type: 'flats', weekly: 200 },
+  'Glasshouse': { type: 'mansion', weekly: 900, street: 'loc_corvin_park' },
+  'Lantern Row': { type: 'flats', weekly: 160 },
+  'Ropewalk': { type: 'flats', weekly: 130 },
+  'Saltmarsh Flats': { type: 'house', weekly: 260 },
 }
 
 /** Words for names. */

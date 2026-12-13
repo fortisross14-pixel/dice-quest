@@ -224,8 +224,9 @@ export function knownPlaces(state: GameState): Location[] {
     if (persona.homeId && persona.known?.residence) learned.add(persona.homeId)
     if (persona.workId && persona.known?.job) learned.add(persona.workId)
   }
-  // Your own place is always on the map.
+  // Your own places are always on the map.
   learned.add('loc_home')
+  for (const id of Object.keys(state.rentals ?? {})) learned.add(id)
   return Object.values(state.locations).filter((location) => location.hub || location.visited || location.known || learned.has(location.id))
 }
 

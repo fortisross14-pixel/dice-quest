@@ -4,6 +4,7 @@
 import { buildingType } from '../engine/city'
 import { isOpen, opensAt } from '../engine/crowd'
 import { doActivity } from './activities'
+import { maybeMugging, muggingStop, nightOpen } from './underground'
 import { ACTION_LINES, ATTACK_AFTERMATH, GREETINGS, NOTHING_TO_SEE, TONE_RESULTS, UNKNOWN_ANSWER, type Outcome } from '../content/lines'
 import { NPC_LINES } from '../content/people'
 import { resolveTarget, type ActionIntent, type Intent, type SayIntent, type SimpleIntent } from '../engine/intent'
@@ -97,7 +98,8 @@ export async function resolveIntent(play: Play, actorId: string, intent: Intent)
     })
     return
   }
-  if (play.state.encounter && (await policeStop(play, actorId, intent))) return
+  if (play.state.encounter?.kind === 'mugging' && (await muggingStop(play, actorId, intent as never))) return
+  if (play.state.encounter?.kind === 'police' && (await policeStop(play, actorId, intent))) return
   if (await runBeat(play, actorId, intent)) return
   const fighting = !!play.state.combat
   await resolveSimple(play, actorId, intent)
@@ -163,7 +165,7 @@ export function travel(play: Play, locationId: string): boolean {
     return false
   }
   arrive(play, firstVisit)
-  maybePoliceStop(play)
+  if (!maybePoliceStop(play)) maybeMugging(play)
   return true
 }
 
@@ -175,12 +177,13 @@ export function travel(play: Play, locationId: string): boolean {
 export function closedTo(state: GameState, locationId: string): string | null {
   const place = state.locations[locationId]
   const type = place?.building?.type
-  if (!place || !type || (buildingType(type)?.homes ?? 0) > 0 || type === 'empty' || place.id === 'loc_home') return null
+  if (!place || !type || !buildingType(type) || (buildingType(type)?.homes ?? 0) > 0 || type === 'empty' || place.id === 'loc_home') return null
   if (isOpen(type, state.clock.day, state.clock.minute)) return null
   if (Object.values(state.jobs ?? {}).some((job) => job.placeId === locationId)) return null
   if (Object.values(state.offers).some((offer) => offer.status === 'accepted' && offer.placeId === locationId)) return null
   if (Object.values(state.storylines ?? {}).some((story) => story.status === 'active' && story.placeId === locationId)) return null
   if (place.id === 'loc_stopped_clock' || place.id === 'loc_ropewalk_alley') return null
+  if (nightOpen(state, locationId)) return null
   return `${place.name} is closed. It opens at ${opensAt(type)}.`
 }
 
@@ -368,7 +371,7 @@ async function act(play: Play, actorId: string, intent: ActionIntent): Promise<v
     case 'buy':
       return buy(play, intent.item ?? intent.summary)
     case 'activity':
-      return doActivity(play, intent.item ?? '', intent.skill && intent.skill !== 'knack' ? intent.skill : undefined)
+      return await doActivity(play, intent.item ?? '', intent.skill && intent.skill !== 'knack' ? intent.skill : undefined)
     case 'comply':
       return play.system('Nobody is asking you to.')
     case 'recruit': {

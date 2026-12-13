@@ -542,3 +542,6 @@ button.effect:hover:not(:disabled) { border-color: var(--accent); }
 .conversation-bar { flex: 0 0 100%; display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; margin-bottom: 6px; border-radius: 12px; background: linear-gradient(180deg, #2a2412, #1f1a0c); border: 1px solid rgba(255, 191, 71, .5); color: var(--accent); font-size: 13.5px; }
 .conversation-bar b { color: var(--text); }
 .conversation-bar .leave { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; font-size: 13px; min-height: 0; }
+
+.citymap .lot.to-let { fill: #2e7a5a; stroke: #9fe8c8; stroke-width: 1.5; }
+.citymap .let-mark { font: 700 11px var(--body); fill: #e8fff4; pointer-events: none; }

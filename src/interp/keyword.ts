@@ -18,7 +18,7 @@ const VERB_PATTERNS: [Verb, RegExp][] = [
   ['sneak', /\b(sneak|creep|tiptoe|slip past)\b/],
   ['hide', /\b(hide|duck behind)\b/],
   ['search', /\b(search|rummage|look for|go through|frisk)\b/],
-  ['comply', /\b(comply|go along|surrender|come quietly|give up|hands up)\b/],
+  ['comply', /\b(comply|go along|surrender|come quietly|give up|hands up|hand (it|them|the money|my wallet) over|hand over)\b/],
   ['buy', /\b(buy|purchase|order|pay for)\b/],
   ['recruit', /\b(join (me|us|my party|the party)|come with me|team up|tag along|want to come along|recruit)\b/],
   ['dismiss', /\b(dismiss|leave the party|part ways|you can go home|go home now|you'?re free to go)\b/],

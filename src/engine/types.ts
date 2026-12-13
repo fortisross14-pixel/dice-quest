@@ -84,8 +84,20 @@ export interface FactionState {
 
 /** Police stopping the party in a district where heat is high. */
 export interface Encounter {
-  kind: 'police'
+  /** Police stopping you, or muggers on a night street. */
+  kind: 'police' | 'mugging'
+  /** The people holding you up (officers or muggers). */
   officers: ActorId[]
+}
+
+/** A fight with stakes: a bout for a purse, or trouble on a night job. */
+export interface Bout {
+  kind: 'pit' | 'bout' | 'job'
+  /** Paid on a win. */
+  prize: number
+  /** People made for the fight, taken away after it. */
+  opponents: ActorId[]
+  label: string
 }
 
 export const GENDERS = ['man', 'woman', 'nonbinary'] as const
@@ -316,6 +328,10 @@ export interface Location {
   grid?: { col: number; row: number }
   /** Found out about without going there (someone's home or work): on the city map. */
   known?: boolean
+  /** A home to let: its weekly rent. */
+  rental?: { weekly: number }
+  /** An upper floor: the place it is above. */
+  floorOf?: LocationId
 }
 
 export interface Quest {
@@ -439,6 +455,12 @@ export interface GameState {
   agenda: Commitment[]
   jobs: Record<string, Employment>
   storylines: Record<string, Storyline>
+  /** Homes the player rents: weekly rent, paid up to this day. */
+  rentals?: Record<LocationId, { weekly: number; paidUntil: number }>
+  /** Homes the player owns: lived in, or let out for weekly income. */
+  owned?: Record<LocationId, { price: number; letOut: boolean; nextIncome: number }>
+  /** A fight with stakes in progress. */
+  bout?: Bout | null
 }
 
 /** Something happening in town: a wedding, an election, a crime, a deal. */

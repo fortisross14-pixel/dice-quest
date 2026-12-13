@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { DISTRICTS } from '../content/setting'
 import { BUILDING_TYPES } from '../content/city'
-import { LOT_DOORS } from '../engine/city'
+import { LOT_DOORS, playerHomes } from '../engine/city'
 import { formatDuration, knownPlaces } from '../engine/state'
 import type { GameState } from '../engine/types'
 
@@ -22,6 +22,8 @@ export function CityMap(props: { game: GameState; locked: boolean; onTravel: (lo
   const here = game.locations[game.currentLocationId]
   const [selected, setSelected] = useState(here.district)
   const places = knownPlaces(game)
+  const homes = playerHomes(game)
+  for (const id of Object.keys(game.owned ?? {})) homes.add(id)
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => event.key === 'Escape' && onClose()
@@ -31,7 +33,8 @@ export function CityMap(props: { game: GameState; locked: boolean; onTravel: (lo
 
   const inDistrict = places
     .filter((place) => place.district === selected)
-    .sort((a, b) => Number(b.id === 'loc_home') - Number(a.id === 'loc_home') || Number(!!b.grid) - Number(!!a.grid) || a.name.localeCompare(b.name))
+    .filter((place) => !place.floorOf)
+    .sort((a, b) => Number(homes.has(b.id)) - Number(homes.has(a.id)) || Number(!!b.rental) - Number(!!a.rental) || Number(!!b.grid) - Number(!!a.grid) || a.name.localeCompare(b.name))
   const summary = DISTRICTS.find((district) => district.name === selected)?.summary ?? ''
 
   return (
@@ -89,19 +92,21 @@ export function CityMap(props: { game: GameState; locked: boolean; onTravel: (lo
                     const known = places.some((entry) => entry.id === id)
                     const type = BUILDING_TYPES.find((entry) => entry.id === place.building!.type)
                     const north = index < 4
-                    const home = id === 'loc_home'
+                    const home = homes.has(id)
+                    const toLet = !!place.rental && !home
                     const lx = cx + LOT_OFFSETS[index % 4] - 7
                     const ly = north ? cy - 30 : cy + 10
                     return (
                       <g key={id}>
                         <rect
-                          className={`lot${known ? ' known' : ''}${id === here.id ? ' here' : ''}${home ? ' home' : ''}`}
+                          className={`lot${known ? ' known' : ''}${id === here.id ? ' here' : ''}${home ? ' home' : ''}${toLet ? ' to-let' : ''}`}
                           x={lx} y={ly} width={14} height={20} rx={2}
                           style={known && !home ? { fill: `#${(type?.colour ?? 0x8a8a8a).toString(16).padStart(6, '0')}` } : undefined}
                         >
-                          <title>{home ? 'Your place' : known ? `${place.name} (${type?.sign ?? place.kind})` : 'A building you have not been into'}</title>
+                          <title>{game.owned?.[id]?.letOut ? `Yours, let to a tenant: ${place.name}` : game.owned?.[id] ? `Your home (owned): ${place.name}` : home ? `Your home: ${place.name}` : toLet ? `To let: ${place.name}, $${place.rental!.weekly} a week` : known ? `${place.name} (${type?.sign ?? place.kind})` : 'A building you have not been into'}</title>
                         </rect>
                         {home && <text className="home-mark" x={lx + 7} y={ly + 15} textAnchor="middle">⌂</text>}
+                        {toLet && <text className="let-mark" x={lx + 7} y={ly + 15} textAnchor="middle">$</text>}
                       </g>
                     )
                   })}
@@ -114,7 +119,10 @@ export function CityMap(props: { game: GameState; locked: boolean; onTravel: (lo
             <g className="legend" transform="translate(470 420)">
               <rect className="lot home" x={0} y={-12} width={11} height={15} rx={2} />
               <text className="home-mark" x={5.5} y={0} textAnchor="middle" fontSize={10}>⌂</text>
-              <text className="legend-text" x={18} y={0}>Your place</text>
+              <text className="legend-text" x={18} y={0}>Your home</text>
+              <rect className="lot to-let" x={86} y={-12} width={11} height={15} rx={2} />
+              <text className="let-mark" x={91.5} y={0} textAnchor="middle" fontSize={10}>$</text>
+              <text className="legend-text" x={104} y={0}>To let</text>
             </g>
           </svg>
 
@@ -129,8 +137,8 @@ export function CityMap(props: { game: GameState; locked: boolean; onTravel: (lo
                 return (
                   <div key={place.id} className="place">
                     <div className="grow">
-                      <div className="name">{place.id === 'loc_home' ? <>⌂ {place.name}</> : place.name}</div>
-                      <div className="small muted kind">{place.grid ? 'Street' : `${BUILDING_TYPES.find((type) => type.id === place.building?.type)?.sign ?? place.kind.replace('_', ' ')}${place.building ? ` · ${game.locations[place.building.street]?.name ?? ''}` : ''}${place.visited ? '' : ' · not visited yet'}`}</div>
+                      <div className="name">{homes.has(place.id) ? <>⌂ {place.name}</> : place.name}</div>
+                      <div className="small muted kind">{place.rental && !homes.has(place.id) ? `To let · $${place.rental.weekly} a week · ` : ''}{place.grid ? 'Street' : `${BUILDING_TYPES.find((type) => type.id === place.building?.type)?.sign ?? place.kind.replace('_', ' ')}${place.building ? ` · ${game.locations[place.building.street]?.name ?? ''}` : ''}${place.visited ? '' : ' · not visited yet'}`}</div>
                     </div>
                     {isHere
                       ? <span className="muted small">You are here</span>

@@ -123,6 +123,9 @@ describe('the friendly criminal, the warning and the choice', () => {
     expect(Object.values(state.quests).some((quest) => quest.status === 'active')).toBe(true)
     state = await turn(state, intent({ kind: 'action', verb: 'wait', item: 'night' }))
     expect(state.clock.minute).toBeGreaterThanOrEqual(20 * 60)
+    // No muggers on the way, for this story (tests/underground.test.ts covers them).
+    state = structuredClone(state)
+    for (const day of [state.clock.day, state.clock.day + 1]) state.flags[`mugged_${offer.placeId}_${day}`] = 1
     state = await turn(state, intent({ kind: 'action', verb: 'go', target: offer.placeId }))
     expect(state.actors[crook.id].locationId).toBe(offer.placeId)
     expect(state.choices.some((choice) => choice.intent.kind === 'action' && choice.intent.verb === 'work')).toBe(true)

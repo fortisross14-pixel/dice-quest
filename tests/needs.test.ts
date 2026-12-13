@@ -167,3 +167,33 @@ describe('the city by the hour', () => {
     for (const street of Object.values(state.locations).filter((place) => place.grid)) expect(at(street.id), street.name).toBeLessThanOrEqual(9)
   })
 })
+
+describe('homes to rent', () => {
+  it('has one in every district, and the park house has an upstairs', () => {
+    const state = townGame(3)
+    const lets = Object.values(state.locations).filter((place) => place.rental)
+    expect(new Set(lets.map((place) => place.district)).size).toBe(6)
+    const park = lets.find((place) => place.district === 'Glasshouse')!
+    expect(park.building?.type).toBe('mansion')
+    expect(park.exits.some((id) => state.locations[id].floorOf === park.id)).toBe(true)
+    expect(Object.values(state.actors).some((actor) => actor.persona?.homeId === park.id)).toBe(false)
+  })
+
+  it('rent it, sleep there, pay each week, and lose it when the money runs out', async () => {
+    let state = townGame(3)
+    const flat = Object.values(state.locations).find((place) => place.rental && place.district === 'Ropewalk')!
+    state = goTo(state, flat.id)
+    state.party.money = 300
+    state = await turn(state, act({ verb: 'activity', item: 'rent' }))
+    expect(state.rentals?.[flat.id]).toBeDefined()
+    expect(state.party.money).toBe(300 - flat.rental!.weekly)
+    state.actors.pc.needs!.energy = 10
+    state = await turn(state, act({ verb: 'activity', item: 'sleep' }))
+    expect(state.actors.pc.needs!.energy).toBeGreaterThan(90)
+    // A week on: rent is taken; with no money, the home goes.
+    state.party.money = 0
+    state.clock = { day: state.rentals![flat.id].paidUntil, minute: 9 * 60 }
+    state = await turn(state, act({ verb: 'wait' }))
+    expect(state.rentals?.[flat.id]).toBeUndefined()
+  })
+})

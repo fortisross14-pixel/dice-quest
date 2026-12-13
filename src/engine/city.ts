@@ -3,7 +3,7 @@
 // into, and every resident lives in one of them and works in another, or has
 // no work. Built once at the start of a game, from the seed.
 
-import { BUILDING_TYPES, DISTRICT_MIX, FIXED_BUILDINGS, NAME_FIRSTS, NAME_SURNAMES, NAME_THINGS, STREETS, type BuildingType } from '../content/city'
+import { BUILDING_TYPES, DISTRICT_MIX, FIXED_BUILDINGS, NAME_FIRSTS, NAME_SURNAMES, NAME_THINGS, RENTALS, STREETS, UPSTAIRS_OBJECTS, type BuildingType } from '../content/city'
 import { weekdayIndex } from './calendar'
 import { freeTimePlan, isOpenOnDay, shiftsFor, staffPerShift } from './crowd'
 import type { Workplace } from '../content/townsfolk'
@@ -142,6 +142,27 @@ export function buildCity(state: GameState): void {
     street.map.rows = rows
     street.exits = exits
   }
+
+  // Big houses have an upstairs.
+  for (const house of Object.values(state.locations).filter((location) => location.building?.type === 'mansion')) {
+    const id = `${house.id}_upstairs`
+    const upstairs = buildLocation({ id, name: `${house.name}, upstairs`, district: house.district, kind: 'mansion_upper', description: 'The upstairs landing: thick carpet, closed doors, a long window over the park.', exits: [house.id], objects: UPSTAIRS_OBJECTS }, false)
+    upstairs.building = { type: 'mansion_upper', street: house.building!.street }
+    upstairs.floorOf = house.id
+    state.locations[id] = upstairs
+    house.exits.push(id)
+    const door = parseMap(house.map.rows).doors.find((point) => !Object.values(house.map.exits).some((used) => used.x === point.x && used.y === point.y))
+    if (door) house.map.exits[id] = { ...door }
+  }
+
+  // One home to let in every district, known from the start (the papers carry the ads).
+  for (const [district, wanted] of Object.entries(RENTALS)) {
+    const options = Object.values(state.locations).filter((location) => location.district === district && location.building?.type === wanted.type && location.id !== 'loc_home' && (!wanted.street || location.building.street === wanted.street))
+    const home = options[0]
+    if (!home) continue
+    home.rental = { weekly: wanted.weekly }
+    home.known = true
+  }
 }
 
 /** Every business with the shifts that keep it staffed, for the townsfolk generator. */
@@ -167,6 +188,13 @@ export function streetsByDistrict(state: GameState): Record<string, string[]> {
   const out: Record<string, string[]> = {}
   for (const location of Object.values(state.locations)) if (location.grid) (out[location.district] ??= []).push(location.id)
   return out
+}
+
+/** Every home the player has: their first room, and what they rent (with its upstairs). */
+export function playerHomes(state: GameState): Set<string> {
+  const homes = new Set(['loc_home', ...Object.keys(state.rentals ?? {}), ...Object.entries(state.owned ?? {}).filter(([, own]) => !own.letOut).map(([id]) => id)])
+  for (const location of Object.values(state.locations)) if (location.floorOf && homes.has(location.floorOf)) homes.add(location.id)
+  return homes
 }
 
 /** The street a place is on (itself, for a street). */
@@ -218,7 +246,7 @@ function workplaceFor(state: GameState, actor: Actor, near: string, taken: Map<s
 function homeFor(state: GameState, actor: Actor, work: string | null, used: Map<string, number>): string | null {
   const persona = actor.persona!
   const words = `${persona.profile?.residence ?? ''}`.toLowerCase()
-  const homes = Object.values(state.locations).filter((location) => (buildingType(location.building?.type)?.homes ?? 0) > 0 && location.id !== 'loc_home')
+  const homes = Object.values(state.locations).filter((location) => (buildingType(location.building?.type)?.homes ?? 0) > 0 && location.id !== 'loc_home' && !location.rental)
   const space = (location: Location) => (used.get(location.id) ?? 0) < (buildingType(location.building?.type)?.homes ?? 0)
   const anchor = state.locations[work ?? persona.home] ?? state.locations[persona.home]
   const wanted = /motel/.test(words) ? 'motel' : /glass|tower|apartment in glasshouse/.test(words) ? 'tower' : /house/.test(words) ? 'house' : null

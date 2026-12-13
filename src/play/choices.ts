@@ -19,6 +19,16 @@ export function suggestChoices(state: GameState): Choice[] {
     [...list].sort((a, b) => (a.pos && me.pos ? distance(a.pos, me.pos) : 99) - (b.pos && me.pos ? distance(b.pos, me.pos) : 99))
 
   // A police stop leaves only a few options.
+  if (state.encounter?.kind === 'mugging') {
+    const mugger = state.encounter.officers[0]
+    return [
+      { label: 'Hand over your money', intent: { kind: 'action', verb: 'comply' } },
+      { label: 'Talk them down', intent: { kind: 'say', to: mugger, tone: 'persuade', line: 'Easy. You don\'t want to do this.' } },
+      { label: 'Scare them off', intent: { kind: 'say', to: mugger, tone: 'threaten', line: 'Walk away while you still can.' } },
+      { label: 'Run for it', intent: { kind: 'action', verb: 'flee' } },
+      { label: 'Fight', intent: { kind: 'action', verb: 'attack', target: mugger } },
+    ]
+  }
   if (state.encounter) {
     const officer = state.encounter.officers[0]
     return [

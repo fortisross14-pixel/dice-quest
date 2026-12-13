@@ -1,3 +1,4 @@
+import { payRent } from './activities'
 import { decayNeeds, type NeedId } from '../engine/needs'
 import { effectsBetween, snapshot } from './effects'
 import { OPENING } from '../content/setting'
@@ -115,6 +116,7 @@ export async function runTurn(state: GameState, input: TurnInput, context: TurnC
     resolveStorylines(play)
     const dayBefore = play.state.flags.tick_day ?? 1
     dailyTick(play)
+    payRent(play)
     if ((play.state.flags.tick_day ?? 1) > dayBefore) {
       reviews(play)
       jealousy(play)
