@@ -1,5 +1,6 @@
 import { buildCity, settleTown, streetsByDistrict, workplacesOf } from './city'
 import { decayNeeds } from './needs'
+import { updateSchedules } from './people'
 import { townsfolk } from '../content/townsfolk'
 import { applyCast, castToNpcs, type CastSpec } from './cast'
 import { freshFactions } from './world'
@@ -204,6 +205,8 @@ export function createGame(options: {
     const actor = state.actors[id]
     if (actor.locationId) placeActor(state, actor, actor.locationId, spot)
   }
+  // Everyone where their day puts them at the start, so nobody walks off at once.
+  updateSchedules(state)
   arriveParty(state, null)
   return state
 }

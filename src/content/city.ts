@@ -125,7 +125,7 @@ export const BUILDING_TYPES: BuildingType[] = [
     objects: [{ name: 'Box office', description: 'Sold out tonight. Sold out tomorrow.' }, { name: 'Poster', description: 'A play nobody has heard of, starring someone everybody has.' }],
   },
   {
-    id: 'cafe', kind: 'shop', homes: 0, jobs: /barista|cafe|café|coffee|baker|waiter|waitress/, hours: [7, 17], colour: 0xf6c0a0, awning: 0x2e9a8e,
+    id: 'cafe', kind: 'shop_small', homes: 0, jobs: /barista|cafe|café|coffee|baker|waiter|waitress/, hours: [7, 17], colour: 0xf6c0a0, awning: 0x2e9a8e,
     names: ['{first}\'s Café', 'The {thing} Café', '{thing} Coffee'], sign: 'Café',
     description: ['A café with steamed-up windows, chalkboard prices and one table by the radiator that everyone wants.'],
     objects: [{ name: 'Coffee machine', description: 'Chrome, hissing, older than the owner.' }, { name: 'Cake stand', description: 'Two slices of something left.' }],
@@ -137,19 +137,19 @@ export const BUILDING_TYPES: BuildingType[] = [
     objects: [{ name: 'Grill', description: 'Something is always on it.' }, { name: 'Menu board', description: 'Everything comes with chips.' }],
   },
   {
-    id: 'grocer', kind: 'shop', homes: 0, jobs: /shopkeeper|shop owner|grocer|cashier|stall|market|corner shop|newsagent/, hours: [7, 22], colour: 0xf4d58a, awning: 0x3aa87a,
+    id: 'grocer', kind: 'shop_small', homes: 0, jobs: /shopkeeper|shop owner|grocer|cashier|stall|market|corner shop|newsagent/, hours: [7, 22], colour: 0xf4d58a, awning: 0x3aa87a,
     names: ['{surname}\'s Grocery', '{street} Mini Market', 'The Corner Shop'], sign: 'Grocery',
     description: ['A corner shop with everything somewhere: bread, batteries, lottery tickets and a cat asleep on the newspapers.'],
     objects: [{ name: 'Till', description: 'A scratched counter and a bell that rings when you lean on it.' }, { name: 'Fridge', description: 'Milk, beer, and something nobody claims.' }],
   },
   {
-    id: 'laundromat', kind: 'shop', homes: 0, jobs: /laundr/, hours: [7, 22], colour: 0x9fd8c8, awning: 0x3a7ae8,
+    id: 'laundromat', kind: 'shop_small', homes: 0, jobs: /laundr/, hours: [7, 22], colour: 0x9fd8c8, awning: 0x3a7ae8,
     names: ['{street} Laundrette', 'Suds', 'The Wash House'], sign: 'Laundrette',
     description: ['Rows of washing machines, plastic chairs and the warm smell of other people\'s clothes.'],
     objects: [{ name: 'Washing machines', description: 'Number four eats coins.' }, { name: 'Notice board', description: 'Rooms to let, a guitar for sale, a missing person.' }],
   },
   {
-    id: 'pharmacy', kind: 'shop', homes: 0, jobs: /pharmac|chemist/, hours: [8, 20], colour: 0xf4f8f8, awning: 0x3aa87a,
+    id: 'pharmacy', kind: 'shop_small', homes: 0, jobs: /pharmac|chemist/, hours: [8, 20], colour: 0xf4f8f8, awning: 0x3aa87a,
     names: ['{street} Pharmacy', '{surname} Chemists'], sign: 'Pharmacy',
     description: ['A pharmacy with a green cross that blinks, a queue that does not move and a pharmacist who knows everybody\'s business.'],
     objects: [{ name: 'Counter', description: 'Behind it, shelves of small white boxes.' }, { name: 'Medicine cabinet', description: 'Locked. Obviously.' }],
@@ -239,7 +239,7 @@ export const BUILDING_TYPES: BuildingType[] = [
     objects: [{ name: 'Lecture hall', description: 'Rows of seats and a lectern.' }, { name: 'Enrolment desk', description: 'Courses this term, and what they cost.' }],
   },
   {
-    id: 'bookshop', kind: 'shop', homes: 0, jobs: /bookseller|bookshop/, hours: [9, 19], colour: 0x3a6a5a, awning: 0xf4ecdc,
+    id: 'bookshop', kind: 'shop_small', homes: 0, jobs: /bookseller|bookshop/, hours: [9, 19], colour: 0x3a6a5a, awning: 0xf4ecdc,
     names: ['{surname} Books', 'The {thing} Bookshop', 'Second Chapter'], sign: 'Books',
     description: ['A bookshop of narrow aisles and leaning stacks, with a cat that guards the poetry.'],
     objects: [{ name: 'Book table', description: 'New this week, and three old favourites.' }, { name: 'Till', description: 'A bell, a bag, a bookmark.' }],

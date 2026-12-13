@@ -38,8 +38,13 @@ describe('map layouts', () => {
 
   for (const [kind, rows] of Object.entries(PREFABS)) {
     it(`${kind}: is well formed and fully connected`, () => {
-      expect(rows).toHaveLength(MAP_HEIGHT)
-      for (const row of rows) expect(row, row).toHaveLength(MAP_WIDTH)
+      // Rooms are 20 by 14 (small shops less); streets bigger. Every row the same width.
+      expect(rows.length).toBeGreaterThanOrEqual(10)
+      for (const row of rows) expect(row, row).toHaveLength(rows[0].length)
+      if (!['street', 'square', 'shop_small'].includes(kind)) {
+        expect(rows).toHaveLength(MAP_HEIGHT)
+        expect(rows[0]).toHaveLength(MAP_WIDTH)
+      }
       expect(rows.join('').split('@')).toHaveLength(2)
 
       const map = parseMap(rows)
@@ -94,7 +99,7 @@ describe('people on the map', () => {
     expect(new Set(present.map((actor) => key(actor.pos!))).size).toBe(4)
     for (const actor of present) expect(isWalkable(here, actor.pos!)).toBe(true)
     // Every authored location has a map, and people elsewhere are placed too.
-    for (const location of Object.values(state.locations)) expect(location.map.rows).toHaveLength(MAP_HEIGHT)
+    for (const location of Object.values(state.locations)) expect(location.map.rows.length).toBeGreaterThanOrEqual(10)
     expect(state.actors.npc_noor_halabi.pos).not.toBeNull()
   })
 

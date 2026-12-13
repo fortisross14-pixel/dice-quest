@@ -146,7 +146,8 @@ export interface LotInfo {
 
 export function buildPlace(here: Location, lots: LotInfo[] = []): BuiltPlace {
   const map = parseMap(here.map.rows)
-  const kind = here.kind
+  // A small shop is furnished like a big one.
+  const kind = here.kind === 'shop_small' ? 'shop' : here.kind
   const outdoor = OUTDOOR.has(kind)
   const pal = paletteFor(kind)
   const b = new Builder()

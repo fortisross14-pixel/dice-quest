@@ -273,6 +273,36 @@ export function Stage(props: StageProps) {
   }, [restKey])
   const panned = closeUp && (Math.abs(pan.x) > 0.3 || Math.abs(pan.y) > 0.3)
 
+  /** With a mouse: drag the map to look around (a click still walks), the wheel zooms. */
+  const drag = useRef<{ x: number; y: number; pan: { x: number; y: number }; moved: boolean } | null>(null)
+  const mouse = closeUp ? {
+    onPointerDown(event: React.PointerEvent) {
+      if (event.pointerType !== 'mouse' || event.button !== 0) return
+      drag.current = { x: event.clientX, y: event.clientY, pan, moved: false }
+    },
+    onPointerMove(event: React.PointerEvent) {
+      const start = drag.current
+      if (!start || event.pointerType !== 'mouse') return
+      const dx = event.clientX - start.x
+      const dy = event.clientY - start.y
+      if (!start.moved && Math.hypot(dx, dy) < 6) return
+      start.moved = true
+      setPan({ x: start.pan.x - dx / zoom, y: start.pan.y - dy / (zoom * squashNow) })
+    },
+    onPointerUp() {
+      // A drag is not a click: swallow the click that follows it.
+      if (drag.current?.moved) {
+        const swallow = (event: Event) => { event.stopPropagation(); event.preventDefault() }
+        window.addEventListener('click', swallow, { capture: true, once: true })
+        setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), 50)
+      }
+      drag.current = null
+    },
+    onWheel(event: React.WheelEvent) {
+      setZoom((value) => Math.min(60, Math.max(18, value * (event.deltaY > 0 ? 0.9 : 1.1))))
+    },
+  } : {}
+
   /** Two fingers: drag to look around, pinch to zoom. One finger still taps as usual. */
   const touch = closeUp ? {
     onTouchStart(event: React.TouchEvent) {
@@ -422,7 +452,7 @@ export function Stage(props: StageProps) {
   }, [hpKey])
 
   return (
-    <div className={`stage-box${shake ? ` shake-${shake % 2}` : ''}${closeUp ? ' close-up' : ''}`} ref={boxRef} {...touch}>
+    <div className={`stage-box${shake ? ` shake-${shake % 2}` : ''}${closeUp ? ' close-up' : ''}`} ref={boxRef} {...touch} {...mouse}>
     {panned && (
       <button className="map-recentre" onClick={() => setPan({ x: 0, y: 0 })} aria-label="Back to you" title="Back to you">
         <Icon name="person" size={18} />

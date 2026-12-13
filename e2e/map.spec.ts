@@ -7,6 +7,12 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('dice-quest:settings', JSON.stringify({ graphics: 'flat' })))
 })
 
+/** Streets are bigger than the screen: zoom out to the whole map before clicking far things. */
+async function wholeMap(page: Page) {
+  const button = page.getByRole('button', { name: 'Whole map' })
+  if (await button.count()) await button.click()
+}
+
 async function startDemo(page: Page) {
   await page.goto('./')
   await page.getByRole('button', { name: 'New game' }).click()
@@ -14,6 +20,7 @@ async function startDemo(page: Page) {
   await page.getByRole('button', { name: 'Arrive in town' }).click()
   await expect(page.getByTestId('choices').getByRole('button').first()).toBeVisible()
   // New games start on Tallow Street; the map tests start in the bar next door.
+  await wholeMap(page)
   await page.getByRole('button', { name: 'Way out: The Stopped Clock' }).click()
   await page.getByRole('menuitem', { name: /Go there/ }).click()
   await expect(page.getByTestId('stage')).toHaveAttribute('data-location', 'loc_stopped_clock')
@@ -70,6 +77,7 @@ test('cross the city on the city map, and find the same spot after a reload', as
   await expect(stage).toHaveAttribute('data-location', 'loc_gate_nine')
   await expect(page.getByTestId('story-log')).toContainText('Gate Nine · 30 min')
 
+  await wholeMap(page)
   await page.locator('[data-tile="6,7"]').click()
   await expect(page.getByTestId('player-token')).toHaveAttribute('data-pos', '6,7')
 
